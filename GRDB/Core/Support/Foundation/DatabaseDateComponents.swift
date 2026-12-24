@@ -1,16 +1,16 @@
-// Import C SQLite functions
-#if GRDBCIPHER // CocoaPods (SQLCipher subspec)
-import SQLCipher
-#elseif GRDBFRAMEWORK // GRDB.xcodeproj or CocoaPods (standard subspec)
-import SQLite3
-#elseif GRDBCUSTOMSQLITE // GRDBCustom Framework
-#elseif SQLCipher
-import SQLCipher
-#else // Default SPM trait must be the default. It impossible to detect from Xcode.
-import GRDBSQLite
-#endif
-
 import Foundation
+
+// Import C SQLite functions
+#if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
+    import SQLCipher
+#elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
+    import SQLite3
+#elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
+#elseif SQLCipher
+    import SQLCipher
+#else  // Default SPM trait must be the default. It impossible to detect from Xcode.
+    import GRDBSQLite
+#endif
 
 /// A database value that holds date components.
 public struct DatabaseDateComponents: Sendable {
@@ -86,10 +86,11 @@ extension DatabaseDateComponents: StatementColumnConvertible {
         guard let cString = sqlite3_column_text(sqliteStatement, index) else {
             return nil
         }
-        let length = Int(sqlite3_column_bytes(sqliteStatement, index)) // avoid an strlen
+        let length = Int(sqlite3_column_bytes(sqliteStatement, index))  // avoid an strlen
         let components = cString.withMemoryRebound(
             to: CChar.self,
-            capacity: length + 1 /* trailing \0 */) { cString in
+            capacity: length + 1  // trailing \0
+        ) { cString in
             SQLiteDateParser().components(cString: cString, length: length)
         }
         guard let components else {
@@ -134,7 +135,12 @@ extension DatabaseDateComponents: DatabaseValueConvertible {
             let nanosecond = dateComponents.nanosecond ?? 0
             timeString = String(
                 format: "%02d:%02d:%02d.%03d",
-                hour, minute, second, Int(round(Double(nanosecond) / 1_000_000.0)))
+                hour,
+                minute,
+                second,
+                Int(round(Double(nanosecond) / 1_000_000.0))
+            )
+
         default:
             timeString = nil
         }
@@ -172,8 +178,10 @@ extension DatabaseDateComponents: Decodable {
         let container = try decoder.singleValueContainer()
         let stringValue = try container.decode(String.self)
         guard let decodedValue = DatabaseDateComponents.fromDatabaseValue(stringValue.databaseValue) else {
-            throw DecodingError.dataCorruptedError(in: container,
-                                                   debugDescription: "Unable to initialise databaseDateComponent")
+            throw DecodingError.dataCorruptedError(
+                in: container,
+                debugDescription: "Unable to initialise databaseDateComponent"
+            )
         }
         self = decodedValue
     }
@@ -182,6 +190,7 @@ extension DatabaseDateComponents: Decodable {
 extension DatabaseDateComponents: Encodable {
     public func encode(to encoder: Encoder) throws {
         var container = encoder.singleValueContainer()
-        try container.encode(String.fromDatabaseValue(databaseValue)!)
+        guard let string = String.fromDatabaseValue(databaseValue) else { preconditionFailure("date components are stored as text") }
+        try container.encode(string)
     }
 }

@@ -5,6 +5,9 @@ public struct SQLInterpolation: StringInterpolationProtocol {
         elements = []
         elements.reserveCapacity(interpolationCount + 1)
     }
+}
+
+extension SQLInterpolation {
 
     public mutating func appendLiteral(_ sql: String) {
         if sql.isEmpty { return }

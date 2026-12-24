@@ -1,7 +1,8 @@
+import Foundation
+
 #if canImport(Combine)
     import Combine
 #endif
-import Foundation
 
 public struct DatabaseRegionObservation: Sendable {
     /// A closure that is evaluated when the observation starts, and returns
@@ -83,12 +84,13 @@ extension DatabaseRegionObservation {
     /// - parameter onChange: The closure to execute when a transaction has
     ///   modified the observed region.
     /// - returns: A DatabaseCancellable that can stop the observation.
-    @preconcurrency // For RxGRDB, see <https://github.com/RxSwiftCommunity/RxGRDB/issues/72#issuecomment-2631125658>
+    @preconcurrency  // For RxGRDB, see <https://github.com/RxSwiftCommunity/RxGRDB/issues/72#issuecomment-2631125658>
     public func start(
         in writer: any DatabaseWriter,
         onError: @escaping @Sendable (Error) -> Void,
-        onChange: @escaping @Sendable (Database) -> Void)
-    -> AnyDatabaseCancellable
+        onChange: @escaping @Sendable (Database) -> Void
+    )
+        -> AnyDatabaseCancellable
     {
         let stateMutex = Mutex(ObservationState.pending)
 
@@ -98,13 +100,16 @@ extension DatabaseRegionObservation {
             do {
                 let region = try observedRegion(db).observableRegion(db)
                 stateMutex.withLock { state in
-                    let observer = DatabaseRegionObserver(region: region, onChange: {
-                        if case .cancelled = stateMutex.load() {
-                            return
+                    let observer = DatabaseRegionObserver(
+                        region: region,
+                        onChange: {
+                            if case .cancelled = stateMutex.load() {
+                                return
+                            }
+                            onChange($0)
                         }
-                        onChange($0)
-                    })
-                    
+                    )
+
                     // Use the `.observerLifetime` extent so that we can cancel
                     // the observation by deallocating the observer. This is
                     // a simpler way to cancel the observation than waiting for
@@ -129,21 +134,21 @@ extension DatabaseRegionObservation {
 }
 
 #if canImport(Combine)
-extension DatabaseRegionObservation {
-    // MARK: - Publishing Impactful Transactions
-    
-    /// Returns a publisher that observes the database.
-    ///
-    /// The publisher publishes ``Database`` connections on the writer dispatch
-    /// queue of `writer` (see ``DatabaseWriter``). Those connections are valid
-    /// only when published. Do not store or return them for later use.
-    ///
-    /// Do not reschedule the publisher with `receive(on:options:)` or any
-    /// `Publisher` method that schedules publisher elements.
-    public func publisher(in writer: any DatabaseWriter) -> DatabasePublishers.DatabaseRegion {
-        DatabasePublishers.DatabaseRegion(self, in: writer)
+    extension DatabaseRegionObservation {
+        // MARK: - Publishing Impactful Transactions
+
+        /// Returns a publisher that observes the database.
+        ///
+        /// The publisher publishes ``Database`` connections on the writer dispatch
+        /// queue of `writer` (see ``DatabaseWriter``). Those connections are valid
+        /// only when published. Do not store or return them for later use.
+        ///
+        /// Do not reschedule the publisher with `receive(on:options:)` or any
+        /// `Publisher` method that schedules publisher elements.
+        public func publisher(in writer: any DatabaseWriter) -> DatabasePublishers.DatabaseRegion {
+            DatabasePublishers.DatabaseRegion(self, in: writer)
+        }
     }
-}
 #endif
 
 private class DatabaseRegionObserver: TransactionObserver {
@@ -155,6 +160,157 @@ private class DatabaseRegionObserver: TransactionObserver {
         self.region = region
         self.onChange = onChange
     }
+}
+
+#if canImport(Combine)
+    extension DatabasePublishers {
+        /// A publisher that tracks transactions that modify a database region.
+        ///
+        /// You build such a publisher from ``DatabaseRegionObservation``.
+        public struct DatabaseRegion: Publisher {
+            public typealias Output = Database
+            public typealias Failure = Error
+
+            let writer: any DatabaseWriter
+            let observation: DatabaseRegionObservation
+
+            init(_ observation: DatabaseRegionObservation, in writer: any DatabaseWriter) {
+                self.writer = writer
+                self.observation = observation
+            }
+
+            public func receive<S>(subscriber: S)
+            where
+                S: Subscriber & GRDBSendableMetatype,
+                Failure == S.Failure,
+                Output == S.Input
+            {
+                let subscription = DatabaseRegionSubscription(
+                    writer: writer,
+                    observation: observation,
+                    downstream: subscriber
+                )
+                subscriber.receive(subscription: subscription)
+            }
+        }
+
+        private class DatabaseRegionSubscription<Downstream>:
+            Subscription, @unchecked Sendable
+        where
+            Downstream: Subscriber & GRDBSendableMetatype,
+            Downstream.Failure == Error,
+            Downstream.Input == Database
+        {
+            // @unchecked Sendable because `cancellable` and `state` are
+            // protected by `lock`.
+            private struct WaitingForDemand {
+                let downstream: Downstream
+                let writer: any DatabaseWriter
+                let observation: DatabaseRegionObservation
+            }
+
+            private struct Observing {
+                let downstream: Downstream
+                let writer: any DatabaseWriter  // Retain writer until subscription is finished
+                var remainingDemand: Subscribers.Demand
+            }
+
+            private enum State {
+                // Waiting for demand, not observing the database.
+                case waitingForDemand(WaitingForDemand)
+
+                // Observing the database.
+                case observing(Observing)
+
+                // Completed or cancelled, not observing the database.
+                case finished
+            }
+
+            // cancellable is not stored in self.state because we must enter the
+            // .observing state *before* the observation starts.
+            private var cancellable: AnyDatabaseCancellable?
+            private var state: State
+            private var lock = NSRecursiveLock()  // Allow re-entrancy
+
+            init(
+                writer: any DatabaseWriter,
+                observation: DatabaseRegionObservation,
+                downstream: Downstream
+            ) {
+                state = .waitingForDemand(
+                    WaitingForDemand(
+                        downstream: downstream,
+                        writer: writer,
+                        observation: observation
+                    )
+                )
+            }
+
+            func request(_ demand: Subscribers.Demand) {
+                lock.synchronized {
+                    switch state {
+                    case .waitingForDemand(let info):
+                        guard demand > 0 else {
+                            return
+                        }
+                        state = .observing(
+                            Observing(
+                                downstream: info.downstream,
+                                writer: info.writer,
+                                remainingDemand: demand
+                            )
+                        )
+                        cancellable = info.observation.start(
+                            in: info.writer,
+                            onError: { [weak self] in self?.receive(failure: $0) },
+                            onChange: { [weak self] in self?.receive($0) }
+                        )
+
+                    case .observing(var info):
+                        info.remainingDemand += demand
+                        state = .observing(info)
+
+                    case .finished:
+                        break
+                    }
+                }
+            }
+
+            func cancel() {
+                lock.synchronized {
+                    cancellable = nil
+                    state = .finished
+                }
+            }
+
+            private func receive(_ value: Database) {
+                lock.synchronized {
+                    if case .observing(let info) = state,
+                        info.remainingDemand > .none
+                    {
+                        let additionalDemand = info.downstream.receive(value)
+                        if case .observing(var info) = state {
+                            info.remainingDemand += additionalDemand
+                            info.remainingDemand -= 1
+                            state = .observing(info)
+                        }
+                    }
+                }
+            }
+
+            private func receive(failure error: Error) {
+                lock.synchronized {
+                    if case .observing(let info) = state {
+                        state = .finished
+                        info.downstream.receive(completion: .failure(error))
+                    }
+                }
+            }
+        }
+    }
+#endif
+
+extension DatabaseRegionObserver {
 
     func observes(eventsOfKind eventKind: DatabaseEventKind) -> Bool {
         region.isModified(byEventsOfKind: eventKind)
@@ -183,141 +339,3 @@ private class DatabaseRegionObserver: TransactionObserver {
         isChanged = false
     }
 }
-
-#if canImport(Combine)
-extension DatabasePublishers {
-    /// A publisher that tracks transactions that modify a database region.
-    ///
-    /// You build such a publisher from ``DatabaseRegionObservation``.
-    public struct DatabaseRegion: Publisher {
-        public typealias Output = Database
-        public typealias Failure = Error
-        
-        let writer: any DatabaseWriter
-        let observation: DatabaseRegionObservation
-        
-        init(_ observation: DatabaseRegionObservation, in writer: any DatabaseWriter) {
-            self.writer = writer
-            self.observation = observation
-        }
-        
-        public func receive<S>(subscriber: S)
-        where S: Subscriber & GRDBSendableMetatype,
-              Failure == S.Failure,
-              Output == S.Input
-        {
-            let subscription = DatabaseRegionSubscription(
-                writer: writer,
-                observation: observation,
-                downstream: subscriber)
-            subscriber.receive(subscription: subscription)
-        }
-    }
-    
-    private class DatabaseRegionSubscription<Downstream>:
-        Subscription, @unchecked Sendable
-    where Downstream: Subscriber & GRDBSendableMetatype,
-          Downstream.Failure == Error,
-          Downstream.Input == Database
-    {
-        // @unchecked Sendable because `cancellable` and `state` are
-        // protected by `lock`.
-        private struct WaitingForDemand {
-            let downstream: Downstream
-            let writer: any DatabaseWriter
-            let observation: DatabaseRegionObservation
-        }
-        
-        private struct Observing {
-            let downstream: Downstream
-            let writer: any DatabaseWriter // Retain writer until subscription is finished
-            var remainingDemand: Subscribers.Demand
-        }
-        
-        private enum State {
-            // Waiting for demand, not observing the database.
-            case waitingForDemand(WaitingForDemand)
-            
-            // Observing the database.
-            case observing(Observing)
-            
-            // Completed or cancelled, not observing the database.
-            case finished
-        }
-        
-        // cancellable is not stored in self.state because we must enter the
-        // .observing state *before* the observation starts.
-        private var cancellable: AnyDatabaseCancellable?
-        private var state: State
-        private var lock = NSRecursiveLock() // Allow re-entrancy
-        
-        init(
-            writer: any DatabaseWriter,
-            observation: DatabaseRegionObservation,
-            downstream: Downstream)
-        {
-            state = .waitingForDemand(WaitingForDemand(
-                                        downstream: downstream,
-                                        writer: writer,
-                                        observation: observation))
-        }
-        
-        func request(_ demand: Subscribers.Demand) {
-            lock.synchronized {
-                switch state {
-                case let .waitingForDemand(info):
-                    guard demand > 0 else {
-                        return
-                    }
-                    state = .observing(Observing(
-                        downstream: info.downstream,
-                        writer: info.writer,
-                        remainingDemand: demand))
-                    cancellable = info.observation.start(
-                        in: info.writer,
-                        onError: { [weak self] in self?.receive(failure: $0) },
-                        onChange: { [weak self] in self?.receive($0) })
-                    
-                case var .observing(info):
-                    info.remainingDemand += demand
-                    state = .observing(info)
-                    
-                case .finished:
-                    break
-                }
-            }
-        }
-        
-        func cancel() {
-            lock.synchronized {
-                cancellable = nil
-                state = .finished
-            }
-        }
-        
-        private func receive(_ value: Database) {
-            lock.synchronized {
-                if case let .observing(info) = state,
-                   info.remainingDemand > .none
-                {
-                    let additionalDemand = info.downstream.receive(value)
-                    if case var .observing(info) = state {
-                        info.remainingDemand += additionalDemand
-                        info.remainingDemand -= 1
-                        state = .observing(info)
-                    }
-                }
-            }
-        }
-        
-        private func receive(failure error: Error) {
-            lock.synchronized {
-                if case let .observing(info) = state {
-                    state = .finished
-                    info.downstream.receive(completion: .failure(error))
-                }
-            }
-        }
-    }
-}
-#endif

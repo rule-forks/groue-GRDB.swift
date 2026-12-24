@@ -1,13 +1,13 @@
 // Import C SQLite functions
-#if GRDBCIPHER // CocoaPods (SQLCipher subspec)
-import SQLCipher
-#elseif GRDBFRAMEWORK // GRDB.xcodeproj or CocoaPods (standard subspec)
-import SQLite3
-#elseif GRDBCUSTOMSQLITE // GRDBCustom Framework
+#if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
+    import SQLCipher
+#elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
+    import SQLite3
+#elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
 #elseif SQLCipher
-import SQLCipher
-#else // Default SPM trait must be the default. It impossible to detect from Xcode.
-import GRDBSQLite
+    import SQLCipher
+#else  // Default SPM trait must be the default. It impossible to detect from Xcode.
+    import GRDBSQLite
 #endif
 
 extension Database {
@@ -34,8 +34,8 @@ extension Database {
     ///   is deallocated).
     public func add(
         transactionObserver: some TransactionObserver,
-        extent: TransactionObservationExtent = .observerLifetime)
-    {
+        extent: TransactionObservationExtent = .observerLifetime
+    ) {
         SchedulingWatchdog.preconditionValidQueue(self)
         guard let observationBroker else { return }
 
@@ -114,8 +114,8 @@ extension Database {
     /// - parameter onRollback: A closure executed on transaction rollback.
     public func afterNextTransaction(
         onCommit: @escaping @Sendable (Database) -> Void,
-        onRollback: @escaping @Sendable (Database) -> Void = { _ in })
-    {
+        onRollback: @escaping @Sendable (Database) -> Void = { _ in }
+    ) {
         class TransactionHandler: TransactionObserver {
             let onCommit: @Sendable (Database) -> Void
             let onRollback: @Sendable (Database) -> Void
@@ -130,8 +130,8 @@ extension Database {
 
             // Ignore changes
             func observes(eventsOfKind eventKind: DatabaseEventKind) -> Bool { false }
-            func databaseDidChange(with event: DatabaseEvent) { }
-            
+            func databaseDidChange(with event: DatabaseEvent) {}
+
             func databaseDidCommit(_ db: Database) {
                 onCommit(db)
             }
@@ -146,7 +146,8 @@ extension Database {
 
         add(
             transactionObserver: TransactionHandler(onCommit: onCommit, onRollback: onRollback),
-            extent: .nextTransaction)
+            extent: .nextTransaction
+        )
     }
 
     /// The extent of the observation performed by a ``TransactionObserver``.
@@ -303,9 +304,11 @@ class DatabaseObservationBroker {
     /// Support for the public ``Database/notifyChanges(in:)`` method.
     func notifyChanges(withEventsOfKind eventKinds: [DatabaseEventKind]) throws {
         // Support for stopObservingDatabaseChangesUntilNextTransaction()
-        SchedulingWatchdog.current!.databaseObservationBroker = self
+        guard let watchdog = SchedulingWatchdog.current else { preconditionFailure("not on a database queue") }
+        watchdog.databaseObservationBroker = self
         defer {
-            SchedulingWatchdog.current!.databaseObservationBroker = nil
+            guard let watchdog = SchedulingWatchdog.current else { preconditionFailure("not on a database queue") }
+            watchdog.databaseObservationBroker = nil
         }
 
         for observation in transactionObservations where observation.isEnabled {
@@ -335,7 +338,8 @@ class DatabaseObservationBroker {
             // This method takes no argument, and requires access to the "current
             // broker", which is a per-thread global stored in
             // SchedulingWatchdog.current:
-            SchedulingWatchdog.current!.databaseObservationBroker = self
+            guard let watchdog = SchedulingWatchdog.current else { preconditionFailure("not on a database queue") }
+            watchdog.databaseObservationBroker = self
 
             // Fill statementObservations with observations that are interested
             // in the kind of database events performed by the statement.
@@ -354,7 +358,8 @@ class DatabaseObservationBroker {
     func statementDidFail(_ statement: Statement) throws {
         // Undo statementWillExecute
         statementObservations = []
-        SchedulingWatchdog.current!.databaseObservationBroker = nil
+        guard let watchdog = SchedulingWatchdog.current else { preconditionFailure("not on a database queue") }
+        watchdog.databaseObservationBroker = nil
 
         // Reset transactionCompletion before databaseDidRollback possibly
         // executes other statements.
@@ -384,7 +389,8 @@ class DatabaseObservationBroker {
         // Undo statementWillExecute
         if transactionObservations.isEmpty == false {
             statementObservations = []
-            SchedulingWatchdog.current!.databaseObservationBroker = nil
+            guard let watchdog = SchedulingWatchdog.current else { preconditionFailure("not on a database queue") }
+            watchdog.databaseObservationBroker = nil
         }
 
         // Has statement any effect on transaction/savepoints?
@@ -392,9 +398,9 @@ class DatabaseObservationBroker {
             switch transactionEffect {
             case .beginTransaction:
                 break
-                
-            case .commitTransaction:                    // 1. A COMMIT statement has been executed
-                if case .none = transactionCompletion { // 2. sqlite3_commit_hook was not called
+
+            case .commitTransaction:  // 1. A COMMIT statement has been executed
+                if case .none = transactionCompletion {  // 2. sqlite3_commit_hook was not called
                     // 1+2 mean that an empty deferred transaction has been completed:
                     //
                     //   BEGIN DEFERRED TRANSACTION; COMMIT
@@ -409,12 +415,12 @@ class DatabaseObservationBroker {
 
             case .beginSavepoint(let name):
                 savepointStack.savepointDidBegin(name)
-                
-            case .releaseSavepoint(let name):          // 1. A RELEASE SAVEPOINT statement has been executed
+
+            case .releaseSavepoint(let name):  // 1. A RELEASE SAVEPOINT statement has been executed
                 savepointStack.savepointDidRelease(name)
-                
-                if case .none = transactionCompletion, // 2. sqlite3_commit_hook was not called
-                   !database.isInsideTransaction       // 3. database is no longer inside a transaction
+
+                if case .none = transactionCompletion,  // 2. sqlite3_commit_hook was not called
+                    !database.isInsideTransaction  // 3. database is no longer inside a transaction
                 {
                     // 1+2+3 mean that an empty deferred transaction has been completed:
                     //
@@ -452,20 +458,20 @@ class DatabaseObservationBroker {
     }
 
     #if SQLITE_ENABLE_PREUPDATE_HOOK
-    // Called from sqlite3_preupdate_hook
-    private func databaseWillChange(with event: DatabasePreUpdateEvent) {
-        assert(!database.isReadOnly, "Read-only transactions are not notified")
-        
-        if savepointStack.isEmpty {
-            // Notify now
-            for statementObservation in statementObservations where statementObservation.tracksEvent(event) {
-                statementObservation.transactionObservation.databaseWillChange(with: event)
+        // Called from sqlite3_preupdate_hook
+        private func databaseWillChange(with event: DatabasePreUpdateEvent) {
+            assert(!database.isReadOnly, "Read-only transactions are not notified")
+
+            if savepointStack.isEmpty {
+                // Notify now
+                for statementObservation in statementObservations where statementObservation.tracksEvent(event) {
+                    statementObservation.transactionObservation.databaseWillChange(with: event)
+                }
+            } else {
+                // Buffer
+                savepointStack.eventsBuffer.append((event: event.copy(), statementObservations: statementObservations))
             }
-        } else {
-            // Buffer
-            savepointStack.eventsBuffer.append((event: event.copy(), statementObservations: statementObservations))
         }
-    }
     #endif
 
     // Called from sqlite3_update_hook
@@ -645,7 +651,7 @@ class DatabaseObservationBroker {
         // Instead, let's just make sure that the current broker is set to self
         // when this method is called.
 
-        let watchDog = SchedulingWatchdog.current!
+        guard let watchDog = SchedulingWatchdog.current else { preconditionFailure("not on a database queue") }
         watchDog.databaseObservationBroker = self
         defer {
             watchDog.databaseObservationBroker = nil
@@ -667,32 +673,43 @@ class DatabaseObservationBroker {
 
     func installCommitAndRollbackHooks() {
         let brokerPointer = Unmanaged.passUnretained(self).toOpaque()
-        
-        sqlite3_commit_hook(database.sqliteConnection, { brokerPointer in
-            let broker = Unmanaged<DatabaseObservationBroker>.fromOpaque(brokerPointer!).takeUnretainedValue()
-            do {
-                try broker.databaseWillCommit()
-                broker.transactionCompletion = .commit
+
+        sqlite3_commit_hook(
+            database.sqliteConnection,
+            { brokerPointer in
+                guard let pointer = brokerPointer else { preconditionFailure("SQLite passes the broker back") }
+                let broker = Unmanaged<DatabaseObservationBroker>.fromOpaque(pointer).takeUnretainedValue()
+                do {
+                    try broker.databaseWillCommit()
+                    broker.transactionCompletion = .commit
+                    // Next step: statementDidExecute(_:)
+                    return 0
+                } catch {
+                    broker.transactionCompletion = .cancelledCommit(error)
+                    // Next step: sqlite3_rollback_hook callback
+                    return 1
+                }
+            },
+            brokerPointer
+        )
+
+        sqlite3_rollback_hook(
+            database.sqliteConnection,
+            { brokerPointer in
+                guard let pointer = brokerPointer else { preconditionFailure("SQLite passes the broker back") }
+                let broker = Unmanaged<DatabaseObservationBroker>.fromOpaque(pointer).takeUnretainedValue()
+                switch broker.transactionCompletion {
+                case .cancelledCommit:
+                    // Next step: statementDidFail(_:)
+                    break
+
+                default:
+                    broker.transactionCompletion = .rollback
                 // Next step: statementDidExecute(_:)
-                return 0
-            } catch {
-                broker.transactionCompletion = .cancelledCommit(error)
-                // Next step: sqlite3_rollback_hook callback
-                return 1
-            }
-        }, brokerPointer)
-        
-        sqlite3_rollback_hook(database.sqliteConnection, { brokerPointer in
-            let broker = Unmanaged<DatabaseObservationBroker>.fromOpaque(brokerPointer!).takeUnretainedValue()
-            switch broker.transactionCompletion {
-            case .cancelledCommit:
-                // Next step: statementDidFail(_:)
-                break
-            default:
-                broker.transactionCompletion = .rollback
-                // Next step: statementDidExecute(_:)
-            }
-        }, brokerPointer)
+                }
+            },
+            brokerPointer
+        )
     }
 
     private func installUpdateHook() {
@@ -700,33 +717,48 @@ class DatabaseObservationBroker {
 
         sqlite3_update_hook(
             database.sqliteConnection,
-            { (brokerPointer, updateKind, databaseNameCString, tableNameCString, rowID) in
-                let broker = Unmanaged<DatabaseObservationBroker>.fromOpaque(brokerPointer!).takeUnretainedValue()
+            { brokerPointer, updateKind, databaseNameCString, tableNameCString, rowID in
+                guard let pointer = brokerPointer else { preconditionFailure("SQLite passes the broker back") }
+                let broker = Unmanaged<DatabaseObservationBroker>.fromOpaque(pointer).takeUnretainedValue()
+                guard let kind = DatabaseEvent.Kind(rawValue: updateKind) else {
+                    preconditionFailure("SQLite reports a known kind of change")
+                }
                 broker.databaseDidChange(
                     with: DatabaseEvent(
-                        kind: DatabaseEvent.Kind(rawValue: updateKind)!,
+                        kind: kind,
                         rowID: rowID,
                         databaseNameCString: databaseNameCString,
-                        tableNameCString: tableNameCString))
+                        tableNameCString: tableNameCString
+                    )
+                )
             },
-            brokerPointer)
-        
+            brokerPointer
+        )
+
         #if SQLITE_ENABLE_PREUPDATE_HOOK
-        sqlite3_preupdate_hook(
-            database.sqliteConnection,
-            // swiftlint:disable:next line_length
-            { (brokerPointer, databaseConnection, updateKind, databaseNameCString, tableNameCString, initialRowID, finalRowID) in
-                let broker = Unmanaged<DatabaseObservationBroker>.fromOpaque(brokerPointer!).takeUnretainedValue()
-                broker.databaseWillChange(
-                    with: DatabasePreUpdateEvent(
-                        connection: databaseConnection!,
-                        kind: DatabasePreUpdateEvent.Kind(rawValue: updateKind)!,
-                        initialRowID: initialRowID,
-                        finalRowID: finalRowID,
-                        databaseNameCString: databaseNameCString,
-                        tableNameCString: tableNameCString))
-            },
-            brokerPointer)
+            sqlite3_preupdate_hook(
+                database.sqliteConnection,
+                // swiftlint:disable:next line_length
+                { brokerPointer, databaseConnection, updateKind, databaseNameCString, tableNameCString, initialRowID, finalRowID in
+                    guard let pointer = brokerPointer else { preconditionFailure("SQLite passes the broker back") }
+                    let broker = Unmanaged<DatabaseObservationBroker>.fromOpaque(pointer).takeUnretainedValue()
+                    guard let databaseConnection else { preconditionFailure("SQLite passes the connection") }
+                    guard let kind = DatabasePreUpdateEvent.Kind(rawValue: updateKind) else {
+                        preconditionFailure("SQLite reports a known kind of change")
+                    }
+                    broker.databaseWillChange(
+                        with: DatabasePreUpdateEvent(
+                            connection: databaseConnection,
+                            kind: kind,
+                            initialRowID: initialRowID,
+                            finalRowID: finalRowID,
+                            databaseNameCString: databaseNameCString,
+                            tableNameCString: tableNameCString
+                        )
+                    )
+                },
+                brokerPointer
+            )
         #endif
     }
 
@@ -936,17 +968,17 @@ extension TransactionObserver {
     }
 
     /// The default implementation does nothing.
-    public func databaseWillCommit() throws { }
-    
+    public func databaseWillCommit() throws {}
+
     #if SQLITE_ENABLE_PREUPDATE_HOOK
-    /// The default implementation does nothing.
-    public func databaseWillChange(with event: DatabasePreUpdateEvent) { }
+        /// The default implementation does nothing.
+        public func databaseWillChange(with event: DatabasePreUpdateEvent) {}
     #endif
 
     /// The default implementation does nothing.
-    public func databaseDidChange() { }
-    
-    /// Prevents the observer from receiving further change notifications 
+    public func databaseDidChange() {}
+
+    /// Prevents the observer from receiving further change notifications
     /// until the next transaction.
     ///
     /// After this method has been called, the ``databaseDidChange(with:)``
@@ -984,10 +1016,12 @@ extension TransactionObserver {
     ///   ``databaseDidChange(with:)`` or ``databaseDidChange()-7olv7``.
     public func stopObservingDatabaseChangesUntilNextTransaction() {
         guard let broker = SchedulingWatchdog.current?.databaseObservationBroker else {
-            fatalError("""
+            fatalError(
+                """
                 stopObservingDatabaseChangesUntilNextTransaction must be called \
                 from the `databaseDidChange()` or `databaseDidChange(with:)` methods
-                """)
+                """
+            )
         }
         broker.disableUntilNextTransaction(transactionObserver: self)
     }
@@ -1045,7 +1079,8 @@ final class TransactionObservation {
         if !observer.databaseEventObservationStrategy.requiresDatabaseEventKind {
             return StatementObservation(
                 transactionObservation: self,
-                trackingEvents: .all)
+                trackingEvents: .all
+            )
         }
 
         let authorizerEventKinds = statement.authorizerEventKinds
@@ -1072,7 +1107,9 @@ final class TransactionObservation {
             // Observation will be notified of all individual events
             return StatementObservation(
                 transactionObservation: self,
-                trackingEvents: .all)
+                trackingEvents: .all
+            )
+
         default:
             // We'll execute a complex statement with side effects performed by
             // an SQL trigger or a foreign key action. Any database events
@@ -1093,7 +1130,9 @@ final class TransactionObservation {
                 transactionObservation: self,
                 trackingEvents: .matching(
                     observedEventKinds: observedEventKinds,
-                    authorizerEventKinds: authorizerEventKinds))
+                    authorizerEventKinds: authorizerEventKinds
+                )
+            )
         }
     }
 
@@ -1192,22 +1231,23 @@ public enum DatabaseEventKind: Sendable {
 
     var modifiedRegion: DatabaseRegion {
         switch self {
-        case let .delete(tableName):
+        case .delete(let tableName):
             return DatabaseRegion(table: tableName)
-        case let .insert(tableName):
+
+        case .insert(let tableName):
             return DatabaseRegion(table: tableName)
-        case let .update(tableName, updatedColumnNames):
+
+        case .update(let tableName, let updatedColumnNames):
             return DatabaseRegion(table: tableName, columns: updatedColumnNames)
         }
     }
 
     /// Returns whether this is a delete event.
     var isDelete: Bool {
-        if case .delete = self {
-            return true
-        } else {
+        guard case .delete = self else {
             return false
         }
+        return true
     }
 }
 
@@ -1215,9 +1255,9 @@ extension DatabaseEventKind {
     /// The name of the impacted database table.
     public var tableName: String {
         switch self {
-        case let .insert(tableName: tableName): return tableName
-        case let .delete(tableName: tableName): return tableName
-        case let .update(tableName: tableName, columnNames: _): return tableName
+        case .insert(let tableName): return tableName
+        case .delete(let tableName): return tableName
+        case .update(let tableName, columnNames: _): return tableName
         }
     }
 }
@@ -1235,13 +1275,13 @@ public struct DatabaseEvent {
     /// An event kind.
     public enum Kind: CInt, Sendable {
         /// An insertion event
-        case insert = 18 // SQLITE_INSERT
-        
+        case insert = 18  // SQLITE_INSERT
+
         /// A deletion event
-        case delete = 9 // SQLITE_DELETE
-        
+        case delete = 9  // SQLITE_DELETE
+
         /// An update event
-        case update = 23 // SQLITE_UPDATE
+        case update = 23  // SQLITE_UPDATE
     }
 
     private let impl: any DatabaseEventImpl
@@ -1286,21 +1326,23 @@ public struct DatabaseEvent {
         kind: Kind,
         rowID: Int64,
         databaseNameCString: UnsafePointer<CChar>?,
-        tableNameCString: UnsafePointer<CChar>?)
-    {
+        tableNameCString: UnsafePointer<CChar>?
+    ) {
         self.init(
             kind: kind,
             rowID: rowID,
             impl: MetalDatabaseEventImpl(
                 databaseNameCString: databaseNameCString,
-                tableNameCString: tableNameCString))
+                tableNameCString: tableNameCString
+            )
+        )
     }
 }
 
 // Explicit non-conformance to Sendable: this type can't be made Sendable
 // until GRDB7 where we can distinguish between a transient event and its copy.
 @available(*, unavailable)
-extension DatabaseEvent: Sendable { }
+extension DatabaseEvent: Sendable {}
 
 extension DatabaseEvent: DatabaseEventProtocol {
     func send(to observer: TransactionObservation) {
@@ -1332,8 +1374,14 @@ private struct MetalDatabaseEventImpl: DatabaseEventImpl {
     let databaseNameCString: UnsafePointer<CChar>?
     let tableNameCString: UnsafePointer<CChar>?
 
-    var databaseName: String { String(cString: databaseNameCString!) }
-    var tableName: String { String(cString: tableNameCString!) }
+    var databaseName: String {
+        guard let databaseNameCString else { preconditionFailure("SQLite passes the database name") }
+        return String(cString: databaseNameCString)
+    }
+    var tableName: String {
+        guard let tableNameCString else { preconditionFailure("SQLite passes the table name") }
+        return String(cString: tableNameCString)
+    }
 
     func copy(_ event: DatabaseEvent) -> DatabaseEvent {
         DatabaseEvent(
@@ -1341,7 +1389,9 @@ private struct MetalDatabaseEventImpl: DatabaseEventImpl {
             rowID: event.rowID,
             impl: CopiedDatabaseEventImpl(
                 databaseName: databaseName,
-                tableName: tableName))
+                tableName: tableName
+            )
+        )
     }
 }
 
@@ -1354,274 +1404,293 @@ private struct CopiedDatabaseEventImpl: DatabaseEventImpl {
 
 #if SQLITE_ENABLE_PREUPDATE_HOOK
 
-public struct DatabasePreUpdateEvent {
-    
-    /// An event kind.
-    public enum Kind: CInt, Sendable {
-        /// An insertion event
-        case insert = 18 // SQLITE_INSERT
-        
-        /// A deletion event
-        case delete = 9 // SQLITE_DELETE
-        
-        /// An update event
-        case update = 23 // SQLITE_UPDATE
-    }
-    
-    /// The event kind
-    public let kind: Kind
-    
-    /// The database name
-    public var databaseName: String { impl.databaseName }
-    
-    /// The table name
-    public var tableName: String { impl.tableName }
-    
-    /// The number of columns in the row that is being inserted, updated, or deleted.
-    public var count: Int { Int(impl.columnCount) }
-    
-    /// The triggering depth of the row update
-    /// Returns:
-    ///     0  if the preupdate callback was invoked as a result of a direct insert,
-    ///        update, or delete operation;
-    ///     1  for inserts, updates, or deletes invoked by top-level triggers;
-    ///     2  for changes resulting from triggers called by top-level triggers;
-    ///     ... and so forth
-    public var depth: CInt { impl.depth }
-    
-    /// The initial rowID of the row being changed for .update and .delete changes,
-    /// and nil for .insert changes.
-    public let initialRowID: Int64?
-    
-    /// The final rowID of the row being changed for .update and .insert changes,
-    /// and nil for .delete changes.
-    public let finalRowID: Int64?
-    
-    /// The initial database values in the row.
-    ///
-    /// Values appear in the same order as the columns in the table.
-    ///
-    /// The result is nil if the event is an .insert event.
-    public var initialDatabaseValues: [DatabaseValue]? {
-        guard kind == .update || kind == .delete else { return nil }
-        return impl.initialDatabaseValues
-    }
-    
-    /// Returns the initial `DatabaseValue` at given index.
-    ///
-    /// Indexes span from 0 for the leftmost column to (row.count - 1) for the
-    /// rightmost column.
-    ///
-    /// The result is nil if the event is an .insert event.
-    public func initialDatabaseValue(atIndex index: Int) -> DatabaseValue? {
-        GRDBPrecondition(index >= 0 && index < count, "row index out of range")
-        guard kind == .update || kind == .delete else { return nil }
-        return impl.initialDatabaseValue(atIndex: index)
-    }
-    
-    /// The final database values in the row.
-    ///
-    /// Values appear in the same order as the columns in the table.
-    ///
-    /// The result is nil if the event is a .delete event.
-    public var finalDatabaseValues: [DatabaseValue]? {
-        guard kind == .update || kind == .insert else { return nil }
-        return impl.finalDatabaseValues
-    }
-    
-    /// Returns the final `DatabaseValue` at given index.
-    ///
-    /// Indexes span from 0 for the leftmost column to (row.count - 1) for the
-    /// rightmost column.
-    ///
-    /// The result is nil if the event is a .delete event.
-    public func finalDatabaseValue(atIndex index: Int) -> DatabaseValue? {
-        GRDBPrecondition(index >= 0 && index < count, "row index out of range")
-        guard kind == .update || kind == .insert else { return nil }
-        return impl.finalDatabaseValue(atIndex: index)
-    }
-    
-    /// Returns an event that can be stored:
-    ///
-    ///     class MyObserver: TransactionObserver {
-    ///         var events: [DatabasePreUpdateEvent]
-    ///         func databaseWillChange(with event: DatabasePreUpdateEvent) {
-    ///             events.append(event.copy())
-    ///         }
-    ///     }
-    public func copy() -> DatabasePreUpdateEvent {
-        impl.copy(self)
-    }
-    
-    fileprivate init(kind: Kind, initialRowID: Int64?, finalRowID: Int64?, impl: any DatabasePreUpdateEventImpl) {
-        self.kind = kind
-        self.initialRowID = (kind == .update || kind == .delete ) ? initialRowID : nil
-        self.finalRowID = (kind == .update || kind == .insert ) ? finalRowID : nil
-        self.impl = impl
-    }
-    
-    init(
-        connection: SQLiteConnection,
-        kind: Kind,
-        initialRowID: Int64,
-        finalRowID: Int64,
-        databaseNameCString: UnsafePointer<CChar>?,
-        tableNameCString: UnsafePointer<CChar>?)
-    {
-        self.init(
-            kind: kind,
-            initialRowID: (kind == .update || kind == .delete ) ? finalRowID : nil,
-            finalRowID: (kind == .update || kind == .insert ) ? finalRowID : nil,
-            impl: MetalDatabasePreUpdateEventImpl(
-                connection: connection,
+    public struct DatabasePreUpdateEvent {
+
+        /// An event kind.
+        public enum Kind: CInt, Sendable {
+            /// An insertion event
+            case insert = 18  // SQLITE_INSERT
+
+            /// A deletion event
+            case delete = 9  // SQLITE_DELETE
+
+            /// An update event
+            case update = 23  // SQLITE_UPDATE
+        }
+
+        /// The event kind
+        public let kind: Kind
+
+        /// The database name
+        public var databaseName: String { impl.databaseName }
+
+        /// The table name
+        public var tableName: String { impl.tableName }
+
+        /// The number of columns in the row that is being inserted, updated, or deleted.
+        public var count: Int { Int(impl.columnCount) }
+
+        /// The triggering depth of the row update
+        /// Returns:
+        ///     0  if the preupdate callback was invoked as a result of a direct insert,
+        ///        update, or delete operation;
+        ///     1  for inserts, updates, or deletes invoked by top-level triggers;
+        ///     2  for changes resulting from triggers called by top-level triggers;
+        ///     ... and so forth
+        public var depth: CInt { impl.depth }
+
+        /// The initial rowID of the row being changed for .update and .delete changes,
+        /// and nil for .insert changes.
+        public let initialRowID: Int64?
+
+        /// The final rowID of the row being changed for .update and .insert changes,
+        /// and nil for .delete changes.
+        public let finalRowID: Int64?
+
+        /// The initial database values in the row.
+        ///
+        /// Values appear in the same order as the columns in the table.
+        ///
+        /// The result is nil if the event is an .insert event.
+        public var initialDatabaseValues: [DatabaseValue]? {
+            guard kind == .update || kind == .delete else { return nil }
+            return impl.initialDatabaseValues
+        }
+
+        /// Returns the initial `DatabaseValue` at given index.
+        ///
+        /// Indexes span from 0 for the leftmost column to (row.count - 1) for the
+        /// rightmost column.
+        ///
+        /// The result is nil if the event is an .insert event.
+        public func initialDatabaseValue(atIndex index: Int) -> DatabaseValue? {
+            GRDBPrecondition(index >= 0 && index < count, "row index out of range")
+            guard kind == .update || kind == .delete else { return nil }
+            return impl.initialDatabaseValue(atIndex: index)
+        }
+
+        /// The final database values in the row.
+        ///
+        /// Values appear in the same order as the columns in the table.
+        ///
+        /// The result is nil if the event is a .delete event.
+        public var finalDatabaseValues: [DatabaseValue]? {
+            guard kind == .update || kind == .insert else { return nil }
+            return impl.finalDatabaseValues
+        }
+
+        /// Returns the final `DatabaseValue` at given index.
+        ///
+        /// Indexes span from 0 for the leftmost column to (row.count - 1) for the
+        /// rightmost column.
+        ///
+        /// The result is nil if the event is a .delete event.
+        public func finalDatabaseValue(atIndex index: Int) -> DatabaseValue? {
+            GRDBPrecondition(index >= 0 && index < count, "row index out of range")
+            guard kind == .update || kind == .insert else { return nil }
+            return impl.finalDatabaseValue(atIndex: index)
+        }
+
+        /// Returns an event that can be stored:
+        ///
+        ///     class MyObserver: TransactionObserver {
+        ///         var events: [DatabasePreUpdateEvent]
+        ///         func databaseWillChange(with event: DatabasePreUpdateEvent) {
+        ///             events.append(event.copy())
+        ///         }
+        ///     }
+        public func copy() -> DatabasePreUpdateEvent {
+            impl.copy(self)
+        }
+
+        fileprivate init(kind: Kind, initialRowID: Int64?, finalRowID: Int64?, impl: any DatabasePreUpdateEventImpl) {
+            self.kind = kind
+            self.initialRowID = (kind == .update || kind == .delete) ? initialRowID : nil
+            self.finalRowID = (kind == .update || kind == .insert) ? finalRowID : nil
+            self.impl = impl
+        }
+
+        init(
+            connection: SQLiteConnection,
+            kind: Kind,
+            initialRowID: Int64,
+            finalRowID: Int64,
+            databaseNameCString: UnsafePointer<CChar>?,
+            tableNameCString: UnsafePointer<CChar>?
+        ) {
+            self.init(
                 kind: kind,
-                databaseNameCString: databaseNameCString,
-                tableNameCString: tableNameCString))
-    }
-    
-    private let impl: any DatabasePreUpdateEventImpl
-}
+                initialRowID: (kind == .update || kind == .delete) ? finalRowID : nil,
+                finalRowID: (kind == .update || kind == .insert) ? finalRowID : nil,
+                impl: MetalDatabasePreUpdateEventImpl(
+                    connection: connection,
+                    kind: kind,
+                    databaseNameCString: databaseNameCString,
+                    tableNameCString: tableNameCString
+                )
+            )
+        }
 
-extension DatabasePreUpdateEvent: DatabaseEventProtocol {
-    func send(to observer: TransactionObservation) {
-        observer.databaseWillChange(with: self)
+        private let impl: any DatabasePreUpdateEventImpl
     }
-    
-    func matchesKind(_ databaseEventKind: DatabaseEventKind) -> Bool {
-        switch (kind, databaseEventKind) {
-        case (.insert, .insert(let tableName)): return self.tableName == tableName
-        case (.delete, .delete(let tableName)): return self.tableName == tableName
-        case (.update, .update(let tableName, _)): return self.tableName == tableName
-        default:
-            return false
+
+    extension DatabasePreUpdateEvent: DatabaseEventProtocol {
+        func send(to observer: TransactionObservation) {
+            observer.databaseWillChange(with: self)
+        }
+
+        func matchesKind(_ databaseEventKind: DatabaseEventKind) -> Bool {
+            switch (kind, databaseEventKind) {
+            case (.insert, .insert(let tableName)): return self.tableName == tableName
+            case (.delete, .delete(let tableName)): return self.tableName == tableName
+            case (.update, .update(let tableName, _)): return self.tableName == tableName
+
+            default:
+                return false
+            }
         }
     }
-}
 
-/// Protocol for internal implementation of DatabaseEvent
-private protocol DatabasePreUpdateEventImpl {
-    var databaseName: String { get }
-    var tableName: String { get }
-    
-    var columnCount: CInt { get }
-    var depth: CInt { get }
-    var initialDatabaseValues: [DatabaseValue]? { get }
-    var finalDatabaseValues: [DatabaseValue]? { get }
-    
-    func initialDatabaseValue(atIndex index: Int) -> DatabaseValue?
-    func finalDatabaseValue(atIndex index: Int) -> DatabaseValue?
-    
-    func copy(_ event: DatabasePreUpdateEvent) -> DatabasePreUpdateEvent
-}
+    /// Protocol for internal implementation of DatabaseEvent
+    private protocol DatabasePreUpdateEventImpl {
+        var databaseName: String { get }
+        var tableName: String { get }
 
-/// Optimization: MetalDatabasePreUpdateEventImpl does not create Swift strings from raw
-/// SQLite char* until actually asked for databaseName or tableName,
-/// nor does it request other data via the sqlite3_preupdate_* APIs
-/// until asked.
-private struct MetalDatabasePreUpdateEventImpl: DatabasePreUpdateEventImpl {
-    let connection: SQLiteConnection
-    let kind: DatabasePreUpdateEvent.Kind
-    
-    let databaseNameCString: UnsafePointer<CChar>?
-    let tableNameCString: UnsafePointer<CChar>?
-    
-    var databaseName: String { String(cString: databaseNameCString!) }
-    var tableName: String { String(cString: tableNameCString!) }
-    
-    var columnCount: CInt { sqlite3_preupdate_count(connection) }
-    var depth: CInt { sqlite3_preupdate_depth(connection) }
-    var initialDatabaseValues: [DatabaseValue]? {
-        guard kind == .update || kind == .delete else { return nil }
-        return preupdate_getValues_old(connection)
+        var columnCount: CInt { get }
+        var depth: CInt { get }
+        var initialDatabaseValues: [DatabaseValue]? { get }
+        var finalDatabaseValues: [DatabaseValue]? { get }
+
+        func initialDatabaseValue(atIndex index: Int) -> DatabaseValue?
+        func finalDatabaseValue(atIndex index: Int) -> DatabaseValue?
+
+        func copy(_ event: DatabasePreUpdateEvent) -> DatabasePreUpdateEvent
     }
-    
-    var finalDatabaseValues: [DatabaseValue]? {
-        guard kind == .update || kind == .insert else { return nil }
-        return preupdate_getValues_new(connection)
-    }
-    
-    func initialDatabaseValue(atIndex index: Int) -> DatabaseValue? {
-        precondition(index >= 0 && index < Int(columnCount), "row index out of range")
-        return getValue(
-            connection,
-            column: CInt(index),
-            sqlite_func: { (connection: SQLiteConnection, column: CInt, value: inout SQLiteValue? ) in
-                sqlite3_preupdate_old(connection, column, &value)
-            })
-    }
-    
-    func finalDatabaseValue(atIndex index: Int) -> DatabaseValue? {
-        precondition(index >= 0 && index < Int(columnCount), "row index out of range")
-        return getValue(
-            connection,
-            column: CInt(index),
-            sqlite_func: { (connection: SQLiteConnection, column: CInt, value: inout SQLiteValue? ) in
-                sqlite3_preupdate_new(connection, column, &value)
-            })
-    }
-    
-    func copy(_ event: DatabasePreUpdateEvent) -> DatabasePreUpdateEvent {
-        DatabasePreUpdateEvent(
-            kind: event.kind,
-            initialRowID: event.initialRowID,
-            finalRowID: event.finalRowID,
-            impl: CopiedDatabasePreUpdateEventImpl(
-                databaseName: databaseName,
-                tableName: tableName,
-                columnCount: columnCount,
-                depth: depth,
-                initialDatabaseValues: initialDatabaseValues,
-                finalDatabaseValues: finalDatabaseValues))
-    }
-    
-    private func preupdate_getValues(
-        _ connection: SQLiteConnection,
-        sqlite_func: (_ connection: SQLiteConnection, _ column: CInt, _ value: inout SQLiteValue? ) -> CInt)
-    -> [DatabaseValue]?
-    {
-        let columnCount = self.columnCount
-        guard columnCount > 0 else { return nil }
-        
-        var columnValues = [DatabaseValue]()
-        
-        for i in 0..<columnCount {
-            let value = getValue(connection, column: i, sqlite_func: sqlite_func)!
-            columnValues.append(value)
+
+    /// Optimization: MetalDatabasePreUpdateEventImpl does not create Swift strings from raw
+    /// SQLite char* until actually asked for databaseName or tableName,
+    /// nor does it request other data via the sqlite3_preupdate_* APIs
+    /// until asked.
+    private struct MetalDatabasePreUpdateEventImpl: DatabasePreUpdateEventImpl {
+        let connection: SQLiteConnection
+        let kind: DatabasePreUpdateEvent.Kind
+
+        let databaseNameCString: UnsafePointer<CChar>?
+        let tableNameCString: UnsafePointer<CChar>?
+
+        var databaseName: String {
+            guard let databaseNameCString else { preconditionFailure("SQLite passes the database name") }
+            return String(cString: databaseNameCString)
         }
-        
-        return columnValues
-    }
-    
-    private func getValue(
-        _ connection: SQLiteConnection,
-        column: CInt,
-        sqlite_func: (_ connection: SQLiteConnection, _ column: CInt, _ value: inout SQLiteValue? ) -> CInt)
-    -> DatabaseValue?
-    {
-        var value: SQLiteValue?
-        guard sqlite_func(connection, column, &value) == SQLITE_OK else { return nil }
-        if let value {
-            return DatabaseValue(sqliteValue: value)
+        var tableName: String {
+            guard let tableNameCString else { preconditionFailure("SQLite passes the table name") }
+            return String(cString: tableNameCString)
         }
-        return nil
+
+        var columnCount: CInt { sqlite3_preupdate_count(connection) }
+        var depth: CInt { sqlite3_preupdate_depth(connection) }
+        var initialDatabaseValues: [DatabaseValue]? {
+            guard kind == .update || kind == .delete else { return nil }
+            return preupdate_getValues_old(connection)
+        }
+
+        var finalDatabaseValues: [DatabaseValue]? {
+            guard kind == .update || kind == .insert else { return nil }
+            return preupdate_getValues_new(connection)
+        }
+
+        func initialDatabaseValue(atIndex index: Int) -> DatabaseValue? {
+            precondition(index >= 0 && index < Int(columnCount), "row index out of range")
+            return getValue(
+                connection,
+                column: CInt(index),
+                sqlite_func: { (connection: SQLiteConnection, column: CInt, value: inout SQLiteValue?) in
+                    sqlite3_preupdate_old(connection, column, &value)
+                }
+            )
+        }
+
+        func finalDatabaseValue(atIndex index: Int) -> DatabaseValue? {
+            precondition(index >= 0 && index < Int(columnCount), "row index out of range")
+            return getValue(
+                connection,
+                column: CInt(index),
+                sqlite_func: { (connection: SQLiteConnection, column: CInt, value: inout SQLiteValue?) in
+                    sqlite3_preupdate_new(connection, column, &value)
+                }
+            )
+        }
+
+        func copy(_ event: DatabasePreUpdateEvent) -> DatabasePreUpdateEvent {
+            DatabasePreUpdateEvent(
+                kind: event.kind,
+                initialRowID: event.initialRowID,
+                finalRowID: event.finalRowID,
+                impl: CopiedDatabasePreUpdateEventImpl(
+                    databaseName: databaseName,
+                    tableName: tableName,
+                    columnCount: columnCount,
+                    depth: depth,
+                    initialDatabaseValues: initialDatabaseValues,
+                    finalDatabaseValues: finalDatabaseValues
+                )
+            )
+        }
+
+        private func preupdate_getValues(
+            _ connection: SQLiteConnection,
+            sqlite_func: (_ connection: SQLiteConnection, _ column: CInt, _ value: inout SQLiteValue?) -> CInt
+        )
+            -> [DatabaseValue]?
+        {
+            let columnCount = self.columnCount
+            guard columnCount > 0 else { return nil }
+
+            var columnValues = [DatabaseValue]()
+
+            for i in 0..<columnCount {
+                guard let value = getValue(connection, column: i, sqlite_func: sqlite_func) else {
+                    preconditionFailure("SQLite has a value for each column")
+                }
+                columnValues.append(value)
+            }
+
+            return columnValues
+        }
+
+        private func getValue(
+            _ connection: SQLiteConnection,
+            column: CInt,
+            sqlite_func: (_ connection: SQLiteConnection, _ column: CInt, _ value: inout SQLiteValue?) -> CInt
+        )
+            -> DatabaseValue?
+        {
+            var value: SQLiteValue?
+            guard sqlite_func(connection, column, &value) == SQLITE_OK else { return nil }
+            if let value {
+                return DatabaseValue(sqliteValue: value)
+            }
+            return nil
+        }
+
+        private func preupdate_getValues_old(_ connection: SQLiteConnection) -> [DatabaseValue]? {
+            preupdate_getValues(
+                connection,
+                sqlite_func: { (connection: SQLiteConnection, column: CInt, value: inout SQLiteValue?) in
+                    sqlite3_preupdate_old(connection, column, &value)
+                }
+            )
+        }
+
+        private func preupdate_getValues_new(_ connection: SQLiteConnection) -> [DatabaseValue]? {
+            preupdate_getValues(
+                connection,
+                sqlite_func: { (connection: SQLiteConnection, column: CInt, value: inout SQLiteValue?) in
+                    sqlite3_preupdate_new(connection, column, &value)
+                }
+            )
+        }
     }
-    
-    private func preupdate_getValues_old(_ connection: SQLiteConnection) -> [DatabaseValue]? {
-        preupdate_getValues(
-            connection,
-            sqlite_func: { (connection: SQLiteConnection, column: CInt, value: inout SQLiteValue? ) in
-                sqlite3_preupdate_old(connection, column, &value)
-            })
-    }
-    
-    private func preupdate_getValues_new(_ connection: SQLiteConnection) -> [DatabaseValue]? {
-        preupdate_getValues(
-            connection,
-            sqlite_func: { (connection: SQLiteConnection, column: CInt, value: inout SQLiteValue? ) in
-                sqlite3_preupdate_new(connection, column, &value)
-            })
-    }
-}
 
     /// Impl for DatabasePreUpdateEvent that contains copies of all event data.
     private struct CopiedDatabasePreUpdateEventImpl: DatabasePreUpdateEventImpl {
@@ -1658,8 +1727,8 @@ enum DatabaseEventPredicate {
         switch self {
         case .all:
             return true
-            
-        case let .matching(observedEventKinds: observedEventKinds, authorizerEventKinds: authorizerEventKinds):
+
+        case .matching(let observedEventKinds, let authorizerEventKinds):
             if observedEventKinds.contains(where: { event.matchesKind($0) }) {
                 return true
             }

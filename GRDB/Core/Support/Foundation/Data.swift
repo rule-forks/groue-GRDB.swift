@@ -1,23 +1,23 @@
-// Import C SQLite functions
-#if GRDBCIPHER // CocoaPods (SQLCipher subspec)
-import SQLCipher
-#elseif GRDBFRAMEWORK // GRDB.xcodeproj or CocoaPods (standard subspec)
-import SQLite3
-#elseif GRDBCUSTOMSQLITE // GRDBCustom Framework
-#elseif SQLCipher
-import SQLCipher
-#else // Default SPM trait must be the default. It impossible to detect from Xcode.
-import GRDBSQLite
-#endif
-
 import Foundation
+
+// Import C SQLite functions
+#if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
+    import SQLCipher
+#elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
+    import SQLite3
+#elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
+#elseif SQLCipher
+    import SQLCipher
+#else  // Default SPM trait must be the default. It impossible to detect from Xcode.
+    import GRDBSQLite
+#endif
 
 /// Data is convertible to and from DatabaseValue.
 extension Data: DatabaseValueConvertible, StatementColumnConvertible {
     public init(sqliteStatement: SQLiteStatement, index: CInt) {
         if let bytes = sqlite3_column_blob(sqliteStatement, index) {
             let count = Int(sqlite3_column_bytes(sqliteStatement, index))
-            self.init(bytes: bytes, count: count) // copy bytes
+            self.init(bytes: bytes, count: count)  // copy bytes
         } else {
             self.init()
         }
@@ -67,8 +67,12 @@ extension Data: DatabaseValueConvertible, StatementColumnConvertible {
     func withBinding<T>(to sqliteStatement: SQLiteStatement, at index: CInt, do body: () throws -> T) throws -> T {
         try withUnsafeBytes {
             let code = sqlite3_bind_blob(
-                sqliteStatement, index,
-                $0.baseAddress, CInt($0.count), nil /* SQLITE_STATIC */)
+                sqliteStatement,
+                index,
+                $0.baseAddress,
+                CInt($0.count),
+                nil  // SQLITE_STATIC
+            )
             try checkBindingSuccess(code: code, sqliteStatement: sqliteStatement)
             return try body()
         }
@@ -81,15 +85,17 @@ extension Data {
     static func fastDecodeNoCopy(
         fromStatement sqliteStatement: SQLiteStatement,
         atUncheckedIndex index: CInt,
-        context: @autoclosure () -> RowDecodingContext)
-    throws -> Data
+        context: @autoclosure () -> RowDecodingContext
+    )
+        throws -> Data
     {
         guard sqlite3_column_type(sqliteStatement, index) != SQLITE_NULL else {
             throw RowDecodingError.valueMismatch(
                 Data.self,
                 sqliteStatement: sqliteStatement,
                 index: index,
-                context: context())
+                context: context()
+            )
         }
         guard let bytes = sqlite3_column_blob(sqliteStatement, index) else {
             return Data()

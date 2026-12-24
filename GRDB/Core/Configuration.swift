@@ -1,20 +1,22 @@
-// Import C SQLite functions
-#if GRDBCIPHER // CocoaPods (SQLCipher subspec)
-import SQLCipher
-#elseif GRDBFRAMEWORK // GRDB.xcodeproj or CocoaPods (standard subspec)
-import SQLite3
-#elseif GRDBCUSTOMSQLITE // GRDBCustom Framework
-#elseif SQLCipher
-import SQLCipher
-#else // Default SPM trait must be the default. It impossible to detect from Xcode.
-import GRDBSQLite
+import Foundation
+
+#if canImport(Darwin)
+    import Dispatch
+#else
+    @preconcurrency import Dispatch
 #endif
 
-#if !canImport(Darwin)
-@preconcurrency
+// Import C SQLite functions
+#if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
+    import SQLCipher
+#elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
+    import SQLite3
+#elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
+#elseif SQLCipher
+    import SQLCipher
+#else  // Default SPM trait must be the default. It impossible to detect from Xcode.
+    import GRDBSQLite
 #endif
-import Dispatch
-import Foundation
 
 public struct Configuration: Sendable {
 
@@ -443,8 +445,8 @@ public struct Configuration: Sendable {
     // MARK: - Factory Configuration
 
     /// Creates a factory configuration.
-    public init() { }
-    
+    public init() {}
+
     // MARK: - Not Public
 
     /// The SQLite [threading mode](https://www.sqlite.org/threadsafe.html).
@@ -475,8 +477,8 @@ public struct Configuration: Sendable {
 
     var SQLiteOpenFlags: CInt {
         var flags = readonly ? SQLITE_OPEN_READONLY : (SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE)
-        if sqlite3_libversion_number() >= 3037000 {
-            flags |= 0x02000000 // SQLITE_OPEN_EXRESCODE
+        if sqlite3_libversion_number() >= 3_037_000 {
+            flags |= 0x0200_0000  // SQLITE_OPEN_EXRESCODE
         }
         return threadingMode.SQLiteOpenFlags | flags
     }
@@ -494,20 +496,18 @@ public struct Configuration: Sendable {
     /// Creates a DispatchQueue which has the quality of service and target
     /// queue of write accesses.
     func makeWriterDispatchQueue(label: String) -> DispatchQueue {
-        if let targetQueue = writeTargetQueue ?? targetQueue {
-            return DispatchQueue(label: label, target: targetQueue)
-        } else {
+        guard let targetQueue = writeTargetQueue ?? targetQueue else {
             return DispatchQueue(label: label, qos: qos)
         }
+        return DispatchQueue(label: label, target: targetQueue)
     }
 
     /// Creates a DispatchQueue which has the quality of service and target
     /// queue of read accesses.
     func makeReaderDispatchQueue(label: String) -> DispatchQueue {
-        if let targetQueue {
-            return DispatchQueue(label: label, target: targetQueue)
-        } else {
+        guard let targetQueue else {
             return DispatchQueue(label: label, qos: qos)
         }
+        return DispatchQueue(label: label, target: targetQueue)
     }
 }

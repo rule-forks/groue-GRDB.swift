@@ -10,16 +10,6 @@ public final class DatabaseQueue {
     /// If Database Suspension is enabled, this array contains the necessary `NotificationCenter` observers.
     private var suspensionObservers: [NSObjectProtocol] = []
 
-    // MARK: - Configuration
-
-    public var configuration: Configuration {
-        writer.configuration
-    }
-
-    public var path: String {
-        writer.path
-    }
-
     // MARK: - Initializers
 
     /// Opens or creates an SQLite database.
@@ -45,8 +35,9 @@ public final class DatabaseQueue {
         writer = try SerializedDatabase(
             path: path,
             configuration: configuration,
-            defaultLabel: "GRDB.DatabaseQueue")
-        
+            defaultLabel: "GRDB.DatabaseQueue"
+        )
+
         // Set up journal mode unless readonly
         if !configuration.readonly {
             switch configuration.journalMode {
@@ -109,7 +100,8 @@ public final class DatabaseQueue {
         writer = try SerializedDatabase(
             path: path,
             configuration: configuration,
-            defaultLabel: "GRDB.DatabaseQueue")
+            defaultLabel: "GRDB.DatabaseQueue"
+        )
     }
 
     deinit {
@@ -125,7 +117,7 @@ public final class DatabaseQueue {
 }
 
 // @unchecked because of suspensionObservers
-extension DatabaseQueue: @unchecked Sendable { }
+extension DatabaseQueue: @unchecked Sendable {}
 
 extension DatabaseQueue {
 
@@ -139,48 +131,50 @@ extension DatabaseQueue {
     }
 
     #if os(iOS)
-    /// Listens to UIApplicationDidEnterBackgroundNotification and
-    /// UIApplicationDidReceiveMemoryWarningNotification in order to release
-    /// as much memory as possible.
-    private func setupMemoryManagement() {
-        let center = NotificationCenter.default
-        center.addObserver(
-            self,
-            selector: #selector(DatabaseQueue.applicationDidReceiveMemoryWarning(_:)),
-            name: UIApplication.didReceiveMemoryWarningNotification,
-            object: nil)
-        center.addObserver(
-            self,
-            selector: #selector(DatabaseQueue.applicationDidEnterBackground(_:)),
-            name: UIApplication.didEnterBackgroundNotification,
-            object: nil)
-    }
-    
-    @objc
-    private func applicationDidEnterBackground(_ notification: NSNotification) {
-        guard let application = notification.object as? UIApplication else {
-            return
+        /// Listens to UIApplicationDidEnterBackgroundNotification and
+        /// UIApplicationDidReceiveMemoryWarningNotification in order to release
+        /// as much memory as possible.
+        private func setupMemoryManagement() {
+            let center = NotificationCenter.default
+            center.addObserver(
+                self,
+                selector: #selector(DatabaseQueue.applicationDidReceiveMemoryWarning(_:)),
+                name: UIApplication.didReceiveMemoryWarningNotification,
+                object: nil
+            )
+            center.addObserver(
+                self,
+                selector: #selector(DatabaseQueue.applicationDidEnterBackground(_:)),
+                name: UIApplication.didEnterBackgroundNotification,
+                object: nil
+            )
         }
-        
-        let task: UIBackgroundTaskIdentifier = application.beginBackgroundTask(expirationHandler: nil)
-        if task == .invalid {
-            // Release memory synchronously
-            releaseMemory()
-        } else {
-            // Release memory asynchronously
-            writer.async { db in
-                db.releaseMemory()
-                application.endBackgroundTask(task)
+
+        @objc
+        private func applicationDidEnterBackground(_ notification: NSNotification) {
+            guard let application = notification.object as? UIApplication else {
+                return
+            }
+
+            let task: UIBackgroundTaskIdentifier = application.beginBackgroundTask(expirationHandler: nil)
+            if task == .invalid {
+                // Release memory synchronously
+                releaseMemory()
+            } else {
+                // Release memory asynchronously
+                writer.async { db in
+                    db.releaseMemory()
+                    application.endBackgroundTask(task)
+                }
             }
         }
-    }
-    
-    @objc
-    private func applicationDidReceiveMemoryWarning(_ notification: NSNotification) {
-        writer.async { db in
-            db.releaseMemory()
+
+        @objc
+        private func applicationDidReceiveMemoryWarning(_ notification: NSNotification) {
+            writer.async { db in
+                db.releaseMemory()
+            }
         }
-    }
     #endif
 }
 
@@ -208,24 +202,28 @@ extension DatabaseQueue: DatabaseReader {
     private func setupSuspension() {
         if configuration.observesSuspensionNotifications {
             let center = NotificationCenter.default
-            suspensionObservers.append(center.addObserver(
-                forName: Database.suspendNotification,
-                object: nil,
-                queue: nil,
-                using: { [weak self] _ in self?.suspend() }
-            ))
-            suspensionObservers.append(center.addObserver(
-                forName: Database.resumeNotification,
-                object: nil,
-                queue: nil,
-                using: { [weak self] _ in self?.resume() }
-            ))
+            suspensionObservers.append(
+                center.addObserver(
+                    forName: Database.suspendNotification,
+                    object: nil,
+                    queue: nil,
+                    using: { [weak self] _ in self?.suspend() }
+                )
+            )
+            suspensionObservers.append(
+                center.addObserver(
+                    forName: Database.resumeNotification,
+                    object: nil,
+                    queue: nil,
+                    using: { [weak self] _ in self?.resume() }
+                )
+            )
         }
     }
 
     // MARK: - Reading from Database
-    
-    @_disfavoredOverload // SR-15150 Async overloading in protocol implementation fails
+
+    @_disfavoredOverload  // SR-15150 Async overloading in protocol implementation fails
     public func read<T>(_ value: (Database) throws -> T) throws -> T {
         try writer.sync { db in
             try db.isolated(readOnly: true) {
@@ -272,8 +270,8 @@ extension DatabaseQueue: DatabaseReader {
             }
         }
     }
-    
-    @_disfavoredOverload // SR-15150 Async overloading in protocol implementation fails
+
+    @_disfavoredOverload  // SR-15150 Async overloading in protocol implementation fails
     public func unsafeRead<T>(_ value: (Database) throws -> T) rethrows -> T {
         try writer.sync(value)
     }
@@ -334,19 +332,20 @@ extension DatabaseQueue: DatabaseReader {
         scheduling scheduler: some ValueObservationScheduler,
         onChange: @escaping @Sendable (Reducer.Value) -> Void
     ) -> AnyDatabaseCancellable {
-        if configuration.readonly {
-            // The easy case: the database does not change
-            return _addReadOnly(
-                observation: observation,
-                scheduling: scheduler,
-                onChange: onChange)
-        } else {
+        guard configuration.readonly else {
             // Observe from the writer database connection.
             return _addWriteOnly(
                 observation: observation,
                 scheduling: scheduler,
-                onChange: onChange)
+                onChange: onChange
+            )
         }
+        // The easy case: the database does not change
+        return _addReadOnly(
+            observation: observation,
+            scheduling: scheduler,
+            onChange: onChange
+        )
     }
 }
 
@@ -382,8 +381,9 @@ extension DatabaseQueue: DatabaseWriter {
     /// - throws: The error thrown by `updates`, or by the wrapping transaction.
     public func inTransaction(
         _ kind: Database.TransactionKind? = nil,
-        _ updates: (Database) throws -> Database.TransactionCompletion)
-    throws
+        _ updates: (Database) throws -> Database.TransactionCompletion
+    )
+        throws
     {
         try writer.sync { db in
             try db.inTransaction(kind) {
@@ -391,8 +391,8 @@ extension DatabaseQueue: DatabaseWriter {
             }
         }
     }
-    
-    @_disfavoredOverload // SR-15150 Async overloading in protocol implementation fails
+
+    @_disfavoredOverload  // SR-15150 Async overloading in protocol implementation fails
     public func writeWithoutTransaction<T>(_ updates: (Database) throws -> T) rethrows -> T {
         try writer.sync(updates)
     }
@@ -402,8 +402,8 @@ extension DatabaseQueue: DatabaseWriter {
     ) async throws -> T {
         try await writer.execute(updates)
     }
-    
-    @_disfavoredOverload // SR-15150 Async overloading in protocol implementation fails
+
+    @_disfavoredOverload  // SR-15150 Async overloading in protocol implementation fails
     public func barrierWriteWithoutTransaction<T>(_ updates: (Database) throws -> T) throws -> T {
         try writer.sync(updates)
     }
@@ -488,8 +488,9 @@ extension DatabaseQueue {
     /// ```
     public static func inMemoryCopy(
         fromPath path: String,
-        configuration: Configuration = Configuration())
-    throws -> DatabaseQueue
+        configuration: Configuration = Configuration()
+    )
+        throws -> DatabaseQueue
     {
         var sourceConfig = configuration
         sourceConfig.readonly = true
@@ -532,8 +533,9 @@ extension DatabaseQueue {
     /// ```
     public static func temporaryCopy(
         fromPath path: String,
-        configuration: Configuration = Configuration())
-    throws -> DatabaseQueue
+        configuration: Configuration = Configuration()
+    )
+        throws -> DatabaseQueue
     {
         var sourceConfig = configuration
         sourceConfig.readonly = true
@@ -559,5 +561,18 @@ extension DatabaseQueue {
         }
 
         return result
+    }
+}
+
+extension DatabaseQueue {
+
+    // MARK: - Configuration
+
+    public var configuration: Configuration {
+        writer.configuration
+    }
+
+    public var path: String {
+        writer.path
     }
 }

@@ -8,9 +8,6 @@ final class SerializedDatabase {
     /// The actor that performs asynchronous accesses
     private let actor: DispatchQueueActor
 
-    /// The database configuration
-    var configuration: Configuration { db.configuration }
-
     /// The path to the database file
     let path: String
 
@@ -24,8 +21,9 @@ final class SerializedDatabase {
         path: String,
         configuration: Configuration = Configuration(),
         defaultLabel: String,
-        purpose: String? = nil)
-    throws
+        purpose: String? = nil
+    )
+        throws
     {
         // According to https://www.sqlite.org/threadsafe.html
         //
@@ -52,7 +50,8 @@ final class SerializedDatabase {
         self.db = try Database(
             path: path,
             description: identifier,
-            configuration: config)
+            configuration: config
+        )
         if config.readonly {
             self.queue = configuration.makeReaderDispatchQueue(label: identifier)
         } else {
@@ -83,6 +82,17 @@ final class SerializedDatabase {
             db.close_v2()
         }
     }
+}
+
+// @unchecked because the wrapped `Database` itself is not Sendable.
+// It happens the job of SerializedDatabase is precisely to provide thread-safe
+// access to `Database`.
+extension SerializedDatabase: @unchecked Sendable {}
+
+extension SerializedDatabase {
+
+    /// The database configuration
+    var configuration: Configuration { db.configuration }
 
     /// Executes database operations, returns their result after they have
     /// finished executing, and allows or forbids long-lived transactions.
@@ -191,12 +201,11 @@ final class SerializedDatabase {
             return try queue.sync {
                 // Since we are reentrant, a transaction may already be opened.
                 // In this case, don't check for unsafe transaction at the end.
-                if db.isInsideTransaction {
-                    return try block(db)
-                } else {
+                guard db.isInsideTransaction else {
                     defer { preconditionNoUnsafeTransactionLeft(db) }
                     return try block(db)
                 }
+                return try block(db)
             }
         }
 
@@ -204,12 +213,11 @@ final class SerializedDatabase {
         if watchdog.allows(db) {
             // Since we are reentrant, a transaction may already be opened.
             // In this case, don't check for unsafe transaction at the end.
-            if db.isInsideTransaction {
-                return try block(db)
-            } else {
+            guard db.isInsideTransaction else {
                 defer { preconditionNoUnsafeTransactionLeft(db) }
                 return try block(db)
             }
+            return try block(db)
         }
 
         // Case 3
@@ -217,12 +225,11 @@ final class SerializedDatabase {
             try SchedulingWatchdog.inheritingAllowedDatabases(watchdog.allowedDatabases) {
                 // Since we are reentrant, a transaction may already be opened.
                 // In this case, don't check for unsafe transaction at the end.
-                if db.isInsideTransaction {
-                    return try block(db)
-                } else {
+                guard db.isInsideTransaction else {
                     defer { preconditionNoUnsafeTransactionLeft(db) }
                     return try block(db)
                 }
+                return try block(db)
             }
         }
     }
@@ -286,29 +293,25 @@ final class SerializedDatabase {
 
     /// Fatal error if current dispatch queue is not valid.
     func preconditionValidQueue(
-        _ message: @autoclosure() -> String = "Database was not used on the correct thread.",
+        _ message: @autoclosure () -> String = "Database was not used on the correct thread.",
         file: StaticString = #file,
-        line: UInt = #line)
-    {
+        line: UInt = #line
+    ) {
         SchedulingWatchdog.preconditionValidQueue(db, message(), file: file, line: line)
     }
 
     /// Fatal error if a transaction has been left open.
     private func preconditionNoUnsafeTransactionLeft(
         _ db: Database,
-        _ message: @autoclosure() -> String = "A transaction has been left open at the end of a database access",
+        _ message: @autoclosure () -> String = "A transaction has been left open at the end of a database access",
         file: StaticString = #file,
-        line: UInt = #line)
-    {
+        line: UInt = #line
+    ) {
         GRDBPrecondition(
             allowsUnsafeTransactions || configuration.allowsUnsafeTransactions || !db.isInsideTransaction,
             message(),
             file: file,
-            line: line)
+            line: line
+        )
     }
 }
-
-// @unchecked because the wrapped `Database` itself is not Sendable.
-// It happens the job of SerializedDatabase is precisely to provide thread-safe
-// access to `Database`.
-extension SerializedDatabase: @unchecked Sendable { }

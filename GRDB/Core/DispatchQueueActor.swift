@@ -14,14 +14,6 @@ actor DispatchQueueActor {
     init(queue: DispatchQueue, flags: DispatchWorkItemFlags = []) {
         self.executor = DispatchQueueExecutor(queue: queue, flags: flags)
     }
-
-    nonisolated var unownedExecutor: UnownedSerialExecutor {
-        executor.asUnownedSerialExecutor()
-    }
-
-    func execute<T>(_ work: () throws -> T) rethrows -> T {
-        try work()
-    }
 }
 
 private final class DispatchQueueExecutor: SerialExecutor {
@@ -32,6 +24,24 @@ private final class DispatchQueueExecutor: SerialExecutor {
         self.queue = queue
         self.flags = flags
     }
+}
+
+#if os(Linux) || os(Android) || os(Windows)
+    extension DispatchQueueExecutor: @unchecked Sendable {}
+#endif
+
+extension DispatchQueueActor {
+
+    nonisolated var unownedExecutor: UnownedSerialExecutor {
+        executor.asUnownedSerialExecutor()
+    }
+
+    func execute<T>(_ work: () throws -> T) rethrows -> T {
+        try work()
+    }
+}
+
+extension DispatchQueueExecutor {
 
     func enqueue(_ job: UnownedJob) {
         queue.async(flags: flags) {
@@ -47,7 +57,3 @@ private final class DispatchQueueExecutor: SerialExecutor {
         dispatchPrecondition(condition: .onQueue(queue))
     }
 }
-
-#if os(Linux) || os(Android) || os(Windows)
-    extension DispatchQueueExecutor: @unchecked Sendable {}
-#endif

@@ -137,8 +137,9 @@ public func splittingRowAdapters(columnCounts: [Int]) -> [any RowAdapter] {
     }
 
     // [1, 3, 2] -> [0, 1, 4, 6]
-    let columnIndexes = columnCounts.reduce(into: [0]) { (acc, count) in
-        acc.append(acc.last! + count)
+    let columnIndexes = columnCounts.reduce(into: [0]) { acc, count in
+        guard let last = acc.last else { preconditionFailure("the indexes start with zero") }
+        acc.append(last + count)
     }
 
     // [0, 1, 4, 6] -> [(0..<1), (1..<4), (4..<6)]
@@ -146,7 +147,8 @@ public func splittingRowAdapters(columnCounts: [Int]) -> [any RowAdapter] {
         .map { RangeRowAdapter($0..<$1) }
 
     // (6...)
-    let suffixAdapter = SuffixRowAdapter(fromIndex: columnIndexes.last!)
+    guard let lastIndex = columnIndexes.last else { preconditionFailure("the indexes start with zero") }
+    let suffixAdapter = SuffixRowAdapter(fromIndex: lastIndex)
 
     // [(0..<1), (1..<4), (4..<6), (6...)]
     return rangeAdapters + [suffixAdapter]
@@ -160,8 +162,8 @@ public struct _LayoutedColumnMapping {
     public let _layoutColumns: [(Int, String)]
 
     /// A cache for _layoutIndex(ofColumn:)
-    let lowercaseColumnIndexes: [String: Int]   // [mappedColumn: layoutColumnIndex]
-    
+    let lowercaseColumnIndexes: [String: Int]  // [mappedColumn: layoutColumnIndex]
+
     /// Creates a _LayoutedColumnMapping from an array of (baseIndex, mappedName)
     /// pairs. In each pair:
     ///
@@ -183,21 +185,14 @@ public struct _LayoutedColumnMapping {
     ///
     ///     // [foo:"foo" bar: "bar"]
     ///     try Row.fetchOne(db, sql: "SELECT NULL, 'foo', 'bar'", adapter: FooBarAdapter())
-    init(layoutColumns: some Collection<(Int, String)>) {
+    init(layoutColumns: some Swift.Collection<(Int, String)>) {
         self._layoutColumns = Array(layoutColumns)
         self.lowercaseColumnIndexes = Dictionary(
             layoutColumns
                 .enumerated()
                 .map { ($0.element.1.lowercased(), $0.offset) },
-            uniquingKeysWith: { (left, _) in left }) // keep leftmost indexes
-    }
-
-    func baseColumnIndex(atMappingIndex index: Int) -> Int {
-        _layoutColumns[index].0
-    }
-
-    func columnName(atMappingIndex index: Int) -> String {
-        _layoutColumns[index].1
+            uniquingKeysWith: { left, _ in left }
+        )  // keep leftmost indexes
     }
 }
 
@@ -348,11 +343,10 @@ extension RowAdapter {
     /// - parameter scopes: A dictionary that maps scope names to
     ///   row adapters.
     public func addingScopes(_ scopes: [String: any RowAdapter]) -> any RowAdapter {
-        if scopes.isEmpty {
-            return self
-        } else {
+        guard scopes.isEmpty else {
             return ScopeAdapter(base: self, scopes: scopes)
         }
+        return self
     }
 }
 
@@ -378,11 +372,7 @@ extension RowAdapter {
 /// be happy to find it when you need it.
 public struct EmptyRowAdapter: RowAdapter, Sendable {
     /// Creates an `EmptyRowAdapter`.
-    public init() { }
-    
-    public func _layoutedAdapter(from layout: some _RowLayout) throws -> any _LayoutedRowAdapter {
-        _LayoutedColumnMapping(layoutColumns: [])
-    }
+    public init() {}
 }
 
 /// `ColumnMapping` is a row adapter that maps column names.
@@ -410,25 +400,6 @@ public struct ColumnMapping: RowAdapter, Sendable {
     public init(_ mapping: [String: String]) {
         self.mapping = mapping
     }
-
-    public func _layoutedAdapter(from layout: some _RowLayout) throws -> any _LayoutedRowAdapter {
-        let layoutColumns = try mapping
-            .map { (mappedColumn, baseColumn) -> (Int, String) in
-                guard let index = layout._layoutIndex(ofColumn: baseColumn) else {
-                    let columnNames = layout._layoutColumns.map { $0.1 }
-                    throw DatabaseError(
-                        resultCode: .SQLITE_MISUSE,
-                        message: """
-                            Mapping references missing column \(baseColumn). \
-                            Valid column names are: \(columnNames.joined(separator: ", ")).
-                            """)
-                }
-                let baseIndex = layout._layoutColumns[index].0
-                return (baseIndex, mappedColumn)
-            }
-            .sorted { $0.0 < $1.0 } // preserve ordering of base columns
-        return _LayoutedColumnMapping(layoutColumns: layoutColumns)
-    }
 }
 
 /// `SuffixRowAdapter` hides the leftmost columns in a row.
@@ -453,10 +424,6 @@ public struct SuffixRowAdapter: RowAdapter, Sendable {
     public init(fromIndex index: Int) {
         GRDBPrecondition(index >= 0, "Negative column index is out of range")
         self.index = index
-    }
-
-    public func _layoutedAdapter(from layout: some _RowLayout) throws -> any _LayoutedRowAdapter {
-        _LayoutedColumnMapping(layoutColumns: layout._layoutColumns.suffix(from: index))
     }
 }
 
@@ -485,10 +452,6 @@ public struct RangeRowAdapter: RowAdapter, Sendable {
     public init(_ range: CountableClosedRange<Int>) {
         GRDBPrecondition(range.lowerBound >= 0, "Negative column index is out of range")
         self.range = range.lowerBound..<(range.upperBound + 1)
-    }
-
-    public func _layoutedAdapter(from layout: some _RowLayout) throws -> any _LayoutedRowAdapter {
-        _LayoutedColumnMapping(layoutColumns: layout._layoutColumns[range])
     }
 }
 
@@ -597,17 +560,6 @@ public struct ScopeAdapter: RowAdapter {
         self.base = base
         self.scopes = scopes
     }
-
-    public func _layoutedAdapter(from layout: some _RowLayout) throws -> any _LayoutedRowAdapter {
-        let layoutedAdapter = try base._layoutedAdapter(from: layout)
-        var layoutedScopes = layoutedAdapter._scopes
-        for (name, adapter) in scopes {
-            try layoutedScopes[name] = adapter._layoutedAdapter(from: layout)
-        }
-        return LayoutedScopeAdapter(
-            _mapping: layoutedAdapter._mapping,
-            _scopes: layoutedScopes)
-    }
 }
 
 /// The `_LayoutedRowAdapter` for `ScopeAdapter`
@@ -619,10 +571,6 @@ struct LayoutedScopeAdapter: _LayoutedRowAdapter {
 struct ChainedAdapter: RowAdapter {
     let first: any RowAdapter
     let second: any RowAdapter
-
-    func _layoutedAdapter(from layout: some _RowLayout) throws -> any _LayoutedRowAdapter {
-        try second._layoutedAdapter(from: first._layoutedAdapter(from: layout)._mapping)
-    }
 }
 
 /// `RenameColumnAdapter` is a row adapter that renames columns.
@@ -660,11 +608,6 @@ public struct RenameColumnAdapter: RowAdapter {
     public init(_ transform: @escaping @Sendable (String) -> String) {
         self.transform = transform
     }
-
-    public func _layoutedAdapter(from layout: some _RowLayout) throws -> any _LayoutedRowAdapter {
-        let layoutColumns = layout._layoutColumns.map { (index, column) in (index, transform(column)) }
-        return _LayoutedColumnMapping(layoutColumns: layoutColumns)
-    }
 }
 
 extension Row {
@@ -692,6 +635,95 @@ struct AdaptedRowImpl: RowImpl {
         self.adapter = adapter
         self.mapping = adapter._mapping
     }
+}
+
+extension _LayoutedColumnMapping {
+
+    func baseColumnIndex(atMappingIndex index: Int) -> Int {
+        _layoutColumns[index].0
+    }
+
+    func columnName(atMappingIndex index: Int) -> String {
+        _layoutColumns[index].1
+    }
+}
+
+extension EmptyRowAdapter {
+
+    public func _layoutedAdapter(from layout: some _RowLayout) throws -> any _LayoutedRowAdapter {
+        _LayoutedColumnMapping(layoutColumns: [])
+    }
+}
+
+extension ColumnMapping {
+
+    public func _layoutedAdapter(from layout: some _RowLayout) throws -> any _LayoutedRowAdapter {
+        let layoutColumns =
+            try mapping
+            .map { mappedColumn, baseColumn -> (Int, String) in
+                guard let index = layout._layoutIndex(ofColumn: baseColumn) else {
+                    let columnNames = layout._layoutColumns.map { $0.1 }
+                    throw DatabaseError(
+                        resultCode: .SQLITE_MISUSE,
+                        message: """
+                            Mapping references missing column \(baseColumn). \
+                            Valid column names are: \(columnNames.joined(separator: ", ")).
+                            """
+                    )
+                }
+                let baseIndex = layout._layoutColumns[index].0
+                return (baseIndex, mappedColumn)
+            }
+            .sorted { $0.0 < $1.0 }  // preserve ordering of base columns
+        return _LayoutedColumnMapping(layoutColumns: layoutColumns)
+    }
+}
+
+extension SuffixRowAdapter {
+
+    public func _layoutedAdapter(from layout: some _RowLayout) throws -> any _LayoutedRowAdapter {
+        _LayoutedColumnMapping(layoutColumns: layout._layoutColumns.suffix(from: index))
+    }
+}
+
+extension RangeRowAdapter {
+
+    public func _layoutedAdapter(from layout: some _RowLayout) throws -> any _LayoutedRowAdapter {
+        _LayoutedColumnMapping(layoutColumns: layout._layoutColumns[range])
+    }
+}
+
+extension ScopeAdapter {
+
+    public func _layoutedAdapter(from layout: some _RowLayout) throws -> any _LayoutedRowAdapter {
+        let layoutedAdapter = try base._layoutedAdapter(from: layout)
+        var layoutedScopes = layoutedAdapter._scopes
+        for (name, adapter) in scopes {
+            try layoutedScopes[name] = adapter._layoutedAdapter(from: layout)
+        }
+        return LayoutedScopeAdapter(
+            _mapping: layoutedAdapter._mapping,
+            _scopes: layoutedScopes
+        )
+    }
+}
+
+extension ChainedAdapter {
+
+    func _layoutedAdapter(from layout: some _RowLayout) throws -> any _LayoutedRowAdapter {
+        try second._layoutedAdapter(from: first._layoutedAdapter(from: layout)._mapping)
+    }
+}
+
+extension RenameColumnAdapter {
+
+    public func _layoutedAdapter(from layout: some _RowLayout) throws -> any _LayoutedRowAdapter {
+        let layoutColumns = layout._layoutColumns.map { index, column in (index, transform(column)) }
+        return _LayoutedColumnMapping(layoutColumns: layoutColumns)
+    }
+}
+
+extension AdaptedRowImpl {
 
     var count: Int { mapping._layoutColumns.count }
 
@@ -713,8 +745,9 @@ struct AdaptedRowImpl: RowImpl {
 
     func fastDecode<Value: DatabaseValueConvertible & StatementColumnConvertible>(
         _ type: Value.Type,
-        atUncheckedIndex index: Int)
-    throws -> Value
+        atUncheckedIndex index: Int
+    )
+        throws -> Value
     {
         let mappedIndex = mapping.baseColumnIndex(atMappingIndex: index)
         return try Value.fastDecode(fromRow: base, atUncheckedIndex: mappedIndex)

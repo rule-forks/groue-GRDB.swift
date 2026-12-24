@@ -15,7 +15,7 @@ struct DatabaseSchemaCache {
         var value: T? {
             switch self {
             case .missing: return nil
-            case let .value(value): return value
+            case .value(let value): return value
             }
         }
     }

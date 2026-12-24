@@ -204,11 +204,15 @@ extension DatabaseSchemaSource {
 // exposed by external libraries). We should NEVER MERGE the results of the
 // schema sources.
 struct Chained2SchemaSource<Source1, Source2>: DatabaseSchemaSource
-where Source1: DatabaseSchemaSource,
-      Source2: DatabaseSchemaSource
+where
+    Source1: DatabaseSchemaSource,
+    Source2: DatabaseSchemaSource
 {
     var first: Source1
     var second: Source2
+}
+
+extension Chained2SchemaSource {
 
     func columnsForPrimaryKey(_ db: Database, inView view: DatabaseObjectID) throws -> [String]? {
         if let result = try first.columnsForPrimaryKey(db, inView: view) { return result }

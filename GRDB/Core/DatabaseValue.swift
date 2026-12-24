@@ -1,16 +1,16 @@
-// Import C SQLite functions
-#if GRDBCIPHER // CocoaPods (SQLCipher subspec)
-import SQLCipher
-#elseif GRDBFRAMEWORK // GRDB.xcodeproj or CocoaPods (standard subspec)
-import SQLite3
-#elseif GRDBCUSTOMSQLITE // GRDBCustom Framework
-#elseif SQLCipher
-import SQLCipher
-#else // Default SPM trait must be the default. It impossible to detect from Xcode.
-import GRDBSQLite
-#endif
-
 import Foundation
+
+// Import C SQLite functions
+#if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
+    import SQLCipher
+#elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
+    import SQLite3
+#elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
+#elseif SQLCipher
+    import SQLCipher
+#else  // Default SPM trait must be the default. It impossible to detect from Xcode.
+    import GRDBSQLite
+#endif
 
 /// A value stored in a database table.
 ///
@@ -163,7 +163,7 @@ public struct DatabaseValue: Hashable {
         case SQLITE_BLOB:
             if let bytes = sqlite3_value_blob(sqliteValue) {
                 let count = Int(sqlite3_value_bytes(sqliteValue))
-                storage = .blob(Data(bytes: bytes, count: count)) // copy bytes
+                storage = .blob(Data(bytes: bytes, count: count))  // copy bytes
             } else {
                 storage = .blob(Data())
             }
@@ -193,7 +193,7 @@ public struct DatabaseValue: Hashable {
         case SQLITE_BLOB:
             if let bytes = sqlite3_column_blob(sqliteStatement, index) {
                 let count = Int(sqlite3_column_bytes(sqliteStatement, index))
-                storage = .blob(Data(bytes: bytes, count: count)) // copy bytes
+                storage = .blob(Data(bytes: bytes, count: count))  // copy bytes
             } else {
                 storage = .blob(Data())
             }
@@ -258,10 +258,10 @@ extension DatabaseValue: StatementBinding {
     }
 }
 
-extension DatabaseValue: Sendable { }
+extension DatabaseValue: Sendable {}
 
 // @unchecked Sendable because Data is not Sendable in all target OS
-extension DatabaseValue.Storage: @unchecked Sendable { }
+extension DatabaseValue.Storage: @unchecked Sendable {}
 
 // MARK: - Hashable & Equatable
 
@@ -274,10 +274,10 @@ extension DatabaseValue.Storage: Equatable {
     public static func == (_ lhs: Self, _ rhs: Self) -> Bool {
         switch (lhs, rhs) {
         case (.null, .null): return true
-        case let (.int64(lhs), .int64(rhs)): return lhs == rhs
-        case let (.double(lhs), .double(rhs)): return lhs == rhs
-        case let (.string(lhs), .string(rhs)): return lhs == rhs
-        case let (.blob(lhs), .blob(rhs)): return lhs == rhs
+        case (.int64(let lhs), .int64(let rhs)): return lhs == rhs
+        case (.double(let lhs), .double(let rhs)): return lhs == rhs
+        case (.string(let lhs), .string(let rhs)): return lhs == rhs
+        case (.blob(let lhs), .blob(let rhs)): return lhs == rhs
         default: return false
         }
     }
@@ -311,17 +311,23 @@ extension DatabaseValue: Equatable {
         switch (lhs.storage, rhs.storage) {
         case (.null, .null):
             return true
-        case let (.int64(lhs), .int64(rhs)):
+
+        case (.int64(let lhs), .int64(let rhs)):
             return lhs == rhs
-        case let (.double(lhs), .double(rhs)):
+
+        case (.double(let lhs), .double(let rhs)):
             return lhs == rhs
-        case let (.int64(lhs), .double(rhs)):
+
+        case (.int64(let lhs), .double(let rhs)):
             return Int64(exactly: rhs) == lhs
-        case let (.double(lhs), .int64(rhs)):
+
+        case (.double(let lhs), .int64(let rhs)):
             return rhs == Int64(exactly: lhs)
-        case let (.string(lhs), .string(rhs)):
+
+        case (.string(let lhs), .string(let rhs)):
             return lhs == rhs
-        case let (.blob(lhs), .blob(rhs)):
+
+        case (.blob(let lhs), .blob(let rhs)):
             return lhs == rhs
 
         default:
@@ -402,17 +408,22 @@ extension DatabaseValue: CustomStringConvertible {
 /// easier testing.
 func < (lhs: DatabaseValue, rhs: DatabaseValue) -> Bool {
     switch (lhs.storage, rhs.storage) {
-    case let (.int64(lhs), .int64(rhs)):
+    case (.int64(let lhs), .int64(let rhs)):
         return lhs < rhs
-    case let (.double(lhs), .double(rhs)):
+
+    case (.double(let lhs), .double(let rhs)):
         return lhs < rhs
-    case let (.int64(lhs), .double(rhs)):
+
+    case (.int64(let lhs), .double(let rhs)):
         return Double(lhs) < rhs
-    case let (.double(lhs), .int64(rhs)):
+
+    case (.double(let lhs), .int64(let rhs)):
         return lhs < Double(rhs)
-    case let (.string(lhs), .string(rhs)):
+
+    case (.string(let lhs), .string(let rhs)):
         return lhs.utf8.lexicographicallyPrecedes(rhs.utf8)
-    case let (.blob(lhs), .blob(rhs)):
+
+    case (.blob(let lhs), .blob(let rhs)):
         return lhs.lexicographicallyPrecedes(rhs, by: <)
 
     case (.blob, _):

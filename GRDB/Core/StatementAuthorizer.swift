@@ -1,13 +1,13 @@
 // Import C SQLite functions
-#if GRDBCIPHER // CocoaPods (SQLCipher subspec)
-import SQLCipher
-#elseif GRDBFRAMEWORK // GRDB.xcodeproj or CocoaPods (standard subspec)
-import SQLite3
-#elseif GRDBCUSTOMSQLITE // GRDBCustom Framework
+#if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
+    import SQLCipher
+#elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
+    import SQLite3
+#elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
 #elseif SQLCipher
-import SQLCipher
-#else // Default SPM trait must be the default. It impossible to detect from Xcode.
-import GRDBSQLite
+    import SQLCipher
+#else  // Default SPM trait must be the default. It impossible to detect from Xcode.
+    import GRDBSQLite
 #endif
 
 #if canImport(string_h)
@@ -54,19 +54,27 @@ final class StatementAuthorizer {
     init(_ database: Database) {
         self.database = database
     }
+}
+
+private struct AuthorizerActionCode: RawRepresentable, CustomStringConvertible {
+    let rawValue: CInt
+}
+
+extension StatementAuthorizer {
 
     /// Registers the authorizer with `sqlite3_set_authorizer`.
     func register() {
         let authorizerP = Unmanaged.passUnretained(self).toOpaque()
         sqlite3_set_authorizer(
             database.sqliteConnection,
-            { (authorizerP, actionCode, cString1, cString2, cString3, cString4) in
+            { authorizerP, actionCode, cString1, cString2, cString3, cString4 in
                 Unmanaged<StatementAuthorizer>
                     .fromOpaque(authorizerP.unsafelyUnwrapped)
                     .takeUnretainedValue()
                     .authorize(actionCode, cString1, cString2, cString3, cString4)
             },
-            authorizerP)
+            authorizerP
+        )
     }
 
     /// Reset before compiling a new statement
@@ -84,8 +92,9 @@ final class StatementAuthorizer {
         _ cString1: UnsafePointer<CChar>?,
         _ cString2: UnsafePointer<CChar>?,
         _ cString3: UnsafePointer<CChar>?,
-        _ cString4: UnsafePointer<CChar>?)
-    -> CInt
+        _ cString4: UnsafePointer<CChar>?
+    )
+        -> CInt
     {
         // Uncomment when debugging
         // print("""
@@ -142,18 +151,17 @@ final class StatementAuthorizer {
 
             let tableName = String(cString: cString1)
             databaseEventKinds.append(.delete(tableName: tableName))
-            
-            if let observationBroker = database.observationBroker,
-               observationBroker.observesDeletions(on: tableName)
-            {
-                // Prevent the truncate optimization so that
-                // `sqlite3_update_hook` notifies individual row deletions to
-                // transaction observers.
-                return SQLITE_IGNORE
-            } else {
+
+            guard let observationBroker = database.observationBroker,
+                observationBroker.observesDeletions(on: tableName)
+            else {
                 return SQLITE_OK
             }
-            
+            // Prevent the truncate optimization so that
+            // `sqlite3_update_hook` notifies individual row deletions to
+            // transaction observers.
+            return SQLITE_IGNORE
+
         case SQLITE_UPDATE:
             guard let tableName = cString1.map(String.init) else { return SQLITE_OK }
             guard let columnName = cString2.map(String.init) else { return SQLITE_OK }
@@ -193,9 +201,9 @@ final class StatementAuthorizer {
             //
             // See <https://github.com/groue/GRDB.swift/pull/1144#issuecomment-1015155717>
             // See <https://sqlite.org/forum/forumpost/bd47580ec2>
-            if sqlite3_libversion_number() < 3038000,
-               let cString2,
-               strcmp(cString2, "sqlite_drop_column") == 0
+            if sqlite3_libversion_number() < 3_038_000,
+                let cString2,
+                strcmp(cString2, "sqlite_drop_column") == 0
             {
                 invalidatesDatabaseSchemaCache = true
             }
@@ -213,7 +221,8 @@ final class StatementAuthorizer {
     }
 
     private func insertUpdateEventKind(tableName: String, columnName: String) {
-        for (index, eventKind) in databaseEventKinds.enumerated() {
+        for index in databaseEventKinds.indices {
+            let eventKind = databaseEventKinds[index]
             if case .update(let t, let columnNames) = eventKind, t == tableName {
                 var columnNames = columnNames
                 columnNames.insert(columnName)
@@ -225,8 +234,7 @@ final class StatementAuthorizer {
     }
 }
 
-private struct AuthorizerActionCode: RawRepresentable, CustomStringConvertible {
-    let rawValue: CInt
+extension AuthorizerActionCode {
 
     var description: String {
         switch rawValue {

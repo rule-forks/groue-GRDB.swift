@@ -1,16 +1,16 @@
-// Import C SQLite functions
-#if GRDBCIPHER // CocoaPods (SQLCipher subspec)
-import SQLCipher
-#elseif GRDBFRAMEWORK // GRDB.xcodeproj or CocoaPods (standard subspec)
-import SQLite3
-#elseif GRDBCUSTOMSQLITE // GRDBCustom Framework
-#elseif SQLCipher
-import SQLCipher
-#else // Default SPM trait must be the default. It impossible to detect from Xcode.
-import GRDBSQLite
-#endif
-
 import Foundation
+
+// Import C SQLite functions
+#if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
+    import SQLCipher
+#elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
+    import SQLite3
+#elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
+#elseif SQLCipher
+    import SQLCipher
+#else  // Default SPM trait must be the default. It impossible to detect from Xcode.
+    import GRDBSQLite
+#endif
 
 extension Database {
 
@@ -102,17 +102,19 @@ extension Database {
             throw DatabaseError(
                 resultCode: .SQLITE_ERROR,
                 message: "empty statement",
-                sql: sql)
+                sql: sql
+            )
         }
         do {
             guard try statements.next() == nil else {
                 throw DatabaseError(
                     resultCode: .SQLITE_MISUSE,
                     message: """
-                    Multiple statements found. To execute multiple statements, use \
-                    Database.execute(sql:) or Database.allStatements(sql:) instead.
-                    """,
-                    sql: sql)
+                        Multiple statements found. To execute multiple statements, use \
+                        Database.execute(sql:) or Database.allStatements(sql:) instead.
+                        """,
+                    sql: sql
+                )
             }
         } catch {
             // Something while would not compile was found after the first statement.
@@ -123,7 +125,8 @@ extension Database {
                     Multiple statements found. To execute multiple statements, use \
                     Database.execute(sql:) or Database.allStatements(sql:) instead.
                     """,
-                sql: sql)
+                sql: sql
+            )
         }
         return statement
     }
@@ -245,8 +248,11 @@ extension Database {
     ///     - arguments: Statement arguments.
     /// - returns: A cursor of prepared ``Statement``.
     /// - throws: A ``DatabaseError`` whenever an SQLite error occurs.
-    public func allStatements(sql: String, arguments: StatementArguments? = nil)
-    throws -> SQLStatementCursor
+    public func allStatements(
+        sql: String,
+        arguments: StatementArguments? = nil
+    )
+        throws -> SQLStatementCursor
     {
         SQLStatementCursor(database: self, sql: sql, arguments: arguments)
     }
@@ -295,9 +301,10 @@ extension Database {
     public func allStatements(literal sqlLiteral: SQL) throws -> SQLStatementCursor {
         let context = SQLGenerationContext(self)
         let sql = try sqlLiteral.sql(context)
-        let arguments = context.arguments.isEmpty
-            ? nil               // builds statements without arguments
-            : context.arguments // force arguments to match
+        let arguments =
+            context.arguments.isEmpty
+            ? nil  // builds statements without arguments
+            : context.arguments  // force arguments to match
         return SQLStatementCursor(database: self, sql: sql, arguments: arguments)
     }
 
@@ -360,9 +367,9 @@ public class SQLStatementCursor {
     private let initialArgumentCount: Int?
 
     // Mutated by iteration
-    private var offset: Int // offset in the C string
-    private var arguments: StatementArguments? // Nil when arguments are set later
-    
+    private var offset: Int  // offset in the C string
+    private var arguments: StatementArguments?  // Nil when arguments are set later
+
     init(database: Database, sql: String, arguments: StatementArguments?, prepFlags: CUnsignedInt = 0) {
         self.database = database
         self.cString = sql.utf8CString
@@ -376,41 +383,45 @@ public class SQLStatementCursor {
 // Explicit non-conformance to Sendable: database cursors must be used from
 // a serialized database access dispatch queue.
 @available(*, unavailable)
-extension SQLStatementCursor: Sendable { }
+extension SQLStatementCursor: Sendable {}
 
 extension SQLStatementCursor: Cursor {
     public func next() throws -> Statement? {
-        guard offset < cString.count - 1 /* trailing \0 */ else {
+        guard offset < cString.count - 1 else {  // trailing \0
             // End of C string -> end of cursor.
             try checkArgumentsAreEmpty()
             return nil
         }
 
         return try cString.withUnsafeBufferPointer { buffer in
-            let baseAddress = buffer.baseAddress! // never nil because the buffer contains the trailing \0.
-            
+            // Never nil because the buffer contains the trailing \0.
+            guard let baseAddress = buffer.baseAddress else { preconditionFailure("the buffer is empty") }
+
             // Compile next statement
             var statementEnd: UnsafePointer<CChar>?
             let statement = try Statement(
                 database: database,
                 statementStart: baseAddress + offset,
                 statementEnd: &statementEnd,
-                prepFlags: prepFlags)
-            
+                prepFlags: prepFlags
+            )
+
             // Advance to next statement
-            offset = statementEnd! - baseAddress // never nil because statement compilation did not fail.
-            
+            // Never nil because statement compilation did not fail.
+            guard let statementEnd else { preconditionFailure("statement compilation sets the end") }
+            offset = statementEnd - baseAddress
+
             guard let statement else {
                 // No statement found -> end of cursor.
                 try checkArgumentsAreEmpty()
                 return nil
             }
 
-            if arguments != nil {
-                // Extract statement arguments
-                let bindings = try arguments!.extractBindings(
-                    forStatement: statement,
-                    allowingRemainingValues: true)
+            // Extract statement arguments
+            if let bindings = try arguments?.extractBindings(
+                forStatement: statement,
+                allowingRemainingValues: true
+            ) {
                 // unchecked is OK because we just extracted the correct
                 // number of arguments
                 statement.setUncheckedArguments(StatementArguments(bindings))
@@ -429,7 +440,8 @@ extension SQLStatementCursor: Cursor {
         {
             throw DatabaseError(
                 resultCode: .SQLITE_MISUSE,
-                message: "wrong number of statement arguments: \(initialArgumentCount)")
+                message: "wrong number of statement arguments: \(initialArgumentCount)"
+            )
         }
     }
 }
@@ -511,7 +523,8 @@ extension Database {
             message: message,
             sql: statement.sql,
             arguments: arguments,
-            publicStatementArguments: configuration.publicStatementArguments)
+            publicStatementArguments: configuration.publicStatementArguments
+        )
     }
 
     /// Always throws an error
@@ -533,7 +546,8 @@ extension Database {
         throw DatabaseError(
             resultCode: resultCode,
             message: lastErrorMessage,
-            sql: String(cString: statementStart))
+            sql: String(cString: statementStart)
+        )
     }
 
     private func checkForAutocommitTransition() {
@@ -564,6 +578,9 @@ struct StatementCache {
     init(database: Database) {
         self.db = database
     }
+}
+
+extension StatementCache {
 
     mutating func statement(_ sql: String) throws -> Statement {
         if let statement = statements[sql] {
@@ -590,6 +607,6 @@ struct StatementCache {
     }
 
     mutating func removeAll(where shouldBeRemoved: (Statement) -> Bool) {
-        statements = statements.filter { (_, statement) in !shouldBeRemoved(statement) }
+        statements = statements.filter { _, statement in !shouldBeRemoved(statement) }
     }
 }

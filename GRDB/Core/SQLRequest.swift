@@ -67,8 +67,8 @@ public struct SQLRequest<RowDecoder> {
         literal sqlLiteral: SQL,
         adapter: (any RowAdapter)?,
         fromCache cache: Cache?,
-        type: RowDecoder.Type)
-    {
+        type: RowDecoder.Type
+    ) {
         self.sqlLiteral = sqlLiteral
         self.adapter = adapter
         self.cache = cache
@@ -97,13 +97,14 @@ extension SQLRequest {
         sql: String,
         arguments: StatementArguments = StatementArguments(),
         adapter: (any RowAdapter)? = nil,
-        cached: Bool = false)
-    {
+        cached: Bool = false
+    ) {
         self.init(
             literal: SQL(sql: sql, arguments: arguments),
             adapter: adapter,
             fromCache: cached ? .public : nil,
-            type: RowDecoder.self)
+            type: RowDecoder.self
+        )
     }
 
     /// Creates a request from an ``SQL`` literal.
@@ -128,7 +129,8 @@ extension SQLRequest {
             literal: sqlLiteral,
             adapter: adapter,
             fromCache: cached ? .public : nil,
-            type: RowDecoder.self)
+            type: RowDecoder.self
+        )
     }
 }
 
@@ -151,13 +153,14 @@ extension SQLRequest<Row> {
         sql: String,
         arguments: StatementArguments = StatementArguments(),
         adapter: (any RowAdapter)? = nil,
-        cached: Bool = false)
-    {
+        cached: Bool = false
+    ) {
         self.init(
             literal: SQL(sql: sql, arguments: arguments),
             adapter: adapter,
             fromCache: cached ? .public : nil,
-            type: Row.self)
+            type: Row.self
+        )
     }
 
     /// Creates a request of database rows, from an ``SQL`` literal.
@@ -182,7 +185,8 @@ extension SQLRequest<Row> {
             literal: sqlLiteral,
             adapter: adapter,
             fromCache: cached ? .public : nil,
-            type: Row.self)
+            type: Row.self
+        )
     }
 }
 
@@ -192,13 +196,15 @@ extension SQLRequest: FetchRequest {
     }
 
     public func fetchCount(_ db: Database) throws -> Int {
-        try SQLRequest<Int>("SELECT COUNT(*) FROM (\(self))").fetchOne(db)!
+        guard let count = try SQLRequest<Int>("SELECT COUNT(*) FROM (\(self))").fetchOne(db) else { preconditionFailure("COUNT returns a row") }
+        return count
     }
 
     public func makePreparedRequest(
         _ db: Database,
-        forSingleResult singleResult: Bool = false)
-    throws -> PreparedRequest
+        forSingleResult singleResult: Bool = false
+    )
+        throws -> PreparedRequest
     {
         let context = SQLGenerationContext(db)
         let sql = try sqlLiteral.sql(context)

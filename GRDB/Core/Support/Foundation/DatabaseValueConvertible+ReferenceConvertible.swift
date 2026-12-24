@@ -16,7 +16,8 @@ import Foundation
 extension DatabaseValueConvertible where Self: ReferenceConvertible, Self.ReferenceType: DatabaseValueConvertible {
 
     public var databaseValue: DatabaseValue {
-        (self as! ReferenceType).databaseValue
+        guard let reference = self as? ReferenceType else { preconditionFailure("the value bridges to its reference type") }
+        return reference.databaseValue
     }
 
     public static func fromDatabaseValue(_ dbValue: DatabaseValue) -> Self? {
@@ -42,6 +43,7 @@ where
 {
     public var databaseValue: DatabaseValue {
         // Preserve custom database encoding
-        return (self as! ReferenceType).databaseValue
+        guard let reference = self as? ReferenceType else { preconditionFailure("the value bridges to its reference type") }
+        return reference.databaseValue
     }
 }

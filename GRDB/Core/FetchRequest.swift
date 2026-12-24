@@ -126,8 +126,9 @@ typealias WillExecuteSupplementaryRequest = (_ request: AnyFetchRequest<Row>, _ 
 typealias SupplementaryFetch = (
     _ db: Database,
     _ rows: [Row],
-    _ willExecuteSupplementaryRequest: WillExecuteSupplementaryRequest?)
-throws -> Void
+    _ willExecuteSupplementaryRequest: WillExecuteSupplementaryRequest?
+)
+    throws -> Void
 
 /// A `PreparedRequest` is a request that is ready to be executed.
 public struct PreparedRequest {
@@ -144,8 +145,8 @@ public struct PreparedRequest {
     init(
         statement: Statement,
         adapter: (any RowAdapter)?,
-        supplementaryFetch: SupplementaryFetch? = nil)
-    {
+        supplementaryFetch: SupplementaryFetch? = nil
+    ) {
         self.statement = statement
         self.adapter = adapter
         self.supplementaryFetch = supplementaryFetch
@@ -155,9 +156,9 @@ public struct PreparedRequest {
 // Explicit non-conformance to Sendable: `PreparedRequest` contains
 // a statement.
 @available(*, unavailable)
-extension PreparedRequest: Sendable { }
+extension PreparedRequest: Sendable {}
 
-extension PreparedRequest: Refinable { }
+extension PreparedRequest: Refinable {}
 
 // MARK: - AdaptedFetchRequest
 
@@ -208,8 +209,9 @@ extension AdaptedFetchRequest: FetchRequest {
 
     public func makePreparedRequest(
         _ db: Database,
-        forSingleResult singleResult: Bool = false)
-    throws -> PreparedRequest
+        forSingleResult singleResult: Bool = false
+    )
+        throws -> PreparedRequest
     {
         var preparedRequest = try base.makePreparedRequest(db, forSingleResult: singleResult)
 
@@ -231,21 +233,6 @@ extension AdaptedFetchRequest: FetchRequest {
 /// hiding its specifics.
 public struct AnyFetchRequest<RowDecoder> {
     private let request: FetchRequestEraser
-
-    /// Returns a request that performs an identical database query, but decodes
-    /// database rows with `type`.
-    ///
-    /// For example:
-    ///
-    /// ```swift
-    /// // AnyFetchRequest<Player>
-    /// let playerRequest = AnyFetchRequest(Player.all())
-    ///
-    /// // AnyFetchRequest<Row>
-    /// let rowRequest = playerRequest.asRequest(of: Row.self)
-    public func asRequest<T>(of type: T.Type) -> AnyFetchRequest<T> {
-        AnyFetchRequest<T>(request: request)
-    }
 }
 
 extension AnyFetchRequest {
@@ -268,8 +255,9 @@ extension AnyFetchRequest: FetchRequest {
 
     public func makePreparedRequest(
         _ db: Database,
-        forSingleResult singleResult: Bool = false)
-    throws -> PreparedRequest
+        forSingleResult singleResult: Bool = false
+    )
+        throws -> PreparedRequest
     {
         try request.makePreparedRequest(db, forSingleResult: singleResult)
     }
@@ -309,5 +297,23 @@ private final class ConcreteFetchRequestEraser<Request: FetchRequest>: FetchRequ
 
     override func makePreparedRequest(_ db: Database, forSingleResult singleResult: Bool) throws -> PreparedRequest {
         try request.makePreparedRequest(db, forSingleResult: singleResult)
+    }
+}
+
+extension AnyFetchRequest {
+
+    /// Returns a request that performs an identical database query, but decodes
+    /// database rows with `type`.
+    ///
+    /// For example:
+    ///
+    /// ```swift
+    /// // AnyFetchRequest<Player>
+    /// let playerRequest = AnyFetchRequest(Player.all())
+    ///
+    /// // AnyFetchRequest<Row>
+    /// let rowRequest = playerRequest.asRequest(of: Row.self)
+    public func asRequest<T>(of type: T.Type) -> AnyFetchRequest<T> {
+        AnyFetchRequest<T>(request: request)
     }
 }

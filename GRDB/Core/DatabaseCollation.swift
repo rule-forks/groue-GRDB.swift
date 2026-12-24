@@ -1,16 +1,16 @@
-// Import C SQLite functions
-#if GRDBCIPHER // CocoaPods (SQLCipher subspec)
-import SQLCipher
-#elseif GRDBFRAMEWORK // GRDB.xcodeproj or CocoaPods (standard subspec)
-import SQLite3
-#elseif GRDBCUSTOMSQLITE // GRDBCustom Framework
-#elseif SQLCipher
-import SQLCipher
-#else // Default SPM trait must be the default. It impossible to detect from Xcode.
-import GRDBSQLite
-#endif
-
 import Foundation
+
+// Import C SQLite functions
+#if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
+    import SQLCipher
+#elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
+    import SQLite3
+#elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
+#elseif SQLCipher
+    import SQLCipher
+#else  // Default SPM trait must be the default. It impossible to detect from Xcode.
+    import GRDBSQLite
+#endif
 
 /// `DatabaseCollation` is a custom string comparison function used by SQLite.
 ///
@@ -58,13 +58,14 @@ public final class DatabaseCollation: Identifiable, Sendable {
 
     /// Feeds the `xCompare` parameter of sqlite3_create_collation_v2
     /// <https://www.sqlite.org/c3ref/create_collation.html>
-    typealias XCompare = @Sendable (
-        _ length1: CInt,
-        _ buffer1: UnsafeRawPointer,
-        _ length2: CInt,
-        _ buffer2: UnsafeRawPointer
-    ) -> CInt
-    
+    typealias XCompare =
+        @Sendable (
+            _ length1: CInt,
+            _ buffer1: UnsafeRawPointer,
+            _ length2: CInt,
+            _ buffer2: UnsafeRawPointer
+        ) -> CInt
+
     /// The identifier of the collation.
     public var id: ID { ID(name: name) }
 
@@ -88,11 +89,18 @@ public final class DatabaseCollation: Identifiable, Sendable {
     ///     - name: The collation name.
     ///     - function: A function that compares two strings.
     public convenience init(_ name: String, function: @escaping @Sendable (String, String) -> ComparisonResult) {
-        self.init(name, xCompare: { (length1, buffer1, length2, buffer2) in
-            let string1 = String(decoding: UnsafeRawBufferPointer(start: buffer1, count: Int(length1)), as: UTF8.self)
-            let string2 = String(decoding: UnsafeRawBufferPointer(start: buffer2, count: Int(length2)), as: UTF8.self)
-            return CInt(function(string1, string2).rawValue)
-        })
+        self.init(
+            name,
+            xCompare: { length1, buffer1, length2, buffer2 in
+                let string1 = String(decoding: UnsafeRawBufferPointer(start: buffer1, count: Int(length1)), as: UTF8.self)
+                let string2 = String(decoding: UnsafeRawBufferPointer(start: buffer2, count: Int(length2)), as: UTF8.self)
+                switch function(string1, string2) {
+                case .orderedAscending: return -1
+                case .orderedSame: return 0
+                case .orderedDescending: return 1
+                }
+            }
+        )
     }
 
     init(_ name: String, xCompare: @escaping XCompare) {

@@ -1,7 +1,8 @@
+import Dispatch
+
 #if canImport(Combine)
     import Combine
 #endif
-import Dispatch
 
 /// A type that reads from an SQLite database.
 ///
@@ -185,7 +186,7 @@ public protocol DatabaseReader: AnyObject, Sendable {
     /// - parameter value: A closure which accesses the database.
     /// - throws: The error thrown by `value`, or any ``DatabaseError`` that
     ///   would happen while establishing the database access.
-    @_disfavoredOverload // SR-15150 Async overloading in protocol implementation fails
+    @_disfavoredOverload  // SR-15150 Async overloading in protocol implementation fails
     func read<T>(_ value: (Database) throws -> T) throws -> T
 
     /// Executes read-only database operations, and returns their result after
@@ -283,7 +284,7 @@ public protocol DatabaseReader: AnyObject, Sendable {
     /// - parameter value: A closure which accesses the database.
     /// - throws: The error thrown by `value`, or any ``DatabaseError`` that
     ///   would happen while establishing the database access.
-    @_disfavoredOverload // SR-15150 Async overloading in protocol implementation fails
+    @_disfavoredOverload  // SR-15150 Async overloading in protocol implementation fails
     func unsafeRead<T>(_ value: (Database) throws -> T) throws -> T
 
     /// Executes database operations, and returns their result after they have
@@ -469,14 +470,16 @@ extension DatabaseReader {
     public func backup(
         to writer: any DatabaseWriter,
         pagesPerStep: CInt = -1,
-        progress: ((DatabaseBackupProgress) throws -> Void)? = nil)
-    throws
+        progress: ((DatabaseBackupProgress) throws -> Void)? = nil
+    )
+        throws
     {
         try writer.writeWithoutTransaction { destDb in
             try backup(
                 to: destDb,
                 pagesPerStep: pagesPerStep,
-                afterBackupStep: progress)
+                afterBackupStep: progress
+            )
         }
     }
 
@@ -484,87 +487,89 @@ extension DatabaseReader {
         to destDb: Database,
         pagesPerStep: CInt = -1,
         afterBackupInit: (() -> Void)? = nil,
-        afterBackupStep: ((DatabaseBackupProgress) throws -> Void)? = nil)
-    throws
+        afterBackupStep: ((DatabaseBackupProgress) throws -> Void)? = nil
+    )
+        throws
     {
         try read { dbFrom in
             try dbFrom.backupInternal(
                 to: destDb,
                 pagesPerStep: pagesPerStep,
                 afterBackupInit: afterBackupInit,
-                afterBackupStep: afterBackupStep)
+                afterBackupStep: afterBackupStep
+            )
         }
     }
 }
 
 #if canImport(Combine)
-extension DatabaseReader {
-    // MARK: - Publishing Database Values
-    
-    /// Returns a publisher that publishes one value and completes.
-    ///
-    /// The database is not accessed until subscription. Value and completion
-    /// are published on `scheduler` (the main dispatch queue by default).
-    ///
-    /// For example:
-    ///
-    /// ```swift
-    /// // DatabasePublishers.Read<Int>
-    /// let countPublisher = reader.readPublisher { db in
-    ///     try Player.fetchCount(db)
-    /// }
-    /// ```
-    ///
-    /// Database operations are isolated in a transaction: they do not see
-    /// changes performed by concurrent writes (even writes performed
-    /// by other processes).
-    ///
-    /// The database connection is read-only: attempts to write throw a
-    /// ``DatabaseError`` with resultCode `SQLITE_READONLY`.
-    ///
-    /// The ``Database`` argument to `value` is valid only during the execution
-    /// of the closure. Do not store or return the database connection for
-    /// later use.
-    ///
-    /// - parameter scheduler: A Combine Scheduler.
-    /// - parameter value: A closure which accesses the database.
-    public func readPublisher<Output>(
-        receiveOn scheduler: some Combine.Scheduler = DispatchQueue.main,
-        value: @escaping @Sendable (Database) throws -> Output
-    ) -> DatabasePublishers.Read<Output> {
-        OnDemandFuture { fulfill in
-            self.asyncRead { dbResult in
-                fulfill(dbResult.flatMap { db in Result { try value(db) } })
+    extension DatabaseReader {
+        // MARK: - Publishing Database Values
+
+        /// Returns a publisher that publishes one value and completes.
+        ///
+        /// The database is not accessed until subscription. Value and completion
+        /// are published on `scheduler` (the main dispatch queue by default).
+        ///
+        /// For example:
+        ///
+        /// ```swift
+        /// // DatabasePublishers.Read<Int>
+        /// let countPublisher = reader.readPublisher { db in
+        ///     try Player.fetchCount(db)
+        /// }
+        /// ```
+        ///
+        /// Database operations are isolated in a transaction: they do not see
+        /// changes performed by concurrent writes (even writes performed
+        /// by other processes).
+        ///
+        /// The database connection is read-only: attempts to write throw a
+        /// ``DatabaseError`` with resultCode `SQLITE_READONLY`.
+        ///
+        /// The ``Database`` argument to `value` is valid only during the execution
+        /// of the closure. Do not store or return the database connection for
+        /// later use.
+        ///
+        /// - parameter scheduler: A Combine Scheduler.
+        /// - parameter value: A closure which accesses the database.
+        public func readPublisher<Output>(
+            receiveOn scheduler: some Combine.Scheduler = DispatchQueue.main,
+            value: @escaping @Sendable (Database) throws -> Output
+        ) -> DatabasePublishers.Read<Output> {
+            OnDemandFuture { fulfill in
+                self.asyncRead { dbResult in
+                    fulfill(dbResult.flatMap { db in Result { try value(db) } })
+                }
+            }
+            .receiveValues(on: scheduler)
+            .eraseToReadPublisher()
+        }
+    }
+
+    extension DatabasePublishers {
+        /// A publisher that reads from the database.
+        ///
+        /// `Read` publishes exactly one element, or an error.
+        ///
+        /// You build such a publisher from ``DatabaseReader``.
+        public struct Read<Output>: Publisher {
+            public typealias Output = Output
+            public typealias Failure = Error
+
+            fileprivate let upstream: AnyPublisher<Output, Error>
+
+            public func receive<S>(subscriber: S) where S: Subscriber, Self.Failure == S.Failure, Self.Output == S.Input {
+                upstream.receive(subscriber: subscriber)
             }
         }
-        .receiveValues(on: scheduler)
-        .eraseToReadPublisher()
     }
-}
 
-extension DatabasePublishers {
-    /// A publisher that reads from the database.
-    ///
-    /// `Read` publishes exactly one element, or an error.
-    ///
-    /// You build such a publisher from ``DatabaseReader``.
-    public struct Read<Output>: Publisher {
-        public typealias Output = Output
-        public typealias Failure = Error
-        
-        fileprivate let upstream: AnyPublisher<Output, Error>
-        
-        public func receive<S>(subscriber: S) where S: Subscriber, Self.Failure == S.Failure, Self.Output == S.Input {
-            upstream.receive(subscriber: subscriber)
+    extension Publisher where Failure == Error {
+        fileprivate func eraseToReadPublisher() -> DatabasePublishers.Read<Output> {
+            .init(upstream: eraseToAnyPublisher())
         }
     }
-}
-
-extension Publisher where Failure == Error {
-    fileprivate func eraseToReadPublisher() -> DatabasePublishers.Read<Output> {
-        .init(upstream: eraseToAnyPublisher())
-    }
-}
 #endif
 
 extension DatabaseReader {
@@ -577,21 +582,7 @@ extension DatabaseReader {
         scheduling scheduler: some ValueObservationScheduler,
         onChange: @escaping @Sendable (Reducer.Value) -> Void
     ) -> AnyDatabaseCancellable {
-        if scheduler.immediateInitialValue() {
-            do {
-                // Perform a reentrant read, in case the observation would be
-                // started from a database access.
-                let value = try unsafeReentrantRead { db in
-                    try db.isolated(readOnly: true) {
-                        try observation.fetchInitialValue(db)
-                    }
-                }
-                onChange(value)
-            } catch {
-                observation.events.didFail?(error)
-            }
-            return AnyDatabaseCancellable(cancel: { /* nothing to cancel */ })
-        } else {
+        guard scheduler.immediateInitialValue() else {
             let cancellable = AnyDatabaseCancellable()
             asyncRead { dbResult in
                 if cancellable.isCancelled { return }
@@ -611,6 +602,21 @@ extension DatabaseReader {
             }
             return cancellable
         }
+        do {
+            // Perform a reentrant read, in case the observation would be
+            // started from a database access.
+            let value = try unsafeReentrantRead { db in
+                try db.isolated(readOnly: true) {
+                    try observation.fetchInitialValue(db)
+                }
+            }
+            onChange(value)
+        } catch {
+            observation.events.didFail?(error)
+        }
+        return AnyDatabaseCancellable(cancel: {
+            // nothing to cancel
+        })
     }
 }
 
@@ -644,8 +650,8 @@ extension AnyDatabaseReader: DatabaseReader {
     public func interrupt() {
         base.interrupt()
     }
-    
-    @_disfavoredOverload // SR-15150 Async overloading in protocol implementation fails
+
+    @_disfavoredOverload  // SR-15150 Async overloading in protocol implementation fails
     public func read<T>(_ value: (Database) throws -> T) throws -> T {
         try base.read(value)
     }
@@ -661,8 +667,8 @@ extension AnyDatabaseReader: DatabaseReader {
     ) {
         base.asyncRead(value)
     }
-    
-    @_disfavoredOverload // SR-15150 Async overloading in protocol implementation fails
+
+    @_disfavoredOverload  // SR-15150 Async overloading in protocol implementation fails
     public func unsafeRead<T>(_ value: (Database) throws -> T) throws -> T {
         try base.unsafeRead(value)
     }
@@ -691,7 +697,8 @@ extension AnyDatabaseReader: DatabaseReader {
         base._add(
             observation: observation,
             scheduling: scheduler,
-            onChange: onChange)
+            onChange: onChange
+        )
     }
 }
 
@@ -709,7 +716,7 @@ extension AnyDatabaseReader: DatabaseReader {
 /// ### Reading from the Database
 ///
 /// - ``reentrantRead(_:)``
-public protocol DatabaseSnapshotReader: DatabaseReader { }
+public protocol DatabaseSnapshotReader: DatabaseReader {}
 
 extension DatabaseSnapshotReader {
     /// Executes database operations, and returns their result after they have
@@ -740,7 +747,7 @@ extension DatabaseSnapshotReader {
     }
 
     // There is no such thing as an unsafe access to a snapshot.
-    @_disfavoredOverload // SR-15150 Async overloading in protocol implementation fails
+    @_disfavoredOverload  // SR-15150 Async overloading in protocol implementation fails
     public func unsafeRead<T>(_ value: (Database) throws -> T) throws -> T {
         try read(value)
     }

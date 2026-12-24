@@ -1,16 +1,16 @@
-// Import C SQLite functions
-#if GRDBCIPHER // CocoaPods (SQLCipher subspec)
-import SQLCipher
-#elseif GRDBFRAMEWORK // GRDB.xcodeproj or CocoaPods (standard subspec)
-import SQLite3
-#elseif GRDBCUSTOMSQLITE // GRDBCustom Framework
-#elseif SQLCipher
-import SQLCipher
-#else // Default SPM trait must be the default. It impossible to detect from Xcode.
-import GRDBSQLite
-#endif
-
 import Foundation
+
+// Import C SQLite functions
+#if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
+    import SQLCipher
+#elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
+    import SQLite3
+#elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
+#elseif SQLCipher
+    import SQLCipher
+#else  // Default SPM trait must be the default. It impossible to detect from Xcode.
+    import GRDBSQLite
+#endif
 
 // MARK: - Value Types
 
@@ -656,7 +656,7 @@ extension String: DatabaseValueConvertible, StatementColumnConvertible {
         do body: () throws -> T
     ) throws -> T {
         try withSQLiteText {
-            let code = sqlite3_bind_text(sqliteStatement, index, $0, $1, nil /* SQLITE_STATIC */)
+            let code = sqlite3_bind_text(sqliteStatement, index, $0, $1, nil)  // SQLITE_STATIC
             try checkBindingSuccess(code: code, sqliteStatement: sqliteStatement)
             return try body()
         }
@@ -856,7 +856,7 @@ extension DatabaseCollation {
     ///     """)
     /// ```
     public static let unicodeCompare =
-        DatabaseCollation("swiftCompare") { (lhs, rhs) in
+        DatabaseCollation("swiftCompare") { lhs, rhs in
             (lhs < rhs) ? .orderedAscending : ((lhs == rhs) ? .orderedSame : .orderedDescending)
         }
 
@@ -885,7 +885,7 @@ extension DatabaseCollation {
     ///     """)
     /// ```
     public static let caseInsensitiveCompare =
-        DatabaseCollation("swiftCaseInsensitiveCompare") { (lhs, rhs) in
+        DatabaseCollation("swiftCaseInsensitiveCompare") { lhs, rhs in
             lhs.caseInsensitiveCompare(rhs)
         }
 
@@ -914,7 +914,7 @@ extension DatabaseCollation {
     ///     """)
     /// ```
     public static let localizedCaseInsensitiveCompare =
-        DatabaseCollation("swiftLocalizedCaseInsensitiveCompare") { (lhs, rhs) in
+        DatabaseCollation("swiftLocalizedCaseInsensitiveCompare") { lhs, rhs in
             lhs.localizedCaseInsensitiveCompare(rhs)
         }
 
@@ -943,7 +943,7 @@ extension DatabaseCollation {
     ///     """)
     /// ```
     public static let localizedCompare =
-        DatabaseCollation("swiftLocalizedCompare") { (lhs, rhs) in
+        DatabaseCollation("swiftLocalizedCompare") { lhs, rhs in
             lhs.localizedCompare(rhs)
         }
 
@@ -972,7 +972,7 @@ extension DatabaseCollation {
     ///     """)
     /// ```
     public static let localizedStandardCompare =
-        DatabaseCollation("swiftLocalizedStandardCompare") { (lhs, rhs) in
+        DatabaseCollation("swiftLocalizedStandardCompare") { lhs, rhs in
             lhs.localizedStandardCompare(rhs)
         }
 }

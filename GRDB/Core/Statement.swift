@@ -1,18 +1,17 @@
+import Foundation
 internal import SQLite_Handle
 
 // Import C SQLite functions
-#if GRDBCIPHER // CocoaPods (SQLCipher subspec)
-import SQLCipher
-#elseif GRDBFRAMEWORK // GRDB.xcodeproj or CocoaPods (standard subspec)
-import SQLite3
-#elseif GRDBCUSTOMSQLITE // GRDBCustom Framework
+#if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
+    import SQLCipher
+#elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
+    import SQLite3
+#elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
 #elseif SQLCipher
-import SQLCipher
-#else // Default SPM trait must be the default. It impossible to detect from Xcode.
-import GRDBSQLite
+    import SQLCipher
+#else  // Default SPM trait must be the default. It impossible to detect from Xcode.
+    import GRDBSQLite
 #endif
-
-import Foundation
 
 /// A raw SQLite statement, suitable for the SQLite C API.
 public typealias SQLiteStatement = OpaquePointer
@@ -64,7 +63,8 @@ public final class Statement {
             }
             self.columnIndexes = Dictionary(
                 columnNames.enumerated().map { ($0.element.lowercased(), $0.offset) },
-                uniquingKeysWith: { (left, _) in left }) // keep leftmost indexes
+                uniquingKeysWith: { left, _ in left }
+            )  // keep leftmost indexes
         }
     }
 
@@ -175,8 +175,8 @@ public final class Statement {
         database: Database,
         statementStart: UnsafePointer<CChar>,
         statementEnd: UnsafeMutablePointer<UnsafePointer<CChar>?>,
-        prepFlags: CUnsignedInt) throws
-    {
+        prepFlags: CUnsignedInt
+    ) throws {
         SchedulingWatchdog.preconditionValidQueue(database)
 
         // Reset authorizer before preparing the statement
@@ -269,7 +269,7 @@ public final class Statement {
             guard let cString = sqlite3_bind_parameter_name(sqliteStatement, $0) else {
                 return nil
             }
-            return String(cString: cString + 1) // Drop initial ":", "@", "$"
+            return String(cString: cString + 1)  // Drop initial ":", "@", "$"
         }
     }()
 
@@ -307,7 +307,11 @@ public final class Statement {
         set {
             // Force arguments validity: it is a programmer error to provide
             // arguments that do not match the statement.
-            try! setArguments(newValue)
+            do {
+                try setArguments(newValue)
+            } catch let failure {
+                fatalError("\(failure)")
+            }
         }
     }
 
@@ -365,7 +369,11 @@ public final class Statement {
     /// ```
     public func setUncheckedArguments(_ arguments: StatementArguments) {
         // Reset and bind arguments
-        try! reset()
+        do {
+            try reset()
+        } catch let failure {
+            fatalError("\(failure)")
+        }
         _arguments = arguments
         argumentsAreValidAndBound = true
         clearBindings()
@@ -459,7 +467,7 @@ public final class Statement {
             case .blob(let data): try prepared.bind(blob: data.bytes, at: index)
             }
         } catch {
-            let code = (error as? SQLite.Error)?.extendedCode.rawValue ?? SQLITE_ERROR
+            let code = (error as? SQLite.Error).map { CInt($0.extendedCode) } ?? SQLITE_ERROR
             fatalError(DatabaseError(resultCode: code, message: database.lastErrorMessage, sql: sql))
         }
     }
@@ -475,7 +483,7 @@ public final class Statement {
         SchedulingWatchdog.preconditionValidQueue(database)
         if let failure = prepared.reset() {
             throw DatabaseError(
-                resultCode: failure.extendedCode.rawValue,
+                resultCode: CInt(failure.extendedCode),
                 message: database.lastErrorMessage,
                 sql: sql
             )
@@ -488,7 +496,7 @@ public final class Statement {
     /// - parameter newArguments: if not nil, this method sets arguments.
     func prepareExecution(withArguments newArguments: StatementArguments? = nil) throws {
         if let newArguments {
-            try setArguments(newArguments) // calls reset()
+            try setArguments(newArguments)  // calls reset()
             return
         }
 
@@ -518,7 +526,7 @@ public final class Statement {
                 //      // bindings because user explicitly opt ins for
                 //      // permanent ones.
                 //      try statement.execute()
-                try setArguments(arguments) // calls reset()
+                try setArguments(arguments)  // calls reset()
             }
         }
     }
@@ -615,7 +623,7 @@ public final class Statement {
             }
             return SQLITE_DONE
         } catch {
-            return error.extendedCode.rawValue
+            return CInt(error.extendedCode)
         }
     }
 
@@ -689,7 +697,7 @@ public final class Statement {
 // Explicit non-conformance to Sendable: statements must be used from
 // a serialized database access dispatch queue.
 @available(*, unavailable)
-extension Statement: Sendable { }
+extension Statement: Sendable {}
 
 extension Statement: CustomStringConvertible {
     public var description: String {
@@ -861,7 +869,7 @@ final class StatementCursor: DatabaseCursor {
     }
 
     @inlinable
-    func _element(sqliteStatement: SQLiteStatement) throws { }
+    func _element(sqliteStatement: SQLiteStatement) throws {}
 }
 
 // MARK: - Update Statements
@@ -921,7 +929,7 @@ func checkBindingSuccess(code: CInt, sqliteStatement: SQLiteStatement) throws {
 /// - parameter body: The closure to execute when arguments are bound.
 @usableFromInline
 func withBindings<T>(
-    _ bindings: some Collection<DatabaseValue>,
+    _ bindings: some Swift.Collection<DatabaseValue>,
     to sqliteStatement: SQLiteStatement,
     from index: CInt = 1,
     do body: () throws -> T
@@ -935,7 +943,8 @@ func withBindings<T>(
             bindings.dropFirst(),
             to: sqliteStatement,
             from: index + 1,
-            do: body)
+            do: body
+        )
     }
 }
 
@@ -1071,7 +1080,7 @@ public struct StatementArguments: Hashable {
     /// let values: [(any DatabaseValueConvertible)?] = ["foo", 1, nil]
     /// try db.execute(sql: "INSERT ... (?,?,?)", arguments: StatementArguments(values))
     /// ```
-    public init(_ values: some Sequence<(any DatabaseValueConvertible)?>) {
+    public init(_ values: some Swift.Sequence<(any DatabaseValueConvertible)?>) {
         self.values = values.map { $0?.databaseValue ?? .null }
         namedValues = .init()
     }
@@ -1084,7 +1093,7 @@ public struct StatementArguments: Hashable {
     /// let values: [String] = ["foo", "bar"]
     /// try db.execute(sql: "INSERT ... (?,?)", arguments: StatementArguments(values))
     /// ```
-    public init(_ values: some Sequence<some DatabaseValueConvertible>) {
+    public init(_ values: some Swift.Sequence<some DatabaseValueConvertible>) {
         self.values = values.map(\.databaseValue)
         namedValues = .init()
     }
@@ -1127,7 +1136,7 @@ public struct StatementArguments: Hashable {
     /// Creates a `StatementArguments` of named arguments from a sequence of
     /// (key, value) pairs.
     public init(
-        _ keysAndValues: some Sequence<(String, (any DatabaseValueConvertible)?)>
+        _ keysAndValues: some Swift.Sequence<(String, (any DatabaseValueConvertible)?)>
     ) {
         namedValues = .init(minimumCapacity: keysAndValues.underestimatedCount)
         for (key, value) in keysAndValues {
@@ -1359,15 +1368,17 @@ public struct StatementArguments: Hashable {
         let replacedValues = lhs.append(contentsOf: rhs)
         GRDBPrecondition(
             replacedValues.isEmpty,
-            "already defined statement argument: \(replacedValues.keys.joined(separator: ", "))")
+            "already defined statement argument: \(replacedValues.keys.joined(separator: ", "))"
+        )
     }
 
     // MARK: Not Public
 
     mutating func extractBindings(
         forStatement statement: Statement,
-        allowingRemainingValues: Bool)
-    throws -> [DatabaseValue]
+        allowingRemainingValues: Bool
+    )
+        throws -> [DatabaseValue]
     {
         var iterator = values.makeIterator()
         var consumedValuesCount = 0
@@ -1382,7 +1393,8 @@ public struct StatementArguments: Hashable {
                     throw DatabaseError(
                         resultCode: .SQLITE_MISUSE,
                         message: "missing statement argument: \(argumentName)",
-                        sql: statement.sql)
+                        sql: statement.sql
+                    )
                 }
             } else if let value = iterator.next() {
                 consumedValuesCount += 1
@@ -1391,14 +1403,16 @@ public struct StatementArguments: Hashable {
                 throw DatabaseError(
                     resultCode: .SQLITE_MISUSE,
                     message: "wrong number of statement arguments: \(values.count)",
-                    sql: statement.sql)
+                    sql: statement.sql
+                )
             }
         }
         if !allowingRemainingValues && iterator.next() != nil {
             throw DatabaseError(
                 resultCode: .SQLITE_MISUSE,
                 message: "wrong number of statement arguments: \(values.count)",
-                sql: statement.sql)
+                sql: statement.sql
+            )
         }
         if consumedValuesCount == values.count {
             values.removeAll()
@@ -1444,11 +1458,18 @@ extension StatementArguments: ExpressibleByDictionaryLiteral {
 extension StatementArguments: CustomStringConvertible {
     public var description: String {
         let valuesDescriptions = values.map(\.description)
-        let namedValuesDescriptions = namedValues.map { (key, value) in
+        let namedValuesDescriptions = namedValues.map { key, value in
             "\(String(reflecting: key)): \(value)"
         }
         return "[" + (namedValuesDescriptions + valuesDescriptions).joined(separator: ", ") + "]"
     }
 }
 
-extension StatementArguments: Sendable { }
+extension StatementArguments: Sendable {}
+
+extension CInt {
+    /// The error code as SQLite's C library writes it.
+    init(_ code: SQLite.Error.Code) {
+        self = code.rawValue
+    }
+}

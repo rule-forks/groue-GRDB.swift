@@ -3,6 +3,49 @@ import Foundation
 private struct DatabaseValueEncodingContainer: SingleValueEncodingContainer {
     let encode: (DatabaseValue) -> Void
     let jsonEncoder: JSONEncoder
+}
+
+private class DatabaseValueEncoder: Encoder {
+    let encode: (DatabaseValue) -> Void
+    let jsonEncoder: JSONEncoder
+    var requiresJSON = false
+
+    init(
+        jsonEncoder: JSONEncoder,
+        encode: @escaping (DatabaseValue) -> Void
+    ) {
+        self.jsonEncoder = jsonEncoder
+        self.encode = encode
+    }
+
+    /// Any contextual information set by the user for encoding.
+    var userInfo: [CodingUserInfoKey: Any] = [:]
+}
+
+extension DatabaseValueConvertible where Self: Encodable {
+    public var databaseValue: DatabaseValue {
+        var dbValue: DatabaseValue! = nil
+        do {
+            try DatabaseValueEncoder(
+                jsonEncoder: Self.databaseJSONEncoder(),
+                encode: { dbValue = $0 }
+            )
+            .encode(self)
+        } catch let failure {
+            fatalError("\(failure)")
+        }
+        return dbValue
+    }
+}
+
+extension DatabaseValueConvertible where Self: Encodable & RawRepresentable, Self.RawValue: DatabaseValueConvertible {
+    public var databaseValue: DatabaseValue {
+        // Preserve custom database encoding
+        return rawValue.databaseValue
+    }
+}
+
+extension DatabaseValueEncodingContainer {
 
     var codingPath: [any CodingKey] { [] }
 
@@ -48,25 +91,11 @@ private struct DatabaseValueEncodingContainer: SingleValueEncodingContainer {
     }
 }
 
-private class DatabaseValueEncoder: Encoder {
-    let encode: (DatabaseValue) -> Void
-    let jsonEncoder: JSONEncoder
-    var requiresJSON = false
-
-    init(
-        jsonEncoder: JSONEncoder,
-        encode: @escaping (DatabaseValue) -> Void
-    ) {
-        self.jsonEncoder = jsonEncoder
-        self.encode = encode
-    }
+extension DatabaseValueEncoder {
 
     /// The path of coding keys taken to get to this point in encoding.
     /// A `nil` value indicates an unkeyed container.
     var codingPath: [any CodingKey] { [] }
-
-    /// Any contextual information set by the user for encoding.
-    var userInfo: [CodingUserInfoKey: Any] = [:]
 
     /// Returns an encoding container appropriate for holding multiple values keyed by the given key type.
     ///
@@ -132,24 +161,5 @@ private class DatabaseValueEncoder: Encoder {
             let jsonString = String(decoding: jsonData, as: UTF8.self)
             try jsonString.encode(to: self)
         }
-    }
-}
-
-extension DatabaseValueConvertible where Self: Encodable {
-    public var databaseValue: DatabaseValue {
-        var dbValue: DatabaseValue! = nil
-        try! DatabaseValueEncoder(
-            jsonEncoder: Self.databaseJSONEncoder(),
-            encode: { dbValue = $0 }
-        )
-        .encode(self)
-        return dbValue
-    }
-}
-
-extension DatabaseValueConvertible where Self: Encodable & RawRepresentable, Self.RawValue: DatabaseValueConvertible {
-    public var databaseValue: DatabaseValue {
-        // Preserve custom database encoding
-        return rawValue.databaseValue
     }
 }

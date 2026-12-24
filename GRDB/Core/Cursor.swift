@@ -1,4 +1,4 @@
-//===----------------------------------------------------------------------===//
+// ===----------------------------------------------------------------------===//
 //
 // Parts of this file are derived from the Swift.org open source project:
 //
@@ -7,7 +7,7 @@
 //
 // See https://swift.org/LICENSE.txt for license information
 //
-//===----------------------------------------------------------------------===//
+// ===----------------------------------------------------------------------===//
 
 // MARK: - RangeReplaceableCollection, Sequence, Dictionary, Set extensions
 
@@ -65,8 +65,11 @@ extension Dictionary {
     /// - parameter cursor: A cursor of values to group into a dictionary.
     /// - parameter keyForValue: A closure that returns a key for each element
     ///   in the cursor.
-    public init<C: Cursor>(grouping cursor: C, by keyForValue: (C.Element) throws -> Key)
-    throws where Value == [C.Element]
+    public init<C: Cursor>(
+        grouping cursor: C,
+        by keyForValue: (C.Element) throws -> Key
+    )
+        throws where Value == [C.Element]
     {
         self.init()
         // Prefer `forEach` over `next()` looping, as a slight performance
@@ -94,8 +97,12 @@ extension Dictionary {
     /// - parameter cursor: A cursor of values to group into a dictionary.
     /// - parameter keyForValue: A closure that returns a key for each element
     ///   in the cursor.
-    public init<C: Cursor>(minimumCapacity: Int, grouping cursor: C, by keyForValue: (C.Element) throws -> Key)
-    throws where Value == [C.Element]
+    public init<C: Cursor>(
+        minimumCapacity: Int,
+        grouping cursor: C,
+        by keyForValue: (C.Element) throws -> Key
+    )
+        throws where Value == [C.Element]
     {
         self.init(minimumCapacity: minimumCapacity)
         // Prefer `forEach` over `next()` looping, as a slight performance
@@ -251,8 +258,9 @@ extension Sequence {
     /// Returns a cursor over the concatenated results of mapping transform
     /// over self.
     public func flatMap<SegmentOfResult: Cursor>(
-        _ transform: @escaping (Iterator.Element) throws -> SegmentOfResult)
-    -> FlattenCursor<MapCursor<AnyCursor<Iterator.Element>, SegmentOfResult>>
+        _ transform: @escaping (Iterator.Element) throws -> SegmentOfResult
+    )
+        -> FlattenCursor<MapCursor<AnyCursor<Iterator.Element>, SegmentOfResult>>
     {
         AnyCursor(self).flatMap(transform)
     }
@@ -373,10 +381,15 @@ extension Cursor {
 
     /// Returns a cursor over the concatenated non-nil results of mapping
     /// transform over this cursor.
-    public func compactMap<ElementOfResult>(_ transform: @escaping (Element) throws -> ElementOfResult?)
-    -> MapCursor<FilterCursor<MapCursor<Self, ElementOfResult?>>, ElementOfResult>
+    public func compactMap<ElementOfResult>(
+        _ transform: @escaping (Element) throws -> ElementOfResult?
+    )
+        -> MapCursor<FilterCursor<MapCursor<Self, ElementOfResult?>>, ElementOfResult>
     {
-        map(transform).filter { $0 != nil }.map { $0! }
+        map(transform).filter { $0 != nil }.map { element in
+            guard let element else { preconditionFailure("nil elements are filtered out") }
+            return element
+        }
     }
 
     /// Returns a cursor that skips any initial elements that satisfy
@@ -477,19 +490,21 @@ extension Cursor {
 
     /// Returns a cursor over the concatenated results of mapping transform
     /// over self.
-    public func flatMap<SegmentOfResult>(_ transform: @escaping (Element) throws -> SegmentOfResult)
-    -> FlattenCursor<MapCursor<Self, AnyCursor<SegmentOfResult.Element>>>
-    where SegmentOfResult: Sequence
-    {
+    public func flatMap<SegmentOfResult>(
+        _ transform: @escaping (Element) throws -> SegmentOfResult
+    )
+        -> FlattenCursor<MapCursor<Self, AnyCursor<SegmentOfResult.Element>>>
+    where SegmentOfResult: Swift.Sequence {
         flatMap { try AnyCursor(transform($0)) }
     }
 
     /// Returns a cursor over the concatenated results of mapping transform
     /// over self.
-    public func flatMap<SegmentOfResult>(_ transform: @escaping (Element) throws -> SegmentOfResult)
-    -> FlattenCursor<MapCursor<Self, SegmentOfResult>>
-    where SegmentOfResult: Cursor
-    {
+    public func flatMap<SegmentOfResult>(
+        _ transform: @escaping (Element) throws -> SegmentOfResult
+    )
+        -> FlattenCursor<MapCursor<Self, SegmentOfResult>>
+    where SegmentOfResult: Cursor {
         map(transform).joined()
     }
 
@@ -581,8 +596,9 @@ extension Cursor {
     /// element of this cursor and an accumulating value.
     public func reduce<Result>(
         _ initialResult: Result,
-        _ nextPartialResult: (Result, Element) throws -> Result)
-    throws -> Result
+        _ nextPartialResult: (Result, Element) throws -> Result
+    )
+        throws -> Result
     {
         var accumulator = initialResult
         while let element = try next() {
@@ -595,8 +611,9 @@ extension Cursor {
     /// element of this cursor and an accumulating value.
     public func reduce<Result>(
         into initialResult: Result,
-        _ updateAccumulatingResult: (inout Result, Element) throws -> Void)
-    throws -> Result
+        _ updateAccumulatingResult: (inout Result, Element) throws -> Void
+    )
+        throws -> Result
     {
         var accumulator = initialResult
         while let element = try next() {
@@ -698,7 +715,7 @@ extension Cursor where Element: Cursor {
 
 // MARK: Sequence elements
 
-extension Cursor where Element: Sequence {
+extension Cursor where Element: Swift.Sequence {
     /// Returns the elements of this cursor of sequences, concatenated.
     public func joined() -> FlattenCursor<MapCursor<Self, AnyCursor<Element.Element>>> {
         flatMap { $0 }
@@ -710,13 +727,7 @@ extension Cursor where Element: Sequence {
 extension Cursor where Element: StringProtocol {
     /// Returns the elements of this cursor of sequences, concatenated.
     public func joined(separator: String = "") throws -> String {
-        if separator.isEmpty {
-            var result = ""
-            while let x = try next() {
-                result.append(String(x))
-            }
-            return result
-        } else {
+        guard separator.isEmpty else {
             var result = ""
             if let first = try next() {
                 result.append(String(first))
@@ -727,6 +738,11 @@ extension Cursor where Element: StringProtocol {
             }
             return result
         }
+        var result = ""
+        while let x = try next() {
+            result.append(String(x))
+        }
+        return result
     }
 }
 
@@ -754,7 +770,7 @@ public final class AnyCursor<Element>: Cursor {
     }
 
     /// Creates a new cursor whose elements are elements of `sequence`.
-    public convenience init(_ sequence: some Sequence<Element>) {
+    public convenience init(_ sequence: some Swift.Sequence<Element>) {
         self.init(iterator: sequence.makeIterator())
     }
 
@@ -767,16 +783,12 @@ public final class AnyCursor<Element>: Cursor {
             }
         }
     }
-
-    public func next() throws -> Element? {
-        try _next()
-    }
 }
 
 // Explicit non-conformance to Sendable: a type-erased cursor can't be more
 // sendable than non-sendable cursors (such as `DatabaseCursor`).
 @available(*, unavailable)
-extension AnyCursor: Sendable { }
+extension AnyCursor: Sendable {}
 
 /// A `Cursor` that consumes and drops n elements from an underlying `Base`
 /// cursor before possibly returning the first available element.
@@ -795,7 +807,7 @@ public final class DropFirstCursor<Base: Cursor> {
 // Explicit non-conformance to Sendable: `DropFirstCursor` is a mutable
 // class and there is no known reason for making it thread-safe.
 @available(*, unavailable)
-extension DropFirstCursor: Sendable { }
+extension DropFirstCursor: Sendable {}
 
 extension DropFirstCursor: Cursor {
     public func next() throws -> Base.Element? {
@@ -826,7 +838,7 @@ public final class DropWhileCursor<Base: Cursor> {
 // Explicit non-conformance to Sendable: `DropWhileCursor` is a mutable
 // class and there is no known reason for making it thread-safe.
 @available(*, unavailable)
-extension DropWhileCursor: Sendable { }
+extension DropWhileCursor: Sendable {}
 
 extension DropWhileCursor: Cursor {
     public func next() throws -> Base.Element? {
@@ -876,7 +888,7 @@ public final class EnumeratedCursor<Base: Cursor> {
 // Explicit non-conformance to Sendable: `EnumeratedCursor` is a mutable
 // class and there is no known reason for making it thread-safe.
 @available(*, unavailable)
-extension EnumeratedCursor: Sendable { }
+extension EnumeratedCursor: Sendable {}
 
 extension EnumeratedCursor: Cursor {
     public func next() throws -> (Int, Base.Element)? {
@@ -907,7 +919,7 @@ public final class FilterCursor<Base: Cursor> {
 
 // Explicit non-conformance to Sendable.
 @available(*, unavailable)
-extension FilterCursor: Sendable { }
+extension FilterCursor: Sendable {}
 
 extension FilterCursor: Cursor {
     public func next() throws -> Base.Element? {
@@ -942,7 +954,7 @@ public final class FlattenCursor<Base: Cursor> where Base.Element: Cursor {
 // Explicit non-conformance to Sendable: `EnumeratedCursor` is a mutable
 // class and there is no known reason for making it thread-safe.
 @available(*, unavailable)
-extension FlattenCursor: Sendable { }
+extension FlattenCursor: Sendable {}
 
 extension FlattenCursor: Cursor {
     public func next() throws -> Base.Element.Element? {
@@ -973,7 +985,7 @@ public final class MapCursor<Base: Cursor, Element> {
 // Explicit non-conformance to Sendable: There is no known reason for making
 // it thread-safe (`transform` a Sendable closure).
 @available(*, unavailable)
-extension MapCursor: Sendable { }
+extension MapCursor: Sendable {}
 
 extension MapCursor: Cursor {
     public func next() throws -> Element? {
@@ -1004,7 +1016,7 @@ public final class PrefixCursor<Base: Cursor> {
 // Explicit non-conformance to Sendable: `PrefixCursor` is a mutable
 // class and there is no known reason for making it thread-safe.
 @available(*, unavailable)
-extension PrefixCursor: Sendable { }
+extension PrefixCursor: Sendable {}
 
 extension PrefixCursor: Cursor {
     public func next() throws -> Base.Element? {
@@ -1036,7 +1048,7 @@ public final class PrefixWhileCursor<Base: Cursor> {
 // Explicit non-conformance to Sendable: `PrefixCursor` is a mutable
 // class and there is no known reason for making it thread-safe.
 @available(*, unavailable)
-extension PrefixWhileCursor: Sendable { }
+extension PrefixWhileCursor: Sendable {}
 
 extension PrefixWhileCursor: Cursor {
     public func next() throws -> Base.Element? {
@@ -1048,5 +1060,12 @@ extension PrefixWhileCursor: Cursor {
             }
         }
         return nil
+    }
+}
+
+extension AnyCursor {
+
+    public func next() throws -> Element? {
+        try _next()
     }
 }

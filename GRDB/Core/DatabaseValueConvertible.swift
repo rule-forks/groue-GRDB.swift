@@ -87,7 +87,7 @@ extension DatabaseValueConvertible {
     // `Optional` overrides this default behavior.
     /// Default implementation fails to decode a value from a missing column.
     public static func fromMissingColumn() -> Self? {
-        nil // failure.
+        nil  // failure.
     }
 
     /// Returns the `JSONDecoder` that decodes the value.
@@ -131,21 +131,22 @@ extension DatabaseValueConvertible {
 extension DatabaseValueConvertible {
     static func decode(
         fromDatabaseValue dbValue: DatabaseValue,
-        context: @autoclosure () -> RowDecodingContext)
-    throws -> Self
+        context: @autoclosure () -> RowDecodingContext
+    )
+        throws -> Self
     {
-        if let value = fromDatabaseValue(dbValue) {
-            return value
-        } else {
+        guard let value = fromDatabaseValue(dbValue) else {
             throw RowDecodingError.valueMismatch(Self.self, context: context(), databaseValue: dbValue)
         }
+        return value
     }
 
     static func decode(
         fromStatement sqliteStatement: SQLiteStatement,
         atUncheckedIndex index: CInt,
-        context: @autoclosure () -> RowDecodingContext)
-    throws -> Self
+        context: @autoclosure () -> RowDecodingContext
+    )
+        throws -> Self
     {
         let dbValue = DatabaseValue(sqliteStatement: sqliteStatement, index: index)
         return try decode(fromDatabaseValue: dbValue, context: context())
@@ -157,11 +158,13 @@ extension DatabaseValueConvertible {
             return try decode(
                 fromStatement: sqliteStatement,
                 atUncheckedIndex: CInt(index),
-                context: RowDecodingContext(row: row, key: .columnIndex(index)))
+                context: RowDecodingContext(row: row, key: .columnIndex(index))
+            )
         }
         return try decode(
             fromDatabaseValue: row.impl.databaseValue(atUncheckedIndex: index),
-            context: RowDecodingContext(row: row, key: .columnIndex(index)))
+            context: RowDecodingContext(row: row, key: .columnIndex(index))
+        )
     }
 
     @usableFromInline
@@ -190,7 +193,6 @@ extension DatabaseValueConvertible {
 /// }
 /// ```
 public final class DatabaseValueCursor<Value: DatabaseValueConvertible>: DatabaseCursor {
-    public typealias Element = Value
     public let _statement: Statement
     public var _isDone = false
     private let columnIndex: CInt
@@ -213,19 +215,12 @@ public final class DatabaseValueCursor<Value: DatabaseValueConvertible>: Databas
         // Just ignore reset error.
         try? _statement.reset()
     }
-
-    public func _element(sqliteStatement: SQLiteStatement) throws -> Value {
-        try Value.decode(
-            fromStatement: sqliteStatement,
-            atUncheckedIndex: columnIndex,
-            context: RowDecodingContext(statement: _statement, index: Int(columnIndex)))
-    }
 }
 
 // Explicit non-conformance to Sendable: database cursors must be used from
 // a serialized database access dispatch queue.
 @available(*, unavailable)
-extension DatabaseValueCursor: Sendable { }
+extension DatabaseValueCursor: Sendable {}
 
 /// DatabaseValueConvertible comes with built-in methods that allow you to fetch
 /// cursors, arrays, or single values:
@@ -278,8 +273,9 @@ extension DatabaseValueConvertible {
     public static func fetchCursor(
         _ statement: Statement,
         arguments: StatementArguments? = nil,
-        adapter: (any RowAdapter)? = nil)
-    throws -> DatabaseValueCursor<Self>
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> DatabaseValueCursor<Self>
     {
         try DatabaseValueCursor(statement: statement, arguments: arguments, adapter: adapter)
     }
@@ -309,8 +305,9 @@ extension DatabaseValueConvertible {
     public static func fetchAll(
         _ statement: Statement,
         arguments: StatementArguments? = nil,
-        adapter: (any RowAdapter)? = nil)
-    throws -> [Self]
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> [Self]
     {
         try Array(fetchCursor(statement, arguments: arguments, adapter: adapter))
     }
@@ -343,8 +340,9 @@ extension DatabaseValueConvertible {
     public static func fetchOne(
         _ statement: Statement,
         arguments: StatementArguments? = nil,
-        adapter: (any RowAdapter)? = nil)
-    throws -> Self?
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> Self?
     {
         // fetchOne returns nil if there is no row, or if there is a row with a null value
         let cursor = try DatabaseValueCursor<Self?>(statement: statement, arguments: arguments, adapter: adapter)
@@ -378,8 +376,9 @@ extension DatabaseValueConvertible where Self: Hashable {
     public static func fetchSet(
         _ statement: Statement,
         arguments: StatementArguments? = nil,
-        adapter: (any RowAdapter)? = nil)
-    throws -> Set<Self>
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> Set<Self>
     {
         try Set(fetchCursor(statement, arguments: arguments, adapter: adapter))
     }
@@ -424,8 +423,9 @@ extension DatabaseValueConvertible {
         _ db: Database,
         sql: String,
         arguments: StatementArguments = StatementArguments(),
-        adapter: (any RowAdapter)? = nil)
-    throws -> DatabaseValueCursor<Self>
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> DatabaseValueCursor<Self>
     {
         try fetchCursor(db, SQLRequest(sql: sql, arguments: arguments, adapter: adapter))
     }
@@ -456,8 +456,9 @@ extension DatabaseValueConvertible {
         _ db: Database,
         sql: String,
         arguments: StatementArguments = StatementArguments(),
-        adapter: (any RowAdapter)? = nil)
-    throws -> [Self]
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> [Self]
     {
         try fetchAll(db, SQLRequest(sql: sql, arguments: arguments, adapter: adapter))
     }
@@ -491,8 +492,9 @@ extension DatabaseValueConvertible {
         _ db: Database,
         sql: String,
         arguments: StatementArguments = StatementArguments(),
-        adapter: (any RowAdapter)? = nil)
-    throws -> Self?
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> Self?
     {
         try fetchOne(db, SQLRequest(sql: sql, arguments: arguments, adapter: adapter))
     }
@@ -525,8 +527,9 @@ extension DatabaseValueConvertible where Self: Hashable {
         _ db: Database,
         sql: String,
         arguments: StatementArguments = StatementArguments(),
-        adapter: (any RowAdapter)? = nil)
-    throws -> Set<Self>
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> Set<Self>
     {
         try fetchSet(db, SQLRequest(sql: sql, arguments: arguments, adapter: adapter))
     }
@@ -876,5 +879,17 @@ extension FetchRequest where RowDecoder: DatabaseValueConvertible & Hashable {
     /// - throws: A ``DatabaseError`` whenever an SQLite error occurs.
     public func fetchSet(_ db: Database) throws -> Set<RowDecoder> {
         try RowDecoder.fetchSet(db, self)
+    }
+}
+
+extension DatabaseValueCursor {
+    public typealias Element = Value
+
+    public func _element(sqliteStatement: SQLiteStatement) throws -> Value {
+        try Value.decode(
+            fromStatement: sqliteStatement,
+            atUncheckedIndex: columnIndex,
+            context: RowDecodingContext(statement: _statement, index: Int(columnIndex))
+        )
     }
 }

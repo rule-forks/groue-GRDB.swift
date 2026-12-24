@@ -1,16 +1,16 @@
-// Import C SQLite functions
-#if GRDBCIPHER // CocoaPods (SQLCipher subspec)
-import SQLCipher
-#elseif GRDBFRAMEWORK // GRDB.xcodeproj or CocoaPods (standard subspec)
-import SQLite3
-#elseif GRDBCUSTOMSQLITE // GRDBCustom Framework
-#elseif SQLCipher
-import SQLCipher
-#else // Default SPM trait must be the default. It impossible to detect from Xcode.
-import GRDBSQLite
-#endif
-
 import Foundation
+
+// Import C SQLite functions
+#if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
+    import SQLCipher
+#elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
+    import SQLite3
+#elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
+#elseif SQLCipher
+    import SQLCipher
+#else  // Default SPM trait must be the default. It impossible to detect from Xcode.
+    import GRDBSQLite
+#endif
 
 /// A database row.
 ///
@@ -153,18 +153,6 @@ public final class Row {
     @usableFromInline
     let sqliteStatement: SQLiteStatement?
 
-    /// The number of columns in the row.
-    @inlinable
-    public var count: Int {
-        // Rows that map an SQLite statement don't cache the number of
-        // columns, because SQLite may recompile the statement after a
-        // schema change, with a different number of columns.
-        if let sqliteStatement {
-            return Int(sqlite3_column_count(sqliteStatement))
-        }
-        return cachedCount
-    }
-
     /// The number of columns, when the row does not map an SQLite statement.
     @usableFromInline
     let cachedCount: Int
@@ -227,20 +215,6 @@ public final class Row {
         self.init(initDictionary)
     }
 
-    /// Returns an immutable copy of the row.
-    ///
-    /// For performance reasons, rows fetched from a cursor are reused during
-    /// the iteration of a query: make sure to make a copy of it whenever you
-    /// want to keep a specific one: `row.copy()`.
-    public func copy() -> Row {
-        impl.copiedRow(self)
-    }
-
-    // MARK: - Not Public
-
-    /// Returns true if and only if the row was fetched from a database.
-    var isFetched: Bool { impl.isFetched }
-
     /// Creates a row that maps an SQLite statement. Further calls to
     /// sqlite3_step() modify the row.
     ///
@@ -251,7 +225,7 @@ public final class Row {
         self.statement = statement
         self.sqliteStatement = statement.sqliteStatement
         self.impl = StatementRowImpl(sqliteStatement: statement.sqliteStatement, statement: statement)
-        self.cachedCount = 0 // Unused because sqliteStatement is not nil: see `count`
+        self.cachedCount = 0  // Unused because sqliteStatement is not nil: see `count`
     }
 
     /// Creates a row that maps an SQLite statement. Further calls to
@@ -260,7 +234,7 @@ public final class Row {
         self.statement = nil
         self.sqliteStatement = sqliteStatement
         self.impl = SQLiteStatementRowImpl(sqliteStatement: sqliteStatement)
-        self.cachedCount = 0 // Unused because sqliteStatement is not nil: see `count`
+        self.cachedCount = 0  // Unused because sqliteStatement is not nil: see `count`
     }
 
     /// Creates a row that contains a copy of the current state of the
@@ -271,11 +245,14 @@ public final class Row {
     /// statement does not modify the row.
     convenience init(
         copiedFromSQLiteStatement sqliteStatement: SQLiteStatement,
-        statement: Statement)
-    {
-        self.init(impl: StatementCopyRowImpl(
-                    sqliteStatement: sqliteStatement,
-                    columnNames: statement.columnNames))
+        statement: Statement
+    ) {
+        self.init(
+            impl: StatementCopyRowImpl(
+                sqliteStatement: sqliteStatement,
+                columnNames: statement.columnNames
+            )
+        )
     }
 
     init(impl: any RowImpl) {
@@ -290,7 +267,7 @@ public final class Row {
 // information. TODO GRDB7: split non sendable statement rows from sendable
 // copied rows.
 @available(*, unavailable)
-extension Row: Sendable { }
+extension Row: Sendable {}
 
 extension Row {
 
@@ -323,7 +300,8 @@ extension Row {
     /// Fatal errors if index is out of bounds
     @inline(__always)
     @usableFromInline
-    /* private */ func _checkIndex(_ index: Int, file: StaticString = #file, line: UInt = #line) {
+    // private
+    func _checkIndex(_ index: Int, file: StaticString = #file, line: UInt = #line) {
         GRDBPrecondition(index >= 0 && index < count, "row index out of range", file: file, line: line)
     }
 
@@ -397,7 +375,11 @@ extension Row {
     /// ```
     @inlinable
     public subscript<Value: DatabaseValueConvertible>(_ index: Int) -> Value {
-        try! decode(Value.self, atIndex: index)
+        do {
+            return try decode(Value.self, atIndex: index)
+        } catch let failure {
+            fatalError("\(failure)")
+        }
     }
 
     /// Returns the value at given index, converted to the requested type.
@@ -428,7 +410,11 @@ extension Row {
     @inline(__always)
     @inlinable
     public subscript<Value: DatabaseValueConvertible & StatementColumnConvertible>(_ index: Int) -> Value {
-        try! decode(Value.self, atIndex: index)
+        do {
+            return try decode(Value.self, atIndex: index)
+        } catch let failure {
+            fatalError("\(failure)")
+        }
     }
 
     /// Returns `Int64`, `Double`, `String`, `Data` or nil, depending on the
@@ -482,7 +468,11 @@ extension Row {
     /// ```
     @inlinable
     public subscript<Value: DatabaseValueConvertible>(_ columnName: String) -> Value {
-        try! decode(Value.self, forColumn: columnName)
+        do {
+            return try decode(Value.self, forColumn: columnName)
+        } catch let failure {
+            fatalError("\(failure)")
+        }
     }
 
     /// Returns the value at given column, converted to the requested type.
@@ -519,7 +509,11 @@ extension Row {
     /// ```
     @inlinable
     public subscript<Value: DatabaseValueConvertible & StatementColumnConvertible>(_ columnName: String) -> Value {
-        try! decode(Value.self, forColumn: columnName)
+        do {
+            return try decode(Value.self, forColumn: columnName)
+        } catch let failure {
+            fatalError("\(failure)")
+        }
     }
 
     /// Returns `Int64`, `Double`, `String`, `Data` or nil, depending on the
@@ -563,7 +557,11 @@ extension Row {
     /// ```
     @inlinable
     public subscript<Value: DatabaseValueConvertible>(_ column: some ColumnExpression) -> Value {
-        try! decode(Value.self, forColumn: column)
+        do {
+            return try decode(Value.self, forColumn: column)
+        } catch let failure {
+            fatalError("\(failure)")
+        }
     }
 
     /// Returns the value at given column, converted to the requested type.
@@ -600,10 +598,13 @@ extension Row {
     /// ```
     @inlinable
     public subscript<Value>(_ column: some ColumnExpression)
-    -> Value
-    where Value: DatabaseValueConvertible & StatementColumnConvertible
-    {
-        try! decode(Value.self, forColumn: column)
+        -> Value
+    where Value: DatabaseValueConvertible & StatementColumnConvertible {
+        do {
+            return try decode(Value.self, forColumn: column)
+        } catch let failure {
+            fatalError("\(failure)")
+        }
     }
 
     /// Calls the given closure with the `Data` at given index.
@@ -666,7 +667,11 @@ extension Row {
     /// than the row's lifetime.
     @available(*, deprecated, message: "Use withUnsafeData(atIndex:_:) instead.")
     public func dataNoCopy(atIndex index: Int) -> Data? {
-        try! withUnsafeData(atIndex: index, { $0 })
+        do {
+            return try withUnsafeData(atIndex: index, { $0 })
+        } catch let failure {
+            fatalError("\(failure)")
+        }
     }
 
     /// Returns the optional `Data` at given column.
@@ -685,7 +690,11 @@ extension Row {
         guard let index = index(forColumn: columnName) else {
             return nil
         }
-        return try! withUnsafeData(atUncheckedIndex: index, { $0 })
+        do {
+            return try withUnsafeData(atUncheckedIndex: index, { $0 })
+        } catch let failure {
+            fatalError("\(failure)")
+        }
     }
 
     /// Returns the optional `Data` at given column.
@@ -812,7 +821,11 @@ extension Row {
     ///
     /// - parameter scope: A scope identifier.
     public subscript<Record: FetchableRecord>(_ scope: String) -> Record {
-        try! decode(Record.self, forKey: scope)
+        do {
+            return try decode(Record.self, forKey: scope)
+        } catch let failure {
+            fatalError("\(failure)")
+        }
     }
 
     /// Returns the record associated with the given key, if any.
@@ -858,7 +871,11 @@ extension Row {
     ///
     /// - parameter scope: A scope identifier.
     public subscript<Record: FetchableRecord>(_ scope: String) -> Record? {
-        try! decodeIfPresent(Record.self, forKey: scope)
+        do {
+            return try decodeIfPresent(Record.self, forKey: scope)
+        } catch let failure {
+            fatalError("\(failure)")
+        }
     }
 
     /// Returns a collection of prefetched records associated with the given
@@ -892,7 +909,11 @@ extension Row {
         Records: RangeReplaceableCollection,
         Records.Element: FetchableRecord
     {
-        try! decode(Records.self, forKey: key)
+        do {
+            return try decode(Records.self, forKey: key)
+        } catch let failure {
+            fatalError("\(failure)")
+        }
     }
 
     /// Returns the set of prefetched records associated with the given
@@ -921,7 +942,11 @@ extension Row {
     ///
     /// - parameter key: An association key.
     public subscript<Record: FetchableRecord & Hashable>(_ key: String) -> Set<Record> {
-        try! decode(Set<Record>.self, forKey: key)
+        do {
+            return try decode(Set<Record>.self, forKey: key)
+        } catch let failure {
+            fatalError("\(failure)")
+        }
     }
 }
 
@@ -1124,8 +1149,9 @@ extension Row {
     @inlinable
     public func decode<Value: DatabaseValueConvertible>(
         _ type: Value.Type = Value.self,
-        atIndex index: Int)
-    throws -> Value
+        atIndex index: Int
+    )
+        throws -> Value
     {
         _checkIndex(index)
         return try Value.decode(fromRow: self, atUncheckedIndex: index)
@@ -1166,15 +1192,15 @@ extension Row {
     @inlinable
     public func decode<Value: DatabaseValueConvertible>(
         _ type: Value.Type = Value.self,
-        forColumn columnName: String)
-    throws -> Value
+        forColumn columnName: String
+    )
+        throws -> Value
     {
         guard let index = index(forColumn: columnName) else {
-            if let value = Value.fromMissingColumn() {
-                return value
-            } else {
+            guard let value = Value.fromMissingColumn() else {
                 throw RowDecodingError.columnNotFound(columnName, context: RowDecodingContext(row: self))
             }
+            return value
         }
         return try Value.decode(fromRow: self, atUncheckedIndex: index)
     }
@@ -1214,8 +1240,9 @@ extension Row {
     @inlinable
     public func decode<Value: DatabaseValueConvertible>(
         _ type: Value.Type = Value.self,
-        forColumn column: some ColumnExpression)
-    throws -> Value
+        forColumn column: some ColumnExpression
+    )
+        throws -> Value
     {
         try decode(type, forColumn: column.name)
     }
@@ -1257,8 +1284,9 @@ extension Row {
     @inlinable
     public func decode<Value: DatabaseValueConvertible & StatementColumnConvertible>(
         _ type: Value.Type = Value.self,
-        atIndex index: Int)
-    throws -> Value
+        atIndex index: Int
+    )
+        throws -> Value
     {
         _checkIndex(index)
         return try Value.fastDecode(fromRow: self, atUncheckedIndex: index)
@@ -1303,15 +1331,15 @@ extension Row {
     @inlinable
     public func decode<Value: DatabaseValueConvertible & StatementColumnConvertible>(
         _ type: Value.Type = Value.self,
-        forColumn columnName: String)
-    throws -> Value
+        forColumn columnName: String
+    )
+        throws -> Value
     {
         guard let index = index(forColumn: columnName) else {
-            if let value = Value.fromMissingColumn() {
-                return value
-            } else {
+            guard let value = Value.fromMissingColumn() else {
                 throw RowDecodingError.columnNotFound(columnName, context: RowDecodingContext(row: self))
             }
+            return value
         }
         return try Value.fastDecode(fromRow: self, atUncheckedIndex: index)
     }
@@ -1355,8 +1383,9 @@ extension Row {
     @inlinable
     public func decode<Value: DatabaseValueConvertible & StatementColumnConvertible>(
         _ type: Value.Type = Value.self,
-        forColumn column: some ColumnExpression)
-    throws -> Value
+        forColumn column: some ColumnExpression
+    )
+        throws -> Value
     {
         try decode(type, forColumn: column.name)
     }
@@ -1365,8 +1394,9 @@ extension Row {
     @usableFromInline
     func fastDecode<Value: DatabaseValueConvertible & StatementColumnConvertible>(
         _ type: Value.Type,
-        atUncheckedIndex index: Int)
-    throws -> Value
+        atUncheckedIndex index: Int
+    )
+        throws -> Value
     {
         try impl.fastDecode(type, atUncheckedIndex: index)
     }
@@ -1439,8 +1469,9 @@ extension Row {
     /// - throws: Any error that happens during the decoding.
     public func decodeIfPresent<Record: FetchableRecord>(
         _ type: Record.Type = Record.self,
-        forKey scope: String)
-    throws -> Record?
+        forKey scope: String
+    )
+        throws -> Record?
     {
         guard let scopedRow = scopesTree[scope], scopedRow.containsNonNullValue else {
             return nil
@@ -1491,20 +1522,13 @@ extension Row {
     /// - throws: Any error that happens during the decoding.
     public func decode<Record: FetchableRecord>(
         _ type: Record.Type = Record.self,
-        forKey scope: String)
-    throws -> Record
+        forKey scope: String
+    )
+        throws -> Record
     {
         guard let scopedRow = scopesTree[scope] else {
             let availableScopes = scopesTree.names
-            if availableScopes.isEmpty {
-                throw RowDecodingError.keyNotFound(
-                    .scope(scope),
-                    RowDecodingError.Context(
-                        decodingContext: RowDecodingContext(row: self),
-                        debugDescription: """
-                            scope not found: \(String(reflecting: scope))
-                            """))
-            } else {
+            guard availableScopes.isEmpty else {
                 throw RowDecodingError.keyNotFound(
                     .scope(scope),
                     RowDecodingError.Context(
@@ -1512,8 +1536,19 @@ extension Row {
                         debugDescription: """
                             scope not found: \(String(reflecting: scope)) - \
                             available scopes: \(availableScopes.sorted())
-                            """))
+                            """
+                    )
+                )
             }
+            throw RowDecodingError.keyNotFound(
+                .scope(scope),
+                RowDecodingError.Context(
+                    decodingContext: RowDecodingContext(row: self),
+                    debugDescription: """
+                        scope not found: \(String(reflecting: scope))
+                        """
+                )
+            )
         }
         guard scopedRow.containsNonNullValue else {
             throw RowDecodingError.valueMismatch(
@@ -1522,7 +1557,9 @@ extension Row {
                     decodingContext: RowDecodingContext(row: self, key: .scope(scope)),
                     debugDescription: """
                         scope \(String(reflecting: scope)) only contains null values
-                        """))
+                        """
+                )
+            )
         }
         return try Record(row: scopedRow)
     }
@@ -1560,8 +1597,9 @@ extension Row {
     /// - throws: Any error that happens during the decoding.
     public func decode<Collection>(
         _ type: Collection.Type = Collection.self,
-        forKey key: String)
-    throws -> Collection
+        forKey key: String
+    )
+        throws -> Collection
     where
         Collection: RangeReplaceableCollection,
         Collection.Element: FetchableRecord
@@ -1569,24 +1607,27 @@ extension Row {
         // TODO: test independently
         guard let rows = prefetchedRows[key] else {
             let availableKeys = prefetchedRows.keys
-            if availableKeys.isEmpty {
+            guard availableKeys.isEmpty else {
                 throw RowDecodingError.keyNotFound(
                     .prefetchKey(key),
                     RowDecodingError.Context(
                         decodingContext: RowDecodingContext(row: self),
                         debugDescription: """
-                        key for prefetched rows not found: \(String(reflecting: key))
-                        """))
-            } else {
-                throw RowDecodingError.keyNotFound(
-                    .prefetchKey(key),
-                    RowDecodingError.Context(
-                        decodingContext: RowDecodingContext(row: self),
-                        debugDescription: """
-                        key for prefetched rows not found: \(String(reflecting: key)) \
-                        - available keys: \(availableKeys.sorted())
-                        """))
+                            key for prefetched rows not found: \(String(reflecting: key)) \
+                            - available keys: \(availableKeys.sorted())
+                            """
+                    )
+                )
             }
+            throw RowDecodingError.keyNotFound(
+                .prefetchKey(key),
+                RowDecodingError.Context(
+                    decodingContext: RowDecodingContext(row: self),
+                    debugDescription: """
+                        key for prefetched rows not found: \(String(reflecting: key))
+                        """
+                )
+            )
         }
 
         var collection = Collection()
@@ -1626,30 +1667,34 @@ extension Row {
     /// - throws: Any error that happens during the decoding.
     public func decode<Record: FetchableRecord & Hashable>(
         _ type: Set<Record>.Type = Set<Record>.self,
-        forKey key: String)
-    throws -> Set<Record>
+        forKey key: String
+    )
+        throws -> Set<Record>
     {
         // TODO: test independently
         guard let rows = prefetchedRows[key] else {
             let availableKeys = prefetchedRows.keys
-            if availableKeys.isEmpty {
+            guard availableKeys.isEmpty else {
                 throw RowDecodingError.keyNotFound(
                     .prefetchKey(key),
                     RowDecodingError.Context(
                         decodingContext: RowDecodingContext(row: self),
                         debugDescription: """
-                        key for prefetched rows not found: \(String(reflecting: key))
-                        """))
-            } else {
-                throw RowDecodingError.keyNotFound(
-                    .prefetchKey(key),
-                    RowDecodingError.Context(
-                        decodingContext: RowDecodingContext(row: self),
-                        debugDescription: """
-                        key for prefetched rows not found: \(String(reflecting: key)) \
-                        - available keys: \(availableKeys.sorted())
-                        """))
+                            key for prefetched rows not found: \(String(reflecting: key)) \
+                            - available keys: \(availableKeys.sorted())
+                            """
+                    )
+                )
             }
+            throw RowDecodingError.keyNotFound(
+                .prefetchKey(key),
+                RowDecodingError.Context(
+                    decodingContext: RowDecodingContext(row: self),
+                    debugDescription: """
+                        key for prefetched rows not found: \(String(reflecting: key))
+                        """
+                )
+            )
         }
         var set = Set<Record>(minimumCapacity: rows.count)
         for row in rows {
@@ -1679,11 +1724,10 @@ extension Row {
 /// }
 /// ```
 public final class RowCursor: DatabaseCursor {
-    public typealias Element = Row
     public let _statement: Statement
     public var _isDone = false
-    @usableFromInline let _row: Row // Reused for performance
-    
+    @usableFromInline let _row: Row  // Reused for performance
+
     init(statement: Statement, arguments: StatementArguments? = nil, adapter: (any RowAdapter)? = nil) throws {
         self._statement = statement
         self._row = try Row(statement: statement).adapted(with: adapter, layout: statement)
@@ -1697,15 +1741,12 @@ public final class RowCursor: DatabaseCursor {
         // Just ignore reset error.
         try? _statement.reset()
     }
-
-    @inlinable
-    public func _element(sqliteStatement: SQLiteStatement) -> Row { _row }
 }
 
 // Explicit non-conformance to Sendable: database cursors must be used from
 // a serialized database access dispatch queue.
 @available(*, unavailable)
-extension RowCursor: Sendable { }
+extension RowCursor: Sendable {}
 
 extension Row {
 
@@ -1751,8 +1792,9 @@ extension Row {
     public static func fetchCursor(
         _ statement: Statement,
         arguments: StatementArguments? = nil,
-        adapter: (any RowAdapter)? = nil)
-    throws -> RowCursor
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> RowCursor
     {
         try RowCursor(statement: statement, arguments: arguments, adapter: adapter)
     }
@@ -1779,8 +1821,9 @@ extension Row {
     public static func fetchAll(
         _ statement: Statement,
         arguments: StatementArguments? = nil,
-        adapter: (any RowAdapter)? = nil)
-    throws -> [Row]
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> [Row]
     {
         // The cursor reuses a single mutable row. Return immutable copies.
         try Array(fetchCursor(statement, arguments: arguments, adapter: adapter).map { $0.copy() })
@@ -1808,8 +1851,9 @@ extension Row {
     public static func fetchSet(
         _ statement: Statement,
         arguments: StatementArguments? = nil,
-        adapter: (any RowAdapter)? = nil)
-    throws -> Set<Row>
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> Set<Row>
     {
         // The cursor reuses a single mutable row. Return immutable copies.
         try Set(fetchCursor(statement, arguments: arguments, adapter: adapter).map { $0.copy() })
@@ -1837,8 +1881,9 @@ extension Row {
     public static func fetchOne(
         _ statement: Statement,
         arguments: StatementArguments? = nil,
-        adapter: (any RowAdapter)? = nil)
-    throws -> Row?
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> Row?
     {
         let cursor = try fetchCursor(statement, arguments: arguments, adapter: adapter)
         // Keep cursor alive until we can copy the fetched row
@@ -1893,8 +1938,9 @@ extension Row {
         _ db: Database,
         sql: String,
         arguments: StatementArguments = StatementArguments(),
-        adapter: (any RowAdapter)? = nil)
-    throws -> RowCursor
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> RowCursor
     {
         try fetchCursor(db, SQLRequest(sql: sql, arguments: arguments, adapter: adapter))
     }
@@ -1922,8 +1968,9 @@ extension Row {
         _ db: Database,
         sql: String,
         arguments: StatementArguments = StatementArguments(),
-        adapter: (any RowAdapter)? = nil)
-    throws -> [Row]
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> [Row]
     {
         try fetchAll(db, SQLRequest(sql: sql, arguments: arguments, adapter: adapter))
     }
@@ -1951,8 +1998,9 @@ extension Row {
         _ db: Database,
         sql: String,
         arguments: StatementArguments = StatementArguments(),
-        adapter: (any RowAdapter)? = nil)
-    throws -> Set<Row>
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> Set<Row>
     {
         try fetchSet(db, SQLRequest(sql: sql, arguments: arguments, adapter: adapter))
     }
@@ -1980,8 +2028,9 @@ extension Row {
         _ db: Database,
         sql: String,
         arguments: StatementArguments = StatementArguments(),
-        adapter: (any RowAdapter)? = nil)
-    throws -> Row?
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> Row?
     {
         try fetchOne(db, SQLRequest(sql: sql, arguments: arguments, adapter: adapter))
     }
@@ -2117,13 +2166,12 @@ extension Row {
     /// - throws: A ``DatabaseError`` whenever an SQLite error occurs.
     public static func fetchSet(_ db: Database, _ request: some FetchRequest) throws -> Set<Row> {
         let request = try request.makePreparedRequest(db, forSingleResult: false)
-        if let supplementaryFetch = request.supplementaryFetch {
-            let rows = try fetchAll(request.statement, adapter: request.adapter)
-            try supplementaryFetch(db, rows, nil)
-            return Set(rows)
-        } else {
+        guard let supplementaryFetch = request.supplementaryFetch else {
             return try fetchSet(request.statement, adapter: request.adapter)
         }
+        let rows = try fetchAll(request.statement, adapter: request.adapter)
+        try supplementaryFetch(db, rows, nil)
+        return Set(rows)
     }
 
     /// Returns a single row fetched from a fetch request.
@@ -2285,7 +2333,8 @@ extension Row: RandomAccessCollection {
         _checkIndex(index)
         return (
             impl.columnName(atUncheckedIndex: index),
-            impl.databaseValue(atUncheckedIndex: index))
+            impl.databaseValue(atUncheckedIndex: index)
+        )
     }
 }
 
@@ -2345,8 +2394,8 @@ extension Row: Hashable {
 extension Row: CustomStringConvertible {
     public var description: String {
         "["
-        + map { (column, dbValue) in "\(column):\(dbValue)" }.joined(separator: " ")
-        + "]"
+            + map { column, dbValue in "\(column):\(dbValue)" }.joined(separator: " ")
+            + "]"
     }
 }
 
@@ -2625,7 +2674,7 @@ extension Row {
             while !fifo.isEmpty {
                 let (prefetchKey, prefetch) = fifo.removeFirst()
                 if prefetchKey == key,
-                   let rows = prefetch.rows // nil for "through" associations
+                    let rows = prefetch.rows  // nil for "through" associations
                 {
                     return rows
                 }
@@ -2666,9 +2715,10 @@ protocol RowImpl {
 
     func fastDecode<Value: DatabaseValueConvertible & StatementColumnConvertible>(
         _ type: Value.Type,
-        atUncheckedIndex index: Int)
-    throws -> Value
-    
+        atUncheckedIndex index: Int
+    )
+        throws -> Value
+
     func withUnsafeData<T>(atUncheckedIndex index: Int, _ body: (Data?) throws -> T) throws -> T
 
     /// Returns the index of the leftmost column that matches *name* (case-insensitive)
@@ -2708,20 +2758,23 @@ extension RowImpl {
 
     func fastDecode<Value: DatabaseValueConvertible & StatementColumnConvertible>(
         _ type: Value.Type,
-        atUncheckedIndex index: Int)
-    throws -> Value
+        atUncheckedIndex index: Int
+    )
+        throws -> Value
     {
         // unless customized, use slow decoding (see StatementRowImpl and AdaptedRowImpl for customization)
         try Value.decode(
             fromDatabaseValue: databaseValue(atUncheckedIndex: index),
-            context: RowDecodingContext(row: Row(impl: self), key: .columnIndex(index)))
+            context: RowDecodingContext(row: Row(impl: self), key: .columnIndex(index))
+        )
     }
 
     func withUnsafeData<T>(atUncheckedIndex index: Int, _ body: (Data?) throws -> T) throws -> T {
         // unless customized, copy data (see StatementRowImpl and AdaptedRowImpl for customization)
         let data = try Optional<Data>.decode(
             fromDatabaseValue: databaseValue(atUncheckedIndex: index),
-            context: RowDecodingContext(row: Row(impl: self), key: .columnIndex(index)))
+            context: RowDecodingContext(row: Row(impl: self), key: .columnIndex(index))
+        )
         return try body(data)
     }
 }
@@ -2734,6 +2787,84 @@ struct ArrayRowImpl: RowImpl {
     init(columns: some Collection<(String, DatabaseValue)>) {
         self.columns = Array(columns)
     }
+}
+
+extension ArrayRowImpl: Sendable {}
+
+// TODO: merge with ArrayRowImpl eventually?
+/// See Row.init(copiedFromSQLiteStatement:statement:)
+private struct StatementCopyRowImpl: RowImpl {
+    let dbValues: ContiguousArray<DatabaseValue>
+    let columnNames: [String]
+
+    init(sqliteStatement: SQLiteStatement, columnNames: [String]) {
+        let sqliteStatement = sqliteStatement
+        self.dbValues = ContiguousArray(
+            (0..<sqlite3_column_count(sqliteStatement))
+                .map { DatabaseValue(sqliteStatement: sqliteStatement, index: $0) }
+                as [DatabaseValue]
+        )
+        self.columnNames = columnNames
+    }
+}
+
+/// See Row.init(statement:)
+private struct StatementRowImpl: RowImpl {
+    let statement: Statement
+    let sqliteStatement: SQLiteStatement
+
+    init(sqliteStatement: SQLiteStatement, statement: Statement) {
+        self.statement = statement
+        self.sqliteStatement = sqliteStatement
+    }
+}
+
+// This one is not optimized at all, since it is only used in fatal conversion errors, so far
+private struct SQLiteStatementRowImpl: RowImpl {
+    let sqliteStatement: SQLiteStatement
+}
+
+/// See Row.init()
+private struct EmptyRowImpl: RowImpl {
+}
+
+extension Row {
+
+    /// The number of columns in the row.
+    @inlinable
+    public var count: Int {
+        // Rows that map an SQLite statement don't cache the number of
+        // columns, because SQLite may recompile the statement after a
+        // schema change, with a different number of columns.
+        if let sqliteStatement {
+            return Int(sqlite3_column_count(sqliteStatement))
+        }
+        return cachedCount
+    }
+
+    /// Returns an immutable copy of the row.
+    ///
+    /// For performance reasons, rows fetched from a cursor are reused during
+    /// the iteration of a query: make sure to make a copy of it whenever you
+    /// want to keep a specific one: `row.copy()`.
+    public func copy() -> Row {
+        impl.copiedRow(self)
+    }
+
+    // MARK: - Not Public
+
+    /// Returns true if and only if the row was fetched from a database.
+    var isFetched: Bool { impl.isFetched }
+}
+
+extension RowCursor {
+    public typealias Element = Row
+
+    @inlinable
+    public func _element(sqliteStatement: SQLiteStatement) -> Row { _row }
+}
+
+extension ArrayRowImpl {
 
     var count: Int { columns.count }
 
@@ -2749,7 +2880,7 @@ struct ArrayRowImpl: RowImpl {
 
     func index(forColumn name: String) -> Int? {
         let lowercaseName = name.lowercased()
-        return columns.firstIndex { (column, _) in column.lowercased() == lowercaseName }
+        return columns.firstIndex { column, _ in column.lowercased() == lowercaseName }
     }
 
     func copiedRow(_ row: Row) -> Row {
@@ -2757,22 +2888,7 @@ struct ArrayRowImpl: RowImpl {
     }
 }
 
-extension ArrayRowImpl: Sendable { }
-
-// TODO: merge with ArrayRowImpl eventually?
-/// See Row.init(copiedFromSQLiteStatement:statement:)
-private struct StatementCopyRowImpl: RowImpl {
-    let dbValues: ContiguousArray<DatabaseValue>
-    let columnNames: [String]
-
-    init(sqliteStatement: SQLiteStatement, columnNames: [String]) {
-        let sqliteStatement = sqliteStatement
-        self.dbValues = ContiguousArray(
-            (0..<sqlite3_column_count(sqliteStatement))
-                .map { DatabaseValue(sqliteStatement: sqliteStatement, index: $0) }
-                as [DatabaseValue])
-        self.columnNames = columnNames
-    }
+extension StatementCopyRowImpl {
 
     var count: Int { columnNames.count }
 
@@ -2796,15 +2912,7 @@ private struct StatementCopyRowImpl: RowImpl {
     }
 }
 
-/// See Row.init(statement:)
-private struct StatementRowImpl: RowImpl {
-    let statement: Statement
-    let sqliteStatement: SQLiteStatement
-
-    init(sqliteStatement: SQLiteStatement, statement: Statement) {
-        self.statement = statement
-        self.sqliteStatement = sqliteStatement
-    }
+extension StatementRowImpl {
 
     var count: Int {
         Int(sqlite3_column_count(sqliteStatement))
@@ -2823,13 +2931,15 @@ private struct StatementRowImpl: RowImpl {
 
     func fastDecode<Value: DatabaseValueConvertible & StatementColumnConvertible>(
         _ type: Value.Type,
-        atUncheckedIndex index: Int)
-    throws -> Value
+        atUncheckedIndex index: Int
+    )
+        throws -> Value
     {
         try Value.fastDecode(
             fromStatement: sqliteStatement,
             atUncheckedIndex: CInt(index),
-            context: RowDecodingContext(statement: statement, index: index))
+            context: RowDecodingContext(statement: statement, index: index)
+        )
     }
 
     func withUnsafeData<T>(atUncheckedIndex index: Int, _ body: (Data?) throws -> T) throws -> T {
@@ -2862,9 +2972,7 @@ private struct StatementRowImpl: RowImpl {
     }
 }
 
-// This one is not optimized at all, since it is only used in fatal conversion errors, so far
-private struct SQLiteStatementRowImpl: RowImpl {
-    let sqliteStatement: SQLiteStatement
+extension SQLiteStatementRowImpl {
     var count: Int { Int(sqlite3_column_count(sqliteStatement)) }
     var isFetched: Bool { true }
 
@@ -2885,8 +2993,7 @@ private struct SQLiteStatementRowImpl: RowImpl {
     }
 }
 
-/// See Row.init()
-private struct EmptyRowImpl: RowImpl {
+extension EmptyRowImpl {
     var count: Int { 0 }
 
     var isFetched: Bool { false }

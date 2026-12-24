@@ -43,12 +43,6 @@ extension TransactionClock where Self == CustomTransactionClock {
 
 /// The default transaction clock.
 public struct DefaultTransactionClock: TransactionClock {
-    /// Returns the start date of the current transaction.
-    public func now(_ db: Database) throws -> Date {
-        // An opportunity to fetch transaction time from the database when
-        // SQLite supports the feature.
-        Date()
-    }
 }
 
 /// A custom transaction clock.
@@ -58,6 +52,18 @@ public struct CustomTransactionClock: TransactionClock {
     public init(_ now: @escaping @Sendable (Database) throws -> Date) {
         self._now = now
     }
+}
+
+extension DefaultTransactionClock {
+    /// Returns the start date of the current transaction.
+    public func now(_ db: Database) throws -> Date {
+        // An opportunity to fetch transaction time from the database when
+        // SQLite supports the feature.
+        Date()
+    }
+}
+
+extension CustomTransactionClock {
 
     public func now(_ db: Database) throws -> Date {
         try _now(db)

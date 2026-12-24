@@ -5,8 +5,11 @@ import Foundation
 @usableFromInline
 struct SQLiteDateParser {
     @usableFromInline
-    init() { }
-    
+    init() {}
+}
+
+extension SQLiteDateParser {
+
     func components(from dateString: String) -> DatabaseDateComponents? {
         dateString.withCString { cString in
             components(cString: cString, length: strlen(cString))
@@ -57,8 +60,9 @@ struct SQLiteDateParser {
     // - YYYY-MM-DDTHH:MM:SS.SSS
     private func parseDatetimeFormat(
         parser: inout Parser,
-        into components: inout DateComponents)
-    -> DatabaseDateComponents.Format?
+        into components: inout DateComponents
+    )
+        -> DatabaseDateComponents.Format?
     {
         guard let year = parser.parseNNNN(),
             parser.parse("-"),
@@ -90,8 +94,9 @@ struct SQLiteDateParser {
     // - HH:MM:SS.SSS
     private func parseTimeFormat(
         parser: inout Parser,
-        into components: inout DateComponents)
-    -> DatabaseDateComponents.Format?
+        into components: inout DateComponents
+    )
+        -> DatabaseDateComponents.Format?
     {
         guard let hour = parser.parseNN(),
             parser.parse(":"),
@@ -126,15 +131,16 @@ struct SQLiteDateParser {
         }
         guard parser.parseDigit(into: &nanosecond) else { return nil }
         components.nanosecond = nanosecond * 1_000_000
-        while parser.parseDigit() != nil { }
+        while parser.parseDigit() != nil {}
         _ = parseTimeZone(parser: &parser, into: &components)
         return .HMSS
     }
 
     private func parseTimeZone(
         parser: inout Parser,
-        into components: inout DateComponents)
-    -> Bool
+        into components: inout DateComponents
+    )
+        -> Bool
     {
         if parser.parse("Z") {
             components.timeZone = TimeZone(secondsFromGMT: 0)
@@ -202,7 +208,8 @@ struct SQLiteDateParser {
 
         mutating func parseNNNN() -> Int? {
             var number = 0
-            guard parseDigit(into: &number)
+            guard
+                parseDigit(into: &number)
                     && parseDigit(into: &number)
                     && parseDigit(into: &number)
                     && parseDigit(into: &number)
@@ -215,7 +222,8 @@ struct SQLiteDateParser {
 
         mutating func parseNN() -> Int? {
             var number = 0
-            guard parseDigit(into: &number)
+            guard
+                parseDigit(into: &number)
                     && parseDigit(into: &number)
             else {
                 // Don't restore self to initial state because we don't need it

@@ -1,13 +1,13 @@
 // Import C SQLite functions
-#if GRDBCIPHER // CocoaPods (SQLCipher subspec)
-import SQLCipher
-#elseif GRDBFRAMEWORK // GRDB.xcodeproj or CocoaPods (standard subspec)
-import SQLite3
-#elseif GRDBCUSTOMSQLITE // GRDBCustom Framework
+#if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
+    import SQLCipher
+#elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
+    import SQLite3
+#elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
 #elseif SQLCipher
-import SQLCipher
-#else // Default SPM trait must be the default. It impossible to detect from Xcode.
-import GRDBSQLite
+    import SQLCipher
+#else  // Default SPM trait must be the default. It impossible to detect from Xcode.
+    import GRDBSQLite
 #endif
 
 extension Optional: StatementBinding where Wrapped: StatementBinding {
@@ -15,7 +15,8 @@ extension Optional: StatementBinding where Wrapped: StatementBinding {
         switch self {
         case .none:
             return sqlite3_bind_null(sqliteStatement, index)
-        case let .some(value):
+
+        case .some(let value):
             return value.bind(to: sqliteStatement, at: index)
         }
     }
@@ -26,7 +27,8 @@ extension Optional: SQLExpressible where Wrapped: SQLExpressible {
         switch self {
         case .none:
             return .null
-        case let .some(value):
+
+        case .some(let value):
             return value.sqlExpression
         }
     }
@@ -37,7 +39,8 @@ extension Optional: SQLOrderingTerm where Wrapped: SQLOrderingTerm {
         switch self {
         case .none:
             return .expression(.null)
-        case let .some(value):
+
+        case .some(let value):
             return value.sqlOrdering
         }
     }
@@ -48,26 +51,28 @@ extension Optional: SQLSelectable where Wrapped: SQLSelectable {
         switch self {
         case .none:
             return .expression(.null)
-        case let .some(value):
+
+        case .some(let value):
             return value.sqlSelection
         }
     }
 }
 
-extension Optional: SQLSpecificExpressible where Wrapped: SQLSpecificExpressible { }
+extension Optional: SQLSpecificExpressible where Wrapped: SQLSpecificExpressible {}
 
 extension Optional: DatabaseValueConvertible where Wrapped: DatabaseValueConvertible {
     public var databaseValue: DatabaseValue {
         switch self {
         case .none:
             return .null
-        case let .some(value):
+
+        case .some(let value):
             return value.databaseValue
         }
     }
 
     public static func fromMissingColumn() -> Self? {
-        .some(.none) // success
+        .some(.none)  // success
     }
 
     public static func fromDatabaseValue(_ dbValue: DatabaseValue) -> Self? {

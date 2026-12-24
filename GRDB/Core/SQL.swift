@@ -80,7 +80,7 @@ public struct SQL: Sendable {
 
         var isEmpty: Bool {
             switch self {
-            case let .sql(sql, _):
+            case .sql(let sql, _):
                 return sql.isEmpty
 
             default:
@@ -101,20 +101,24 @@ public struct SQL: Sendable {
 
         fileprivate func sql(_ context: SQLGenerationContext) throws -> String {
             switch self {
-            case let .sql(sql, arguments):
+            case .sql(let sql, let arguments):
                 if context.append(arguments: arguments) == false {
                     // We don't know how to look for `?` in sql and
                     // replace them with literals.
                     fatalError("Not implemented: turning an SQL parameter into an SQL literal value")
                 }
                 return sql
-            case let .subquery(subquery):
+
+            case .subquery(let subquery):
                 return try subquery.sql(context)
-            case let .expression(expression):
+
+            case .expression(let expression):
                 return try expression.sql(context)
-            case let .selection(selection):
+
+            case .selection(let selection):
                 return try selection.sql(context)
-            case let .ordering(ordering):
+
+            case .ordering(let ordering):
                 return try ordering.sql(context)
             }
         }
@@ -129,11 +133,14 @@ public struct SQL: Sendable {
             case .subquery:
                 // Subqueries don't need table alias
                 return self
-            case let .expression(expression):
+
+            case .expression(let expression):
                 return .expression(expression.qualified(with: alias))
-            case let .selection(selection):
+
+            case .selection(let selection):
                 return .selection(selection.qualified(with: alias))
-            case let .ordering(ordering):
+
+            case .ordering(let ordering):
                 return .ordering(ordering.qualified(with: alias))
             }
         }
@@ -334,11 +341,10 @@ extension Sequence where Element == SQL {
     ///
     /// - Note: The separator is a raw SQL string, not an ``SQL`` literal.
     public func joined(separator: String = "") -> SQL {
-        if separator.isEmpty {
-            return SQL(elements: flatMap(\.elements))
-        } else {
+        guard separator.isEmpty else {
             return SQL(elements: Array(map(\.elements).joined(separator: CollectionOfOne(.sql(separator)))))
         }
+        return SQL(elements: flatMap(\.elements))
     }
 }
 
@@ -359,11 +365,10 @@ extension Collection where Element == SQL {
     ///
     /// - Note: The separator is a raw SQL string, not an ``SQL`` literal.
     public func joined(separator: String = "") -> SQL {
-        if separator.isEmpty {
-            return SQL(elements: flatMap(\.elements))
-        } else {
+        guard separator.isEmpty else {
             return SQL(elements: Array(map(\.elements).joined(separator: CollectionOfOne(.sql(separator)))))
         }
+        return SQL(elements: flatMap(\.elements))
     }
 }
 

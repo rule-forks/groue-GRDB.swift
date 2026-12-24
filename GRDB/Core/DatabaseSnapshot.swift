@@ -77,21 +77,13 @@ import Dispatch
 public final class DatabaseSnapshot {
     private let reader: SerializedDatabase
 
-    public var configuration: Configuration {
-        reader.configuration
-    }
-
-    /// The path to the database file.
-    public var path: String {
-        reader.path
-    }
-
     init(
         path: String,
         configuration: Configuration,
         defaultLabel: String = "GRDB.DatabaseSnapshot",
-        purpose: String? = nil)
-    throws
+        purpose: String? = nil
+    )
+        throws
     {
         let configuration = Self.configure(configuration)
 
@@ -99,8 +91,9 @@ public final class DatabaseSnapshot {
             path: path,
             configuration: configuration,
             defaultLabel: defaultLabel,
-            purpose: purpose)
-        
+            purpose: purpose
+        )
+
         try reader.sync { db in
             // Open transaction
             try db.beginTransaction(.deferred)
@@ -123,21 +116,6 @@ public final class DatabaseSnapshot {
             assert(!db.isInsideTransaction)
         }
     }
-
-    private static func configure(_ configuration: Configuration) -> Configuration {
-        var configuration = configuration
-
-        // DatabaseSnapshot can't perform parallel reads.
-        configuration.maximumReaderCount = 1
-
-        // DatabaseSnapshot is read-only.
-        configuration.readonly = true
-
-        // DatabaseSnapshot keeps a long-lived transaction.
-        configuration.allowsUnsafeTransactions = true
-
-        return configuration
-    }
 }
 
 extension DatabaseSnapshot: DatabaseSnapshotReader {
@@ -152,8 +130,8 @@ extension DatabaseSnapshot: DatabaseSnapshotReader {
     }
 
     // MARK: - Reading from Database
-    
-    @_disfavoredOverload // SR-15150 Async overloading in protocol implementation fails
+
+    @_disfavoredOverload  // SR-15150 Async overloading in protocol implementation fails
     public func read<T>(_ block: (Database) throws -> T) rethrows -> T {
         try reader.sync(block)
     }
@@ -169,8 +147,8 @@ extension DatabaseSnapshot: DatabaseSnapshotReader {
     ) {
         reader.async { value(.success($0)) }
     }
-    
-    @_disfavoredOverload // SR-15150 Async overloading in protocol implementation fails
+
+    @_disfavoredOverload  // SR-15150 Async overloading in protocol implementation fails
     public func unsafeRead<T>(_ value: (Database) throws -> T) rethrows -> T {
         try reader.sync(value)
     }
@@ -205,6 +183,34 @@ extension DatabaseSnapshot: DatabaseSnapshotReader {
         _addReadOnly(
             observation: observation,
             scheduling: scheduler,
-            onChange: onChange)
+            onChange: onChange
+        )
+    }
+}
+
+extension DatabaseSnapshot {
+
+    public var configuration: Configuration {
+        reader.configuration
+    }
+
+    /// The path to the database file.
+    public var path: String {
+        reader.path
+    }
+
+    private static func configure(_ configuration: Configuration) -> Configuration {
+        var configuration = configuration
+
+        // DatabaseSnapshot can't perform parallel reads.
+        configuration.maximumReaderCount = 1
+
+        // DatabaseSnapshot is read-only.
+        configuration.readonly = true
+
+        // DatabaseSnapshot keeps a long-lived transaction.
+        configuration.allowsUnsafeTransactions = true
+
+        return configuration
     }
 }

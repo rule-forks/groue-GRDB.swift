@@ -1,16 +1,16 @@
-// Import C SQLite functions
-#if GRDBCIPHER // CocoaPods (SQLCipher subspec)
-import SQLCipher
-#elseif GRDBFRAMEWORK // GRDB.xcodeproj or CocoaPods (standard subspec)
-import SQLite3
-#elseif GRDBCUSTOMSQLITE // GRDBCustom Framework
-#elseif SQLCipher
-import SQLCipher
-#else // Default SPM trait must be the default. It impossible to detect from Xcode.
-import GRDBSQLite
-#endif
-
 import Foundation
+
+// Import C SQLite functions
+#if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
+    import SQLCipher
+#elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
+    import SQLite3
+#elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
+#elseif SQLCipher
+    import SQLCipher
+#else  // Default SPM trait must be the default. It impossible to detect from Xcode.
+    import GRDBSQLite
+#endif
 
 /// A custom SQL function or aggregate.
 ///
@@ -40,7 +40,7 @@ public final class DatabaseFunction: Identifiable, Sendable {
     /// SQLite identifies functions by their name and argument count.
     public struct ID: Hashable, Sendable {
         let name: String
-        let nArg: CInt // -1 for variadic functions
+        let nArg: CInt  // -1 for variadic functions
     }
 
     /// The name of the SQL function.
@@ -91,11 +91,12 @@ public final class DatabaseFunction: Identifiable, Sendable {
         _ name: String,
         argumentCount: Int? = nil,
         pure: Bool = false,
-        function: @escaping @Sendable ([DatabaseValue]) throws -> (any DatabaseValueConvertible)?)
-    {
-        self.init(name, argumentCount: argumentCount, pure: pure) { (argc, argv, context) in
+        function: @escaping @Sendable ([DatabaseValue]) throws -> (any DatabaseValueConvertible)?
+    ) {
+        self.init(name, argumentCount: argumentCount, pure: pure) { argc, argv, context in
             let arguments = (0..<Int(argc)).map { index in
-                DatabaseValue(sqliteValue: argv[index]!)
+                guard let value = argv[index] else { preconditionFailure("SQLite passes each argument") }
+                return DatabaseValue(sqliteValue: value)
             }
             let result = try function(arguments)
             switch result?.databaseValue.storage ?? .null {
@@ -125,8 +126,8 @@ public final class DatabaseFunction: Identifiable, Sendable {
         _ name: String,
         argumentCount: Int? = nil,
         pure: Bool = false,
-        xFunc: @escaping XFunc)
-    {
+        xFunc: @escaping XFunc
+    ) {
         self.id = ID(name: name, nArg: argumentCount.map(CInt.init) ?? -1)
         self.isPure = pure
         self.kind = .function(xFunc)
@@ -184,8 +185,8 @@ public final class DatabaseFunction: Identifiable, Sendable {
         _ name: String,
         argumentCount: Int? = nil,
         pure: Bool = false,
-        aggregate: Aggregate.Type)
-    {
+        aggregate: Aggregate.Type
+    ) {
         self.id = ID(name: name, nArg: argumentCount.map(CInt.init) ?? -1)
         self.isPure = pure
         self.kind = .aggregate { Aggregate() }
@@ -231,7 +232,9 @@ public final class DatabaseFunction: Identifiable, Sendable {
                 name,
                 arguments.map(\.sqlExpression),
                 isPure: isPure,
-                isJSONValue: false)
+                isJSONValue: false
+            )
+
         case .aggregate:
             return .aggregateFunction(
                 name,
@@ -239,7 +242,8 @@ public final class DatabaseFunction: Identifiable, Sendable {
                 isDistinct: false,
                 ordering: nil,
                 filter: nil,
-                isJSONValue: false)
+                isJSONValue: false
+            )
         }
     }
 
@@ -261,9 +265,11 @@ public final class DatabaseFunction: Identifiable, Sendable {
             kind.xFinal,
             { definitionP in
                 // Release the function definition
-                Unmanaged<AnyObject>.fromOpaque(definitionP!).release()
-            })
-        
+                guard let pointer = definitionP else { preconditionFailure("SQLite passes the definition back") }
+                Unmanaged<AnyObject>.fromOpaque(pointer).release()
+            }
+        )
+
         guard code == SQLITE_OK else {
             // Assume a GRDB bug: there is no point throwing any error.
             fatalError(DatabaseError(resultCode: code, message: db.lastErrorMessage))
@@ -278,8 +284,13 @@ public final class DatabaseFunction: Identifiable, Sendable {
             id.name,
             id.nArg,
             eTextRep,
-            nil, nil, nil, nil, nil)
-        
+            nil,
+            nil,
+            nil,
+            nil,
+            nil
+        )
+
         guard code == SQLITE_OK else {
             // Assume a GRDB bug: there is no point throwing any error.
             fatalError(DatabaseError(resultCode: code, message: db.lastErrorMessage))
@@ -291,8 +302,7 @@ public final class DatabaseFunction: Identifiable, Sendable {
     /// <http://sqlite.org/capi3ref.html#sqlite3_create_function>
     private class FunctionDefinition {
         let xFunc: XFunc
-        init(xFunc: @escaping XFunc)
-        {
+        init(xFunc: @escaping XFunc) {
             self.xFunc = xFunc
         }
     }
@@ -318,12 +328,13 @@ public final class DatabaseFunction: Identifiable, Sendable {
 
     /// Feeds the `xFunc` parameter of sqlite3_create_function_v2
     /// <http://sqlite.org/capi3ref.html#sqlite3_create_function>
-    typealias XFunc = @Sendable (
-        _ argc: CInt,
-        _ argv: UnsafeMutablePointer<OpaquePointer?>,
-        _ context: OpaquePointer?
-    ) throws -> Void
-    
+    typealias XFunc =
+        @Sendable (
+            _ argc: CInt,
+            _ argv: UnsafeMutablePointer<OpaquePointer?>,
+            _ context: OpaquePointer?
+        ) throws -> Void
+
     /// A function kind: an "SQL function" or an "aggregate".
     /// See <http://sqlite.org/capi3ref.html#sqlite3_create_function>
     private enum Kind: Sendable {
@@ -349,7 +360,7 @@ public final class DatabaseFunction: Identifiable, Sendable {
         /// <http://sqlite.org/capi3ref.html#sqlite3_create_function>
         var xFunc: (@convention(c) (OpaquePointer?, CInt, UnsafeMutablePointer<OpaquePointer?>?) -> Void)? {
             guard case .function = self else { return nil }
-            return { (sqliteContext, argc, argv) in
+            return { sqliteContext, argc, argv in
                 let definition = Unmanaged<FunctionDefinition>
                     .fromOpaque(sqlite3_user_data(sqliteContext))
                     .takeUnretainedValue()
@@ -365,13 +376,16 @@ public final class DatabaseFunction: Identifiable, Sendable {
         /// <http://sqlite.org/capi3ref.html#sqlite3_create_function>
         var xStep: (@convention(c) (OpaquePointer?, CInt, UnsafeMutablePointer<OpaquePointer?>?) -> Void)? {
             guard case .aggregate = self else { return nil }
-            return { (sqliteContext, argc, argv) in
+            return { sqliteContext, argc, argv in
                 let aggregateContextU = DatabaseFunction.unmanagedAggregateContext(sqliteContext)
                 let aggregateContext = aggregateContextU.takeUnretainedValue()
-                assert(!aggregateContext.hasErrored) // assert SQLite behavior
+                assert(!aggregateContext.hasErrored)  // assert SQLite behavior
                 do {
                     let arguments = (0..<Int(argc)).map { index in
-                        DatabaseValue(sqliteValue: argv.unsafelyUnwrapped[index]!)
+                        guard let value = argv.unsafelyUnwrapped[index] else {
+                            preconditionFailure("SQLite passes each argument")
+                        }
+                        return DatabaseValue(sqliteValue: value)
                     }
                     try aggregateContext.aggregate.step(arguments)
                 } catch {
@@ -385,7 +399,7 @@ public final class DatabaseFunction: Identifiable, Sendable {
         /// <http://sqlite.org/capi3ref.html#sqlite3_create_function>
         var xFinal: (@convention(c) (OpaquePointer?) -> Void)? {
             guard case .aggregate = self else { return nil }
-            return { (sqliteContext) in
+            return { sqliteContext in
                 let aggregateContextU = DatabaseFunction.unmanagedAggregateContext(sqliteContext)
                 let aggregateContext = aggregateContextU.takeUnretainedValue()
                 aggregateContextU.release()
@@ -397,7 +411,8 @@ public final class DatabaseFunction: Identifiable, Sendable {
                 do {
                     try DatabaseFunction.report(
                         result: aggregateContext.aggregate.finalize(),
-                        in: sqliteContext)
+                        in: sqliteContext
+                    )
                 } catch {
                     DatabaseFunction.report(error: error, in: sqliteContext)
                 }
@@ -419,17 +434,15 @@ public final class DatabaseFunction: Identifiable, Sendable {
         // > On second and subsequent calls to sqlite3_aggregate_context() for
         // > the same aggregate function instance, the same buffer is returned.
         let stride = MemoryLayout<Unmanaged<AggregateContext>>.stride
+        guard let buffer = sqlite3_aggregate_context(sqliteContext, CInt(stride)) else {
+            preconditionFailure("SQLite could not allocate the aggregate context")
+        }
         let aggregateContextBufferP = UnsafeMutableRawBufferPointer(
-            start: sqlite3_aggregate_context(sqliteContext, CInt(stride))!,
-            count: stride)
-        
-        if aggregateContextBufferP.contains(where: { $0 != 0 }) {
-            // Buffer contains non-zero byte: load aggregate context
-            let aggregateContextP = aggregateContextBufferP
-                .baseAddress!
-                .assumingMemoryBound(to: Unmanaged<AggregateContext>.self)
-            return aggregateContextP.pointee
-        } else {
+            start: buffer,
+            count: stride
+        )
+
+        guard aggregateContextBufferP.contains(where: { $0 != 0 }) else {
             // Buffer contains null pointer: create aggregate context.
             let aggregate = Unmanaged<AggregateDefinition>.fromOpaque(sqlite3_user_data(sqliteContext))
                 .takeUnretainedValue()
@@ -444,6 +457,14 @@ public final class DatabaseFunction: Identifiable, Sendable {
             }
             return aggregateContextU
         }
+        // Buffer contains non-zero byte: load aggregate context
+        guard let baseAddress = aggregateContextBufferP.baseAddress else {
+            preconditionFailure("the aggregate context buffer is not empty")
+        }
+        let aggregateContextP =
+            baseAddress
+            .assumingMemoryBound(to: Unmanaged<AggregateContext>.self)
+        return aggregateContextP.pointee
     }
 
     private static func report(result: (any DatabaseValueConvertible)?, in sqliteContext: OpaquePointer?) {
@@ -474,7 +495,7 @@ public final class DatabaseFunction: Identifiable, Sendable {
             if let message = error.message {
                 sqlite3_result_error(sqliteContext, message, -1)
             }
-            sqlite3_result_error_code(sqliteContext, error.extendedResultCode.rawValue)
+            sqlite3_result_error_code(sqliteContext, CInt(error.extendedResultCode))
         } else {
             sqlite3_result_error(sqliteContext, "\(error)", -1)
         }

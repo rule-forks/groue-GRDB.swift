@@ -1,16 +1,16 @@
-// Import C SQLite functions
-#if GRDBCIPHER // CocoaPods (SQLCipher subspec)
-import SQLCipher
-#elseif GRDBFRAMEWORK // GRDB.xcodeproj or CocoaPods (standard subspec)
-import SQLite3
-#elseif GRDBCUSTOMSQLITE // GRDBCustom Framework
-#elseif SQLCipher
-import SQLCipher
-#else // Default SPM trait must be the default. It impossible to detect from Xcode.
-import GRDBSQLite
-#endif
-
 import Foundation
+
+// Import C SQLite functions
+#if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
+    import SQLCipher
+#elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
+    import SQLite3
+#elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
+#elseif SQLCipher
+    import SQLCipher
+#else  // Default SPM trait must be the default. It impossible to detect from Xcode.
+    import GRDBSQLite
+#endif
 
 /// NSUUID adopts DatabaseValueConvertible
 extension NSUUID: DatabaseValueConvertible {
@@ -18,8 +18,9 @@ extension NSUUID: DatabaseValueConvertible {
     public var databaseValue: DatabaseValue {
         var uuidBytes = ContiguousArray(repeating: UInt8(0), count: 16)
         return uuidBytes.withUnsafeMutableBufferPointer { buffer in
-            getBytes(buffer.baseAddress!)
-            return Data(bytes: buffer.baseAddress!, count: 16).databaseValue
+            guard let baseAddress = buffer.baseAddress else { preconditionFailure("the buffer holds 16 bytes") }
+            getBytes(baseAddress)
+            return Data(bytes: baseAddress, count: 16).databaseValue
         }
     }
 
@@ -59,7 +60,8 @@ extension UUID: DatabaseValueConvertible {
     /// Returns a BLOB database value containing the uuid bytes.
     public var databaseValue: DatabaseValue {
         withUnsafeBytes(of: uuid) {
-            Data(bytes: $0.baseAddress!, count: $0.count).databaseValue
+            guard let baseAddress = $0.baseAddress else { preconditionFailure("a UUID has bytes") }
+            return Data(bytes: baseAddress, count: $0.count).databaseValue
         }
     }
 
@@ -75,7 +77,10 @@ extension UUID: DatabaseValueConvertible {
         switch dbValue.storage {
         case .blob(let data) where data.count == 16:
             return data.withUnsafeBytes {
-                UUID(uuid: $0.bindMemory(to: uuid_t.self).first!)
+                guard let uuid = $0.bindMemory(to: uuid_t.self).first else {
+                    preconditionFailure("the blob holds 16 bytes")
+                }
+                return UUID(uuid: uuid)
             }
 
         case .string(let string):

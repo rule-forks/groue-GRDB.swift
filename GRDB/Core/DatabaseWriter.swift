@@ -1,7 +1,8 @@
+import Dispatch
+
 #if canImport(Combine)
     import Combine
 #endif
-import Dispatch
 
 /// A type that writes into an SQLite database.
 ///
@@ -97,7 +98,7 @@ public protocol DatabaseWriter: DatabaseReader {
     ///
     /// - parameter updates: A closure which accesses the database.
     /// - throws: The error thrown by `updates`.
-    @_disfavoredOverload // SR-15150 Async overloading in protocol implementation fails
+    @_disfavoredOverload  // SR-15150 Async overloading in protocol implementation fails
     func writeWithoutTransaction<T>(_ updates: (Database) throws -> T) rethrows -> T
 
     /// Executes database operations, and returns their result after they have
@@ -170,7 +171,7 @@ public protocol DatabaseWriter: DatabaseReader {
     ///
     /// - parameter updates: A closure which accesses the database.
     /// - throws: The error thrown by `updates`.
-    @_disfavoredOverload // SR-15150 Async overloading in protocol implementation fails
+    @_disfavoredOverload  // SR-15150 Async overloading in protocol implementation fails
     func barrierWriteWithoutTransaction<T>(_ updates: (Database) throws -> T) throws -> T
 
     /// Executes database operations, and returns their result after they have
@@ -412,7 +413,7 @@ extension DatabaseWriter {
     /// - throws: The error thrown by `updates`, or any ``DatabaseError`` that
     ///   would happen while establishing the database access or committing
     ///   the transaction.
-    @_disfavoredOverload // SR-15150 Async overloading in protocol implementation fails
+    @_disfavoredOverload  // SR-15150 Async overloading in protocol implementation fails
     public func write<T>(_ updates: (Database) throws -> T) throws -> T {
         try writeWithoutTransaction { db in
             var result: T?
@@ -420,7 +421,8 @@ extension DatabaseWriter {
                 result = try updates(db)
                 return .commit
             }
-            return result!
+            guard let result else { preconditionFailure("the transaction ran the updates") }
+            return result
         }
     }
 
@@ -472,7 +474,8 @@ extension DatabaseWriter {
                     result = try updates(db)
                     return .commit
                 }
-                completion(db, .success(result!))
+                guard let value = result else { preconditionFailure("the transaction ran the updates") }
+                completion(db, .success(value))
             } catch {
                 completion(db, .failure(error))
             }
@@ -503,8 +506,8 @@ extension DatabaseWriter {
     ///   is deallocated).
     public func add(
         transactionObserver: some TransactionObserver,
-        extent: Database.TransactionObservationExtent = .observerLifetime)
-    {
+        extent: Database.TransactionObservationExtent = .observerLifetime
+    ) {
         writeWithoutTransaction { $0.add(transactionObserver: transactionObserver, extent: extent) }
     }
 
@@ -527,7 +530,7 @@ extension DatabaseWriter {
     // MARK: - Erasing the content of the database
 
     /// Erase the database: delete all content, drop all tables, etc.
-    @_disfavoredOverload // SR-15150 Async overloading in protocol implementation fails
+    @_disfavoredOverload  // SR-15150 Async overloading in protocol implementation fails
     public func erase() throws {
         try barrierWriteWithoutTransaction { try $0.erase() }
     }
@@ -538,7 +541,7 @@ extension DatabaseWriter {
     /// disk space.
     ///
     /// Related SQLite documentation: <https://www.sqlite.org/lang_vacuum.html>
-    @_disfavoredOverload // SR-15150 Async overloading in protocol implementation fails
+    @_disfavoredOverload  // SR-15150 Async overloading in protocol implementation fails
     public func vacuum() throws {
         try writeWithoutTransaction { try $0.execute(sql: "VACUUM") }
     }
@@ -553,38 +556,38 @@ extension DatabaseWriter {
     // This method is declared on DatabaseWriter instead of DatabaseReader,
     // so that it is not available on DatabaseSnaphot. VACUUM INTO is not
     // available inside the transaction that is kept open by DatabaseSnaphot.
-#if GRDBCUSTOMSQLITE || SQLITE_HAS_CODEC
-    /// Creates a new database file at the specified path with a minimum
-    /// amount of disk space.
-    ///
-    /// Databases encrypted with SQLCipher are copied with the same password
-    /// and configuration as the original database.
-    ///
-    /// Related SQLite documentation: <https://www.sqlite.org/lang_vacuum.html#vacuuminto>
-    ///
-    /// - Parameter filePath: file path for new database
-    @_disfavoredOverload // SR-15150 Async overloading in protocol implementation fails
-    public func vacuum(into filePath: String) throws {
-        try writeWithoutTransaction {
-            try $0.execute(sql: "VACUUM INTO ?", arguments: [filePath])
+    #if GRDBCUSTOMSQLITE || SQLITE_HAS_CODEC
+        /// Creates a new database file at the specified path with a minimum
+        /// amount of disk space.
+        ///
+        /// Databases encrypted with SQLCipher are copied with the same password
+        /// and configuration as the original database.
+        ///
+        /// Related SQLite documentation: <https://www.sqlite.org/lang_vacuum.html#vacuuminto>
+        ///
+        /// - Parameter filePath: file path for new database
+        @_disfavoredOverload  // SR-15150 Async overloading in protocol implementation fails
+        public func vacuum(into filePath: String) throws {
+            try writeWithoutTransaction {
+                try $0.execute(sql: "VACUUM INTO ?", arguments: [filePath])
+            }
         }
-    }
-#else
-    /// Creates a new database file at the specified path with a minimum
-    /// amount of disk space.
-    ///
-    /// Related SQLite documentation: <https://www.sqlite.org/lang_vacuum.html#vacuuminto>
-    ///
-    /// - Parameter filePath: file path for new database
-    @_disfavoredOverload // SR-15150 Async overloading in protocol implementation fails
-    @available(iOS 14, macOS 10.16, tvOS 14, *)
-    public func vacuum(into filePath: String) throws {
-        try writeWithoutTransaction {
-            try $0.execute(sql: "VACUUM INTO ?", arguments: [filePath])
+    #else
+        /// Creates a new database file at the specified path with a minimum
+        /// amount of disk space.
+        ///
+        /// Related SQLite documentation: <https://www.sqlite.org/lang_vacuum.html#vacuuminto>
+        ///
+        /// - Parameter filePath: file path for new database
+        @_disfavoredOverload  // SR-15150 Async overloading in protocol implementation fails
+        @available(iOS 14, macOS 10.16, tvOS 14, *)
+        public func vacuum(into filePath: String) throws {
+            try writeWithoutTransaction {
+                try $0.execute(sql: "VACUUM INTO ?", arguments: [filePath])
+            }
         }
-    }
-#endif
-    
+    #endif
+
     // MARK: - Database Observation
 
     /// Starts an observation that fetches fresh database values synchronously,
@@ -603,7 +606,8 @@ extension DatabaseWriter {
             trackingMode: observation.trackingMode,
             reducer: observation.makeReducer(),
             events: observation.events,
-            onChange: onChange)
+            onChange: onChange
+        )
         return observer.start()
     }
 }
@@ -649,7 +653,8 @@ extension DatabaseWriter {
                 result = try updates(db)
                 return .commit
             }
-            return result!
+            guard let result else { preconditionFailure("the transaction ran the updates") }
+            return result
         }
     }
 
@@ -665,188 +670,192 @@ extension DatabaseWriter {
     public func vacuum() async throws {
         try await writeWithoutTransaction { try $0.execute(sql: "VACUUM") }
     }
-    
-#if GRDBCUSTOMSQLITE || SQLITE_HAS_CODEC
-    /// Creates a new database file at the specified path with a minimum
-    /// amount of disk space.
-    ///
-    /// Databases encrypted with SQLCipher are copied with the same password
-    /// and configuration as the original database.
-    ///
-    /// Related SQLite documentation: <https://www.sqlite.org/lang_vacuum.html#vacuuminto>
-    ///
-    /// - Parameter filePath: file path for new database
-    public func vacuum(into filePath: String) async throws {
-        try await writeWithoutTransaction {
-            try $0.execute(sql: "VACUUM INTO ?", arguments: [filePath])
+
+    #if GRDBCUSTOMSQLITE || SQLITE_HAS_CODEC
+        /// Creates a new database file at the specified path with a minimum
+        /// amount of disk space.
+        ///
+        /// Databases encrypted with SQLCipher are copied with the same password
+        /// and configuration as the original database.
+        ///
+        /// Related SQLite documentation: <https://www.sqlite.org/lang_vacuum.html#vacuuminto>
+        ///
+        /// - Parameter filePath: file path for new database
+        public func vacuum(into filePath: String) async throws {
+            try await writeWithoutTransaction {
+                try $0.execute(sql: "VACUUM INTO ?", arguments: [filePath])
+            }
         }
-    }
-#else
-    /// Creates a new database file at the specified path with a minimum
-    /// amount of disk space.
-    ///
-    /// Related SQLite documentation: <https://www.sqlite.org/lang_vacuum.html#vacuuminto>
-    ///
-    /// - Parameter filePath: file path for new database
-    public func vacuum(into filePath: String) async throws {
-        try await writeWithoutTransaction {
-            try $0.execute(sql: "VACUUM INTO ?", arguments: [filePath])
+    #else
+        /// Creates a new database file at the specified path with a minimum
+        /// amount of disk space.
+        ///
+        /// Related SQLite documentation: <https://www.sqlite.org/lang_vacuum.html#vacuuminto>
+        ///
+        /// - Parameter filePath: file path for new database
+        public func vacuum(into filePath: String) async throws {
+            try await writeWithoutTransaction {
+                try $0.execute(sql: "VACUUM INTO ?", arguments: [filePath])
+            }
         }
-    }
-#endif
+    #endif
 }
 
 #if canImport(Combine)
-extension DatabaseWriter {
-    // MARK: - Publishing Database Updates
-    
-    /// Returns a publisher that publishes one value and completes.
-    ///
-    /// The database is not accessed until subscription. Value and completion
-    /// are published on `scheduler` (the main dispatch queue by default).
-    ///
-    /// For example:
-    ///
-    /// ```swift
-    /// // DatabasePublishers.Write<Int>
-    /// let newPlayerCountPublisher = writer.writePublisher { db in
-    ///     try Player(name: "Arthur").insert(db)
-    ///     return try Player.fetchCount(db)
-    /// }
-    /// ```
-    ///
-    /// Database operations are wrapped in a transaction. If they throw an
-    /// error, the transaction is rolled back and the error completes
-    /// the publisher.
-    ///
-    /// Concurrent database accesses cannot see partial database updates (even
-    /// when performed by other processes).
-    ///
-    /// Database operations are asynchronously dispatched in the writer dispatch
-    /// queue, serialized with all database updates performed by
-    /// this `DatabaseWriter`.
-    ///
-    /// The ``Database`` argument to `updates` is valid only during the
-    /// execution of the closure. Do not store or return the database connection
-    /// for later use.
-    ///
-    /// - parameter scheduler: A Combine Scheduler.
-    /// - parameter updates: A closure which accesses the database.
-    public func writePublisher<Output>(
-        receiveOn scheduler: some Combine.Scheduler = DispatchQueue.main,
-        updates: @escaping @Sendable (Database) throws -> Output
-    ) -> DatabasePublishers.Write<Output> {
-        OnDemandFuture { fulfill in
-            self.asyncWrite(updates, completion: { _, result in
-                fulfill(result)
-            })
-        }
-        // We don't want users to process emitted values on a
-        // database dispatch queue.
-        .receiveValues(on: scheduler)
-        .eraseToWritePublisher()
-    }
-    
-    /// Returns a publisher that publishes one value and completes.
-    ///
-    /// The database is not accessed until subscription. Value and completion
-    /// are published on `scheduler` (the main dispatch queue by default).
-    ///
-    /// For example:
-    ///
-    /// ```swift
-    /// // DatabasePublishers.Write<Int>
-    /// let newPlayerCountPublisher = writer.writePublisher { db in
-    ///     try Player(name: "Arthur").insert(db)
-    /// } thenRead: { db, _ in
-    ///     try Player.fetchCount(db)
-    /// }
-    /// ```
-    ///
-    /// The returned publisher publishes exactly the same value as
-    /// ``writePublisher(receiveOn:updates:)``:
-    ///
-    /// ```swift
-    /// // DatabasePublishers.Write<Int>
-    /// let newPlayerCountPublisher = writer.writePublisher { db in
-    ///     try Player(name: "Arthur").insert(db)
-    ///     return try Player.fetchCount(db)
-    /// }
-    /// ```
-    ///
-    /// The difference is that the last fetches are performed in the `thenRead`
-    /// closure. This closure accepts two arguments: a read-only database
-    /// connection, and the result of the `updates` function. This allows you to
-    /// pass information from one function to the other (it is ignored in the
-    /// sample code above).
-    ///
-    /// When you use a ``DatabasePool``, this method applies a scheduling
-    /// optimization: the `thenRead` closure sees the database in the state left
-    /// by the `updates` closure, but it does not block any concurrent writes.
-    /// This can reduce database write contention.
-    ///
-    /// When you use a ``DatabaseQueue``, the results are guaranteed to be
-    /// identical, but no scheduling optimization is applied.
-    ///
-    /// The ``Database`` argument to `updates` and `value` is valid only during
-    /// the execution of those closures. Do not store or return the database
-    /// connection for later use.
-    ///
-    /// - parameter scheduler: A Combine Scheduler.
-    /// - parameter updates: A closure which writes in the database.
-    /// - parameter value: A closure which reads from the database.
-    public func writePublisher<T: Sendable, Output>(
-        receiveOn scheduler: some Combine.Scheduler = DispatchQueue.main,
-        updates: @escaping @Sendable (Database) throws -> T,
-        thenRead value: @escaping @Sendable (Database, T) throws -> Output
-    ) -> DatabasePublishers.Write<Output> {
-        OnDemandFuture { fulfill in
-            self.asyncWriteWithoutTransaction { db in
-                var updatesValue: T?
-                do {
-                    try db.inTransaction {
-                        updatesValue = try updates(db)
-                        return .commit
+    extension DatabaseWriter {
+        // MARK: - Publishing Database Updates
+
+        /// Returns a publisher that publishes one value and completes.
+        ///
+        /// The database is not accessed until subscription. Value and completion
+        /// are published on `scheduler` (the main dispatch queue by default).
+        ///
+        /// For example:
+        ///
+        /// ```swift
+        /// // DatabasePublishers.Write<Int>
+        /// let newPlayerCountPublisher = writer.writePublisher { db in
+        ///     try Player(name: "Arthur").insert(db)
+        ///     return try Player.fetchCount(db)
+        /// }
+        /// ```
+        ///
+        /// Database operations are wrapped in a transaction. If they throw an
+        /// error, the transaction is rolled back and the error completes
+        /// the publisher.
+        ///
+        /// Concurrent database accesses cannot see partial database updates (even
+        /// when performed by other processes).
+        ///
+        /// Database operations are asynchronously dispatched in the writer dispatch
+        /// queue, serialized with all database updates performed by
+        /// this `DatabaseWriter`.
+        ///
+        /// The ``Database`` argument to `updates` is valid only during the
+        /// execution of the closure. Do not store or return the database connection
+        /// for later use.
+        ///
+        /// - parameter scheduler: A Combine Scheduler.
+        /// - parameter updates: A closure which accesses the database.
+        public func writePublisher<Output>(
+            receiveOn scheduler: some Combine.Scheduler = DispatchQueue.main,
+            updates: @escaping @Sendable (Database) throws -> Output
+        ) -> DatabasePublishers.Write<Output> {
+            OnDemandFuture { fulfill in
+                self.asyncWrite(
+                    updates,
+                    completion: { _, result in
+                        fulfill(result)
                     }
-                } catch {
-                    fulfill(.failure(error))
-                    return
-                }
-                self.spawnConcurrentRead { [updatesValue] dbResult in
-                    fulfill(dbResult.flatMap { db in Result { try value(db, updatesValue!) } })
+                )
+            }
+            // We don't want users to process emitted values on a
+            // database dispatch queue.
+            .receiveValues(on: scheduler)
+            .eraseToWritePublisher()
+        }
+
+        /// Returns a publisher that publishes one value and completes.
+        ///
+        /// The database is not accessed until subscription. Value and completion
+        /// are published on `scheduler` (the main dispatch queue by default).
+        ///
+        /// For example:
+        ///
+        /// ```swift
+        /// // DatabasePublishers.Write<Int>
+        /// let newPlayerCountPublisher = writer.writePublisher { db in
+        ///     try Player(name: "Arthur").insert(db)
+        /// } thenRead: { db, _ in
+        ///     try Player.fetchCount(db)
+        /// }
+        /// ```
+        ///
+        /// The returned publisher publishes exactly the same value as
+        /// ``writePublisher(receiveOn:updates:)``:
+        ///
+        /// ```swift
+        /// // DatabasePublishers.Write<Int>
+        /// let newPlayerCountPublisher = writer.writePublisher { db in
+        ///     try Player(name: "Arthur").insert(db)
+        ///     return try Player.fetchCount(db)
+        /// }
+        /// ```
+        ///
+        /// The difference is that the last fetches are performed in the `thenRead`
+        /// closure. This closure accepts two arguments: a read-only database
+        /// connection, and the result of the `updates` function. This allows you to
+        /// pass information from one function to the other (it is ignored in the
+        /// sample code above).
+        ///
+        /// When you use a ``DatabasePool``, this method applies a scheduling
+        /// optimization: the `thenRead` closure sees the database in the state left
+        /// by the `updates` closure, but it does not block any concurrent writes.
+        /// This can reduce database write contention.
+        ///
+        /// When you use a ``DatabaseQueue``, the results are guaranteed to be
+        /// identical, but no scheduling optimization is applied.
+        ///
+        /// The ``Database`` argument to `updates` and `value` is valid only during
+        /// the execution of those closures. Do not store or return the database
+        /// connection for later use.
+        ///
+        /// - parameter scheduler: A Combine Scheduler.
+        /// - parameter updates: A closure which writes in the database.
+        /// - parameter value: A closure which reads from the database.
+        public func writePublisher<T: Sendable, Output>(
+            receiveOn scheduler: some Combine.Scheduler = DispatchQueue.main,
+            updates: @escaping @Sendable (Database) throws -> T,
+            thenRead value: @escaping @Sendable (Database, T) throws -> Output
+        ) -> DatabasePublishers.Write<Output> {
+            OnDemandFuture { fulfill in
+                self.asyncWriteWithoutTransaction { db in
+                    var updatesValue: T?
+                    do {
+                        try db.inTransaction {
+                            updatesValue = try updates(db)
+                            return .commit
+                        }
+                    } catch {
+                        fulfill(.failure(error))
+                        return
+                    }
+                    self.spawnConcurrentRead { [updatesValue] dbResult in
+                        guard let updatesValue else { preconditionFailure("the transaction ran the updates") }
+                        fulfill(dbResult.flatMap { db in Result { try value(db, updatesValue) } })
+                    }
                 }
             }
-        }
-        // We don't want users to process emitted values on a
-        // database dispatch queue.
-        .receiveValues(on: scheduler)
-        .eraseToWritePublisher()
-    }
-}
-
-extension DatabasePublishers {
-    /// A publisher that writes into the database.
-    ///
-    /// `Write` publishes exactly one element, or an error.
-    ///
-    /// You build such a publisher from ``DatabaseWriter``.
-    public struct Write<Output>: Publisher {
-        public typealias Output = Output
-        public typealias Failure = Error
-        
-        fileprivate let upstream: AnyPublisher<Output, Error>
-        
-        public func receive<S>(subscriber: S) where S: Subscriber, Self.Failure == S.Failure, Self.Output == S.Input {
-            upstream.receive(subscriber: subscriber)
+            // We don't want users to process emitted values on a
+            // database dispatch queue.
+            .receiveValues(on: scheduler)
+            .eraseToWritePublisher()
         }
     }
-}
 
-extension Publisher where Failure == Error {
-    fileprivate func eraseToWritePublisher() -> DatabasePublishers.Write<Output> {
-        .init(upstream: self.eraseToAnyPublisher())
+    extension DatabasePublishers {
+        /// A publisher that writes into the database.
+        ///
+        /// `Write` publishes exactly one element, or an error.
+        ///
+        /// You build such a publisher from ``DatabaseWriter``.
+        public struct Write<Output>: Publisher {
+            public typealias Output = Output
+            public typealias Failure = Error
+
+            fileprivate let upstream: AnyPublisher<Output, Error>
+
+            public func receive<S>(subscriber: S) where S: Subscriber, Self.Failure == S.Failure, Self.Output == S.Input {
+                upstream.receive(subscriber: subscriber)
+            }
+        }
     }
-}
+
+    extension Publisher where Failure == Error {
+        fileprivate func eraseToWritePublisher() -> DatabasePublishers.Write<Output> {
+            .init(upstream: self.eraseToAnyPublisher())
+        }
+    }
 #endif
 
 /// A type-erased database writer.
@@ -879,8 +888,8 @@ extension AnyDatabaseWriter: DatabaseReader {
     public func interrupt() {
         base.interrupt()
     }
-    
-    @_disfavoredOverload // SR-15150 Async overloading in protocol implementation fails
+
+    @_disfavoredOverload  // SR-15150 Async overloading in protocol implementation fails
     public func read<T>(_ value: (Database) throws -> T) throws -> T {
         try base.read(value)
     }
@@ -896,8 +905,8 @@ extension AnyDatabaseWriter: DatabaseReader {
     ) {
         base.asyncRead(value)
     }
-    
-    @_disfavoredOverload // SR-15150 Async overloading in protocol implementation fails
+
+    @_disfavoredOverload  // SR-15150 Async overloading in protocol implementation fails
     public func unsafeRead<T>(_ value: (Database) throws -> T) throws -> T {
         try base.unsafeRead(value)
     }
@@ -926,12 +935,13 @@ extension AnyDatabaseWriter: DatabaseReader {
         base._add(
             observation: observation,
             scheduling: scheduler,
-            onChange: onChange)
+            onChange: onChange
+        )
     }
 }
 
 extension AnyDatabaseWriter: DatabaseWriter {
-    @_disfavoredOverload // SR-15150 Async overloading in protocol implementation fails
+    @_disfavoredOverload  // SR-15150 Async overloading in protocol implementation fails
     public func writeWithoutTransaction<T>(_ updates: (Database) throws -> T) rethrows -> T {
         try base.writeWithoutTransaction(updates)
     }
@@ -942,7 +952,7 @@ extension AnyDatabaseWriter: DatabaseWriter {
         try await base.writeWithoutTransaction(updates)
     }
 
-    @_disfavoredOverload // SR-15150 Async overloading in protocol implementation fails
+    @_disfavoredOverload  // SR-15150 Async overloading in protocol implementation fails
     public func barrierWriteWithoutTransaction<T>(_ updates: (Database) throws -> T) throws -> T {
         try base.barrierWriteWithoutTransaction(updates)
     }

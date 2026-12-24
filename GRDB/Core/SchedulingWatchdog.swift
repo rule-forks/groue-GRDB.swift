@@ -1,7 +1,8 @@
-#if !canImport(Darwin)
-@preconcurrency
+#if canImport(Darwin)
+    import Dispatch
+#else
+    @preconcurrency import Dispatch
 #endif
-import Dispatch
 
 /// SchedulingWatchdog makes sure that database connections are used on correct
 /// dispatch queues, and warns the user with a fatal error whenever she misuses
@@ -25,10 +26,6 @@ import Dispatch
 /// - preconditionValidQueue() crashes whenever a database is used in an invalid
 ///   dispatch queue.
 final class SchedulingWatchdog: @unchecked Sendable {
-    // @unchecked Sendable because mutable `allowedDatabases` is only
-    // accessed from the serial dispatch queue the instance is attached to.
-
-    private static let watchDogKey = DispatchSpecificKey<SchedulingWatchdog>()
 
     /// The databases allowed in the current dispatch queue.
     ///
@@ -40,6 +37,13 @@ final class SchedulingWatchdog: @unchecked Sendable {
     private init(allowedDatabase database: Database) {
         allowedDatabases = [database]
     }
+}
+
+extension SchedulingWatchdog {
+    // @unchecked Sendable because mutable `allowedDatabases` is only
+    // accessed from the serial dispatch queue the instance is attached to.
+
+    private static let watchDogKey = DispatchSpecificKey<SchedulingWatchdog>()
 
     static func allowDatabase(_ database: Database, onQueue queue: DispatchQueue) {
         precondition(queue.getSpecific(key: watchDogKey) == nil)
@@ -49,9 +53,10 @@ final class SchedulingWatchdog: @unchecked Sendable {
 
     /// Must be called from a DispatchQueue with an attached SchedulingWatchdog.
     static func inheritingAllowedDatabases<T>(
-        _ allowedDatabases: [Database], execute body: () throws -> T
+        _ allowedDatabases: [Database],
+        execute body: () throws -> T
     ) rethrows -> T {
-        let watchdog = current!
+        guard let watchdog = current else { preconditionFailure("no database access is allowed on this queue") }
         let backup = watchdog.allowedDatabases
         watchdog.allowedDatabases.append(contentsOf: allowedDatabases)
         defer { watchdog.allowedDatabases = backup }
@@ -60,10 +65,10 @@ final class SchedulingWatchdog: @unchecked Sendable {
 
     static func preconditionValidQueue(
         _ db: Database,
-        _ message: @autoclosure() -> String = "Database was not used on the correct thread.",
+        _ message: @autoclosure () -> String = "Database was not used on the correct thread.",
         file: StaticString = #file,
-        line: UInt = #line)
-    {
+        line: UInt = #line
+    ) {
         GRDBPrecondition(allows(db), message(), file: file, line: line)
     }
 

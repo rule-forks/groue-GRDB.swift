@@ -1,13 +1,13 @@
 // Import C SQLite functions
-#if GRDBCIPHER // CocoaPods (SQLCipher subspec)
-import SQLCipher
-#elseif GRDBFRAMEWORK // GRDB.xcodeproj or CocoaPods (standard subspec)
-import SQLite3
-#elseif GRDBCUSTOMSQLITE // GRDBCustom Framework
+#if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
+    import SQLCipher
+#elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
+    import SQLite3
+#elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
 #elseif SQLCipher
-import SQLCipher
-#else // Default SPM trait must be the default. It impossible to detect from Xcode.
-import GRDBSQLite
+    import SQLCipher
+#else  // Default SPM trait must be the default. It impossible to detect from Xcode.
+    import GRDBSQLite
 #endif
 
 /// A type that can decode itself from the low-level C interface to
@@ -94,9 +94,10 @@ public protocol StatementColumnConvertible {
     /// - returns: A decoded value, or, if decoding is impossible, nil.
     static func fromStatement(
         _ sqliteStatement: SQLiteStatement,
-        atUncheckedIndex index: CInt)
-    -> Self?
-    
+        atUncheckedIndex index: CInt
+    )
+        -> Self?
+
     /// Creates an instance from a raw SQLite statement pointer, if possible.
     ///
     /// Do not check for `NULL` in your implementation of this method. Null
@@ -140,31 +141,36 @@ extension StatementColumnConvertible {
 
 extension DatabaseValueConvertible where Self: StatementColumnConvertible {
     @usableFromInline
-    /* private */ static func _valueMismatch(
+    // private
+    static func _valueMismatch(
         fromStatement sqliteStatement: SQLiteStatement,
         atUncheckedIndex index: CInt,
-        context: @autoclosure () -> RowDecodingContext)
-    throws -> Never
+        context: @autoclosure () -> RowDecodingContext
+    )
+        throws -> Never
     {
         throw RowDecodingError.valueMismatch(
             Self.self,
             sqliteStatement: sqliteStatement,
             index: index,
-            context: context())
+            context: context()
+        )
     }
 
     @inline(__always)
     @inlinable
     static func fastDecode(
         fromRow row: Row,
-        atUncheckedIndex index: Int)
-    throws -> Self
+        atUncheckedIndex index: Int
+    )
+        throws -> Self
     {
         if let sqliteStatement = row.sqliteStatement {
             return try fastDecode(
                 fromStatement: sqliteStatement,
                 atUncheckedIndex: CInt(index),
-                context: RowDecodingContext(row: row, key: .columnIndex(index)))
+                context: RowDecodingContext(row: row, key: .columnIndex(index))
+            )
         }
         // Support for fast decoding from adapted rows
         return try row.fastDecode(Self.self, atUncheckedIndex: index)
@@ -175,8 +181,9 @@ extension DatabaseValueConvertible where Self: StatementColumnConvertible {
     static func fastDecode(
         fromStatement sqliteStatement: SQLiteStatement,
         atUncheckedIndex index: CInt,
-        context: @autoclosure () -> RowDecodingContext)
-    throws -> Self
+        context: @autoclosure () -> RowDecodingContext
+    )
+        throws -> Self
     {
         if let value = fromStatement(sqliteStatement, atUncheckedIndex: index) {
             return value
@@ -190,72 +197,13 @@ extension DatabaseValueConvertible where Self: StatementColumnConvertible {
     @inlinable
     static func fastDecodeIfPresent(
         fromRow row: Row,
-        atUncheckedIndex index: Int)
-    throws -> Self?
+        atUncheckedIndex index: Int
+    )
+        throws -> Self?
     {
         try Optional<Self>.fastDecode(fromRow: row, atUncheckedIndex: index)
     }
 }
-
-// MARK: - Cursors
-
-/// A cursor of database values.
-///
-/// A `FastDatabaseValueCursor` iterates all rows from a database request. Its
-/// elements are the database values decoded from the leftmost column.
-///
-/// For example:
-///
-/// ```swift
-/// try dbQueue.read { db in
-///     let names: FastDatabaseValueCursor<String> = try String.fetchCursor(db, sql: """
-///         SELECT name FROM player
-///         """)
-///     while let name = try names.next() { // String
-///         print(name)
-///     }
-/// }
-/// ```
-public final class FastDatabaseValueCursor<Value>: DatabaseCursor
-where Value: DatabaseValueConvertible & StatementColumnConvertible
-{
-    public typealias Element = Value
-    public let _statement: Statement
-    public var _isDone = false
-    @usableFromInline let columnIndex: CInt
-
-    init(statement: Statement, arguments: StatementArguments? = nil, adapter: (any RowAdapter)? = nil) throws {
-        self._statement = statement
-        if let adapter {
-            // adapter may redefine the index of the leftmost column
-            columnIndex = try CInt(adapter.baseColumnIndex(atIndex: 0, layout: statement))
-        } else {
-            columnIndex = 0
-        }
-
-        // Assume cursor is created for immediate iteration: reset and set arguments
-        try statement.prepareExecution(withArguments: arguments)
-    }
-
-    deinit {
-        // Statement reset fails when sqlite3_step has previously failed.
-        // Just ignore reset error.
-        try? _statement.reset()
-    }
-
-    @inlinable
-    public func _element(sqliteStatement: SQLiteStatement) throws -> Value {
-        try Value.fastDecode(
-            fromStatement: sqliteStatement,
-            atUncheckedIndex: columnIndex,
-            context: RowDecodingContext(statement: _statement, index: Int(columnIndex)))
-    }
-}
-
-// Explicit non-conformance to Sendable: database cursors must be used from
-// a serialized database access dispatch queue.
-@available(*, unavailable)
-extension FastDatabaseValueCursor: Sendable { }
 
 /// Types that adopt both DatabaseValueConvertible and
 /// StatementColumnConvertible can be efficiently initialized from
@@ -300,8 +248,9 @@ extension DatabaseValueConvertible where Self: StatementColumnConvertible {
     public static func fetchCursor(
         _ statement: Statement,
         arguments: StatementArguments? = nil,
-        adapter: (any RowAdapter)? = nil)
-    throws -> FastDatabaseValueCursor<Self>
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> FastDatabaseValueCursor<Self>
     {
         try FastDatabaseValueCursor(statement: statement, arguments: arguments, adapter: adapter)
     }
@@ -331,8 +280,9 @@ extension DatabaseValueConvertible where Self: StatementColumnConvertible {
     public static func fetchAll(
         _ statement: Statement,
         arguments: StatementArguments? = nil,
-        adapter: (any RowAdapter)? = nil)
-    throws -> [Self]
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> [Self]
     {
         try Array(fetchCursor(statement, arguments: arguments, adapter: adapter))
     }
@@ -365,14 +315,16 @@ extension DatabaseValueConvertible where Self: StatementColumnConvertible {
     public static func fetchOne(
         _ statement: Statement,
         arguments: StatementArguments? = nil,
-        adapter: (any RowAdapter)? = nil)
-    throws -> Self?
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> Self?
     {
         // fetchOne handles both a missing row, and one row with a NULL value.
         let cursor = try FastDatabaseValueCursor<Self?>(
             statement: statement,
             arguments: arguments,
-            adapter: adapter)
+            adapter: adapter
+        )
         return try cursor.next() ?? nil
     }
 }
@@ -403,8 +355,9 @@ extension DatabaseValueConvertible where Self: StatementColumnConvertible & Hash
     public static func fetchSet(
         _ statement: Statement,
         arguments: StatementArguments? = nil,
-        adapter: (any RowAdapter)? = nil)
-    throws -> Set<Self>
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> Set<Self>
     {
         try Set(fetchCursor(statement, arguments: arguments, adapter: adapter))
     }
@@ -449,8 +402,9 @@ extension DatabaseValueConvertible where Self: StatementColumnConvertible {
         _ db: Database,
         sql: String,
         arguments: StatementArguments = StatementArguments(),
-        adapter: (any RowAdapter)? = nil)
-    throws -> FastDatabaseValueCursor<Self>
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> FastDatabaseValueCursor<Self>
     {
         try fetchCursor(db, SQLRequest(sql: sql, arguments: arguments, adapter: adapter))
     }
@@ -481,8 +435,9 @@ extension DatabaseValueConvertible where Self: StatementColumnConvertible {
         _ db: Database,
         sql: String,
         arguments: StatementArguments = StatementArguments(),
-        adapter: (any RowAdapter)? = nil)
-    throws -> [Self]
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> [Self]
     {
         try fetchAll(db, SQLRequest(sql: sql, arguments: arguments, adapter: adapter))
     }
@@ -516,8 +471,9 @@ extension DatabaseValueConvertible where Self: StatementColumnConvertible {
         _ db: Database,
         sql: String,
         arguments: StatementArguments = StatementArguments(),
-        adapter: (any RowAdapter)? = nil)
-    throws -> Self?
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> Self?
     {
         try fetchOne(db, SQLRequest(sql: sql, arguments: arguments, adapter: adapter))
     }
@@ -550,8 +506,9 @@ extension DatabaseValueConvertible where Self: StatementColumnConvertible & Hash
         _ db: Database,
         sql: String,
         arguments: StatementArguments = StatementArguments(),
-        adapter: (any RowAdapter)? = nil)
-    throws -> Set<Self>
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> Set<Self>
     {
         try fetchSet(db, SQLRequest(sql: sql, arguments: arguments, adapter: adapter))
     }
@@ -606,8 +563,11 @@ extension DatabaseValueConvertible where Self: StatementColumnConvertible {
     ///     - request: A fetch request.
     /// - returns: A ``FastDatabaseValueCursor`` over fetched values.
     /// - throws: A ``DatabaseError`` whenever an SQLite error occurs.
-    public static func fetchCursor(_ db: Database, _ request: some FetchRequest)
-    throws -> FastDatabaseValueCursor<Self>
+    public static func fetchCursor(
+        _ db: Database,
+        _ request: some FetchRequest
+    )
+        throws -> FastDatabaseValueCursor<Self>
     {
         let request = try request.makePreparedRequest(db, forSingleResult: false)
         return try fetchCursor(request.statement, adapter: request.adapter)

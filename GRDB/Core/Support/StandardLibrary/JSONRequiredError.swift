@@ -1,0 +1,1 @@
+struct JSONRequiredError: Swift.Error {}

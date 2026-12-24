@@ -6,7 +6,8 @@ private let integerRoundingBehavior = NSDecimalNumberHandler(
     raiseOnExactness: false,
     raiseOnOverflow: false,
     raiseOnUnderflow: false,
-    raiseOnDivideByZero: false)
+    raiseOnDivideByZero: false
+)
 
 /// NSNumber adopts DatabaseValueConvertible
 extension NSNumber: DatabaseValueConvertible {
@@ -21,9 +22,9 @@ extension NSNumber: DatabaseValueConvertible {
     public var databaseValue: DatabaseValue {
         // Don't lose precision: store integers that fit in Int64 as Int64
         if let decimal = self as? NSDecimalNumber,
-           decimal == decimal.rounding(accordingToBehavior: integerRoundingBehavior),  // integer
-           decimal.compare(NSDecimalNumber(value: Int64.max)) != .orderedDescending,   // decimal <= Int64.max
-           decimal.compare(NSDecimalNumber(value: Int64.min)) != .orderedAscending     // decimal >= Int64.min
+            decimal == decimal.rounding(accordingToBehavior: integerRoundingBehavior),  // integer
+            decimal.compare(NSDecimalNumber(value: Int64.max)) != .orderedDescending,  // decimal <= Int64.max
+            decimal.compare(NSDecimalNumber(value: Int64.min)) != .orderedAscending  // decimal >= Int64.min
         {
             return int64Value.databaseValue
         }
@@ -54,7 +55,8 @@ extension NSNumber: DatabaseValueConvertible {
             let uint = uintValue
             GRDBPrecondition(
                 UInt64(uint) <= UInt64(Int64.max),
-                "could not convert \(uint) to an Int64 that can be stored in the database")
+                "could not convert \(uint) to an Int64 that can be stored in the database"
+            )
             return Int64(uint).databaseValue
 
         case "q":
@@ -64,7 +66,8 @@ extension NSNumber: DatabaseValueConvertible {
             let uint64 = uint64Value
             GRDBPrecondition(
                 uint64 <= UInt64(Int64.max),
-                "could not convert \(uint64) to an Int64 that can be stored in the database")
+                "could not convert \(uint64) to an Int64 that can be stored in the database"
+            )
             return Int64(uint64).databaseValue
 
         case "f":
@@ -108,7 +111,8 @@ extension NSNumber: DatabaseValueConvertible {
         case .double(let double):
             let number = NSNumber(value: double)
             return number as? Self
-        case let .string(string):
+
+        case .string(let string):
             // Must match Decimal.fromDatabaseValue(_:)
             guard let decimal = Decimal(string: string, locale: posixLocale) else { return nil }
             return NSDecimalNumber(decimal: decimal) as? Self
