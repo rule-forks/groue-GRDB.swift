@@ -70,7 +70,7 @@
     extension WALSnapshotTransaction {
         // @unchecked because `databaseAccess` is protected by a mutex.
 
-        private struct DatabaseAccess {
+        fileprivate struct DatabaseAccess {
             let reader: SerializedDatabase
             let release: @Sendable (_ isInsideTransaction: Bool) -> Void
         }
