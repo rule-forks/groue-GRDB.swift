@@ -19,7 +19,7 @@ public protocol ValueObservationScheduler: Sendable {
     ///
     /// If the result is true, then this method was called on the main thread.
     func immediateInitialValue() -> Bool
-    
+
     func schedule(_ action: @escaping @Sendable () -> Void)
 }
 
@@ -61,13 +61,13 @@ extension ValueObservationMainActorScheduler {
 /// A scheduler that asynchronously notifies fresh values on a `DispatchQueue`.
 public struct AsyncValueObservationScheduler: ValueObservationScheduler {
     var queue: DispatchQueue
-    
+
     public init(queue: DispatchQueue) {
         self.queue = queue
     }
-    
+
     public func immediateInitialValue() -> Bool { false }
-    
+
     public func schedule(_ action: @escaping @Sendable () -> Void) {
         queue.async(execute: action)
     }
@@ -115,7 +115,7 @@ public struct ImmediateValueObservationScheduler: ValueObservationMainActorSched
             "ValueObservation must be started from the main thread.")
         return true
     }
-    
+
     public func scheduleOnMainActor(_ action: @escaping @MainActor () -> Void) {
         DispatchQueue.main.async(execute: action)
     }
@@ -186,10 +186,10 @@ public final class TaskValueObservationScheduler: ValueObservationScheduler {
     typealias Action = @Sendable () -> Void
     let continuation: AsyncStream<Action>.Continuation
     let task: Task<Void, Never>
-    
+
     init(priority: TaskPriority?) {
         let (stream, continuation) = AsyncStream.makeStream(of: Action.self)
-        
+
         self.continuation = continuation
         self.task = Task(priority: priority) {
             for await action in stream {
@@ -197,15 +197,15 @@ public final class TaskValueObservationScheduler: ValueObservationScheduler {
             }
         }
     }
-    
+
     deinit {
         task.cancel()
     }
-    
+
     public func immediateInitialValue() -> Bool {
         false
     }
-    
+
     public func schedule(_ action: @escaping @Sendable () -> Void) {
         continuation.yield(action)
     }
@@ -216,7 +216,7 @@ extension ValueObservationScheduler where Self == TaskValueObservationScheduler 
     public static var task: TaskValueObservationScheduler {
         TaskValueObservationScheduler(priority: nil)
     }
-    
+
     /// A scheduler that notifies all values from a new `Task` with the
     /// given priority.
     public static func task(priority: TaskPriority) -> TaskValueObservationScheduler {
@@ -231,7 +231,7 @@ public final class DelayedMainActorValueObservationScheduler: ValueObservationMa
     public func immediateInitialValue() -> Bool {
         false
     }
-    
+
     public func scheduleOnMainActor(_ action: @escaping @MainActor () -> Void) {
         DispatchQueue.main.async(execute: action)
     }

@@ -31,7 +31,7 @@ extension ColumnExpression {
     public var sqlExpression: SQLExpression {
         .column(name)
     }
-    
+
     /// An SQL expression that refers to an aliased column
     /// (`expression AS alias`).
     ///
@@ -127,9 +127,9 @@ extension ColumnExpression where Self == Column {
 public struct Column: Sendable {
     /// The hidden rowID column.
     public static let rowID = Column("rowid")
-    
+
     public var name: String
-    
+
     /// Creates a `Column` given its name.
     ///
     /// The name should be unqualified, such as `"score"`. Qualified names such
@@ -137,7 +137,7 @@ public struct Column: Sendable {
     public init(_ name: String) {
         self.name = name
     }
-    
+
     /// Creates a `Column` given a `CodingKey`.
     public init(_ codingKey: some CodingKey) {
         self.name = codingKey.stringValue

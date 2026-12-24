@@ -3,35 +3,35 @@
 /// See <https://sqlite.org/lang_expr.html#the_in_and_not_in_operators>
 struct SQLCollection {
     private var impl: Impl
-    
+
     private enum Impl {
         /// An array collection
         ///
         ///     id IN (1, 2, 3)
         ///           ~~~~~~~~~
         case array([SQLExpression])
-        
+
         /// A subquery
         ///
         ///     score IN (SELECT ...)
         ///              ~~~~~~~~~~~~
         case subquery(SQLSubquery)
-        
+
         /// A table
         ///
         ///     score IN table
         ///              ~~~~~
         case table(String)
     }
-    
+
     static func array(_ expressions: [SQLExpression]) -> Self {
         self.init(impl: .array(expressions))
     }
-    
+
     static func subquery(_ subquery: SQLSubquery) -> Self {
         self.init(impl: .subquery(subquery))
     }
-    
+
     static func table(_ tableName: String) -> Self {
         self.init(impl: .table(tableName))
     }
@@ -42,14 +42,14 @@ extension SQLCollection {
     func qualified(with alias: TableAliasBase) -> SQLCollection {
         switch impl {
         case .subquery,
-             .table:
+            .table:
             return self
             
         case let .array(expressions):
             return .array(expressions.map { $0.qualified(with: alias) })
         }
     }
-    
+
     /// The expressions in the collection, if known.
     ///
     /// This property makes it possible to track individual rows identified by
@@ -62,14 +62,14 @@ extension SQLCollection {
     var collectionExpressions: [SQLExpression]? {
         switch impl {
         case .subquery,
-             .table:
+            .table:
             return nil
             
         case let .array(expressions):
             return expressions
         }
     }
-    
+
     /// Returns an SQL string that represents the collection.
     ///
     /// - parameter context: An SQL generation context which accepts
@@ -90,13 +90,13 @@ extension SQLCollection {
             return tableName.quotedDatabaseIdentifier
         }
     }
-    
+
     /// Returns an expression that checks whether the collection contains
     /// the expression.
     func contains(_ value: SQLExpression) -> SQLExpression {
         switch impl {
         case .subquery,
-             .table:
+            .table:
             return .in(value, self)
             
         case let .array(expressions):
@@ -104,7 +104,7 @@ extension SQLCollection {
                 // [].contains(...) -> false
                 return false.sqlExpression
             }
-                        
+
             if expressions.count == 1 {
                 // Output `value = expression` instead of `value IN (expression)`,
                 // because it looks nicer. Force the equal `=` operator, so that
@@ -112,7 +112,7 @@ extension SQLCollection {
                 // if expression is NULL.
                 return .compare(.equal, value, expression)
             }
-            
+
             return .in(value, self)
         }
     }

@@ -1,34 +1,35 @@
 import Dispatch
 import Foundation
+
 #if os(iOS)
-import UIKit
+    import UIKit
 #endif
 
 public final class DatabasePool {
     private let writer: SerializedDatabase
-    
+
     /// The pool of reader connections.
     /// It is constant, until close() sets it to nil.
     private var readerPool: Pool<SerializedDatabase>?
-    
+
     let databaseSnapshotCountMutex = Mutex(0)
-    
+
     /// If Database Suspension is enabled, this array contains the necessary `NotificationCenter` observers.
     private var suspensionObservers: [NSObjectProtocol] = []
-    
+
     // MARK: - Database Information
-    
+
     public var configuration: Configuration {
         writer.configuration
     }
-    
+
     /// The path to the database.
     public var path: String {
         writer.path
     }
-    
+
     // MARK: - Initializer
-    
+
     /// Opens or creates an SQLite database.
     ///
     /// For example:
@@ -46,7 +47,7 @@ public final class DatabasePool {
     /// - throws: A ``DatabaseError`` whenever an SQLite error occurs.
     public init(path: String, configuration: Configuration = Configuration()) throws {
         GRDBPrecondition(configuration.maximumReaderCount > 0, "configuration.maximumReaderCount must be at least 1")
-        
+
         // Writer
         writer = try SerializedDatabase(
             path: path,
@@ -56,12 +57,12 @@ public final class DatabasePool {
         
         // Readers
         var readerConfiguration = DatabasePool.readerConfiguration(configuration)
-        
+
         // Readers can't allow dangling transactions because there's no
         // guarantee that one can get the same reader later in order to close
         // an open transaction.
         readerConfiguration.allowsUnsafeTransactions = false
-        
+
         readerPool = Pool(
             maximumCount: configuration.maximumReaderCount,
             qos: configuration.readQoS,
@@ -82,40 +83,40 @@ public final class DatabasePool {
                 }
             }
         }
-        
+
         setupSuspension()
-        
+
         // Be a nice iOS citizen, and don't consume too much memory
         // See https://github.com/groue/GRDB.swift/#memory-management
         #if os(iOS)
-        if configuration.automaticMemoryManagement {
-            setupMemoryManagement()
-        }
+            if configuration.automaticMemoryManagement {
+                setupMemoryManagement()
+            }
         #endif
     }
-    
+
     deinit {
         // Remove block-based Notification observers.
         suspensionObservers.forEach(NotificationCenter.default.removeObserver(_:))
-        
+
         // Undo job done in setupMemoryManagement()
         //
         // https://developer.apple.com/library/mac/releasenotes/Foundation/RN-Foundation/index.html#10_11Error
         // Explicit unregistration is required before macOS 10.11.
         NotificationCenter.default.removeObserver(self)
-        
+
         // Close reader connections before the writer connection.
         // Context: https://github.com/groue/GRDB.swift/issues/739
         readerPool = nil
     }
-    
+
     /// Returns a Configuration suitable for readonly connections on a
     /// WAL database.
     private static func readerConfiguration(_ configuration: Configuration) -> Configuration {
         var configuration = configuration
-        
+
         configuration.readonly = true
-        
+
         // <https://www.sqlite.org/wal.html#sometimes_queries_return_sqlite_busy_in_wal_mode>
         // > But there are some obscure cases where a query against a WAL-mode
         // > database can return SQLITE_BUSY, so applications should be prepared
@@ -137,7 +138,7 @@ public final class DatabasePool {
         if configuration.readonlyBusyMode == nil {
             configuration.readonlyBusyMode = .timeout(10)
         }
-        
+
         return configuration
     }
 }
@@ -146,9 +147,9 @@ public final class DatabasePool {
 extension DatabasePool: @unchecked Sendable { }
 
 extension DatabasePool {
-    
+
     // MARK: - Memory management
-    
+
     /// Frees as much memory as possible, by disposing of non-essential memory.
     ///
     /// This method is synchronous, and blocks the current thread until all
@@ -164,7 +165,7 @@ extension DatabasePool {
     public func releaseMemory() {
         // Release writer memory
         writer.sync { $0.releaseMemory() }
-        
+
         if configuration.persistentReadOnlyConnections {
             // Keep existing readers
             readerPool?.forEach { reader in
@@ -184,7 +185,7 @@ extension DatabasePool {
             }
         }
     }
-    
+
     /// Eventually frees as much memory as possible, by disposing of
     /// non-essential memory.
     ///
@@ -206,11 +207,11 @@ extension DatabasePool {
             // (they will close after their current jobs have completed).
             readerPool?.removeAll()
         }
-        
+
         // Release writer memory eventually.
         writer.async { $0.releaseMemory() }
     }
-    
+
     #if os(iOS)
     /// Listens to UIApplicationDidEnterBackgroundNotification and
     /// UIApplicationDidReceiveMemoryWarningNotification in order to release
@@ -264,7 +265,7 @@ extension DatabasePool {
 }
 
 extension DatabasePool: DatabaseReader {
-    
+
     public func close() throws {
         try readerPool?.barrier {
             // Close writer connection first. If we can't close it,
@@ -277,26 +278,26 @@ extension DatabasePool: DatabaseReader {
             // https://github.com/groue/GRDB.swift/issues/739.
             // TODO: fix this regression.
             try writer.sync { try $0.close() }
-            
+
             // OK writer is closed. Now close readers and
             // eventually prevent any future read access
             defer { readerPool = nil }
-            
+
             try readerPool?.forEach { reader in
                 try reader.sync { try $0.close() }
             }
         }
     }
-    
+
     // MARK: - Interrupting Database Operations
-    
+
     public func interrupt() {
         writer.interrupt()
         readerPool?.forEach { $0.interrupt() }
     }
-    
+
     // MARK: - Database Suspension
-    
+
     func suspend() {
         if configuration.readonly {
             // read-only WAL connections can't acquire locks and do not need to
@@ -305,7 +306,7 @@ extension DatabasePool: DatabaseReader {
         }
         writer.suspend()
     }
-    
+
     func resume() {
         if configuration.readonly {
             // read-only WAL connections can't acquire locks and do not need to
@@ -314,7 +315,7 @@ extension DatabasePool: DatabaseReader {
         }
         writer.resume()
     }
-    
+
     private func setupSuspension() {
         if configuration.observesSuspensionNotifications {
             let center = NotificationCenter.default
@@ -350,34 +351,34 @@ extension DatabasePool: DatabaseReader {
             }
         }
     }
-    
+
     public func read<T: Sendable>(
         _ value: @Sendable (Database) throws -> T
     ) async throws -> T {
         guard let readerPool else {
             throw DatabaseError.connectionIsClosed()
         }
-        
+
         return try await readerPool.get { reader in
             try await reader.execute { db in
-               defer {
-                   // Commit or rollback, but make sure we leave the read-only transaction
-                   // (commit may fail with a CancellationError).
-                   do {
-                       try db.commit()
-                   } catch {
-                       try? db.rollback()
-                   }
-                   assert(!db.isInsideTransaction)
-               }
-               // The block isolation comes from the DEFERRED transaction.
-               try db.beginTransaction(.deferred)
-               try db.clearSchemaCacheIfNeeded()
-               return try value(db)
-           }
+                defer {
+                    // Commit or rollback, but make sure we leave the read-only transaction
+                    // (commit may fail with a CancellationError).
+                    do {
+                        try db.commit()
+                    } catch {
+                        try? db.rollback()
+                    }
+                    assert(!db.isInsideTransaction)
+                }
+                // The block isolation comes from the DEFERRED transaction.
+                try db.beginTransaction(.deferred)
+                try db.clearSchemaCacheIfNeeded()
+                return try value(db)
+            }
         }
     }
-    
+
     public func asyncRead(
         _ value: @escaping @Sendable (Result<Database, Error>) -> Void
     ) {
@@ -385,7 +386,7 @@ extension DatabasePool: DatabaseReader {
             value(.failure(DatabaseError.connectionIsClosed()))
             return
         }
-        
+
         readerPool.asyncGet { result in
             do {
                 let (reader, releaseReader) = try result.get()
@@ -430,14 +431,14 @@ extension DatabasePool: DatabaseReader {
             }
         }
     }
-    
+
     public func unsafeRead<T: Sendable>(
         _ value: @Sendable (Database) throws -> T
     ) async throws -> T {
         guard let readerPool else {
             throw DatabaseError.connectionIsClosed()
         }
-        
+
         return try await readerPool.get { reader in
             try await reader.execute { db in
                 try db.clearSchemaCacheIfNeeded()
@@ -445,7 +446,7 @@ extension DatabasePool: DatabaseReader {
             }
         }
     }
-    
+
     public func asyncUnsafeRead(
         _ value: @escaping @Sendable (Result<Database, Error>) -> Void
     ) {
@@ -453,7 +454,7 @@ extension DatabasePool: DatabaseReader {
             value(.failure(DatabaseError.connectionIsClosed()))
             return
         }
-        
+
         readerPool.asyncGet { result in
             do {
                 let (reader, releaseReader) = try result.get()
@@ -474,7 +475,7 @@ extension DatabasePool: DatabaseReader {
             }
         }
     }
-    
+
     public func unsafeReentrantRead<T>(_ value: (Database) throws -> T) throws -> T {
         if let reader = currentReader {
             return try reader.reentrantSync(value)
@@ -492,13 +493,13 @@ extension DatabasePool: DatabaseReader {
             }
         }
     }
-    
+
     public func spawnConcurrentRead(
         _ value: @escaping @Sendable (Result<Database, Error>) -> Void
     ) {
         asyncConcurrentRead(value)
     }
-    
+
     /// Performs an asynchronous read access.
     ///
     /// This method must be called from the writer dispatch queue, outside of
@@ -549,11 +550,11 @@ extension DatabasePool: DatabaseReader {
                 transactions when needed).
                 """)
         }
-        
+
         // The semaphore that blocks the writing dispatch queue until snapshot
         // isolation has been established:
         let isolationSemaphore = DispatchSemaphore(value: 0)
-        
+
         do {
             guard let readerPool else {
                 throw DatabaseError.connectionIsClosed()
@@ -625,22 +626,22 @@ extension DatabasePool: DatabaseReader {
                     value(.failure(error))
                     return
                 }
-                
+
                 // Now that we have an isolated snapshot of the last commit, we
                 // can release the writer queue.
                 isolationSemaphore.signal()
-                
+
                 value(.success(db))
             }
         } catch {
             isolationSemaphore.signal()
             value(.failure(error))
         }
-        
+
         // Block the writer queue until snapshot isolation success or error
         _ = isolationSemaphore.wait(timeout: .distantFuture)
     }
-    
+
     /// Invalidates open read-only SQLite connections.
     ///
     /// After this method is called, read-only database access methods will use
@@ -655,18 +656,18 @@ extension DatabasePool: DatabaseReader {
     public func invalidateReadOnlyConnections() {
         readerPool?.removeAll()
     }
-    
+
     /// Returns a reader that can be used from the current dispatch queue,
     /// if any.
     private var currentReader: SerializedDatabase? {
         if SchedulingWatchdog.current == nil {
             return nil
         }
-        
+
         guard let readerPool else {
             return nil
         }
-        
+
         var readers: [SerializedDatabase] = []
         readerPool.forEach { reader in
             // We can't check for reader.onValidQueue here because
@@ -675,7 +676,7 @@ extension DatabasePool: DatabaseReader {
             // it below.
             readers.append(reader)
         }
-        
+
         // Now the readers array contains some readers. The pool readers may
         // already be different, because some other thread may have started
         // a new read, for example.
@@ -685,7 +686,7 @@ extension DatabasePool: DatabaseReader {
         // in the pool, and thus still relevant for our check:
         return readers.first { $0.onValidQueue }
     }
-    
+
     // MARK: - WAL Snapshot Transactions
     
 #if SQLITE_ENABLE_SNAPSHOT && !SQLITE_DISABLE_SNAPSHOT
@@ -732,7 +733,7 @@ extension DatabasePool: DatabaseReader {
 #endif
     
     // MARK: - Database Observation
-    
+
     public func _add<Reducer: ValueReducer>(
         observation: ValueObservation<Reducer>,
         scheduling scheduler: some ValueObservationScheduler,
@@ -760,7 +761,7 @@ extension DatabasePool: DatabaseReader {
                 onChange: onChange)
         }
     }
-    
+
     /// A concurrent observation fetches the initial value without waiting for
     /// the writer.
     private func _addConcurrent<Reducer: ValueReducer>(
@@ -788,7 +789,7 @@ extension DatabasePool: DatabaseWriter {
     public func writeWithoutTransaction<T>(_ updates: (Database) throws -> T) rethrows -> T {
         try writer.sync(updates)
     }
-    
+
     public func writeWithoutTransaction<T: Sendable>(
         _ updates: @Sendable (Database) throws -> T
     ) async throws -> T {
@@ -804,14 +805,14 @@ extension DatabasePool: DatabaseWriter {
             try writer.sync(updates)
         }
     }
-    
+
     public func barrierWriteWithoutTransaction<T: Sendable>(
         _ updates: @Sendable (Database) throws -> T
     ) async throws -> T {
         guard let readerPool else {
             throw DatabaseError.connectionIsClosed()
         }
-        
+
         // Pool.barrier does not support async calls (yet?).
         // So we perform cancellation checks just as in
         // the async version of SerializedDatabase.execute().
@@ -834,7 +835,7 @@ extension DatabasePool: DatabaseWriter {
             cancelMutex.withLock { $0?() }
         }
     }
-    
+
     public func asyncBarrierWriteWithoutTransaction(
         _ updates: @escaping @Sendable (Result<Database, Error>) -> Void
     ) {
@@ -846,7 +847,7 @@ extension DatabasePool: DatabaseWriter {
             self.writer.sync { updates(.success($0)) }
         }
     }
-    
+
     /// Wraps database operations inside a database transaction.
     ///
     /// The `updates` function runs in the writer dispatch queue, serialized
@@ -886,11 +887,11 @@ extension DatabasePool: DatabaseWriter {
             }
         }
     }
-    
+
     public func unsafeReentrantWrite<T>(_ updates: (Database) throws -> T) rethrows -> T {
         try writer.reentrantSync(updates)
     }
-    
+
     public func asyncWriteWithoutTransaction(
         _ updates: @escaping @Sendable (Database) -> Void
     ) {
@@ -899,9 +900,9 @@ extension DatabasePool: DatabaseWriter {
 }
 
 extension DatabasePool {
-    
+
     // MARK: - Snapshots
-    
+
     /// Creates a database snapshot that serializes accesses to unchanging
     /// database content, as it exists at the moment the snapshot is created.
     ///
@@ -946,7 +947,7 @@ extension DatabasePool {
                     "makeSnapshot() must not be called from inside a transaction.")
             }
         }
-        
+
         return try DatabaseSnapshot(
             path: path,
             configuration: DatabasePool.readerConfiguration(writer.configuration),

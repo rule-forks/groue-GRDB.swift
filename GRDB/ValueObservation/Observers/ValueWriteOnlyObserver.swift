@@ -26,13 +26,13 @@ where Writer: DatabaseWriter,
     // MARK: - Configuration
     //
     // Configuration is not mutable.
-    
+
     /// How to schedule observed values and errors.
     private let scheduler: Scheduler
-    
+
     /// Configures the tracked database region.
     private let trackingMode: ValueObservationTrackingMode
-    
+
     // MARK: - Mutable State
     //
     // The observer has four distinct mutable states that evolve independently,
@@ -74,30 +74,30 @@ where Writer: DatabaseWriter,
     // - In case of error, `DatabaseAccess` is lost first, and
     //   `NotificationCallbacks` is lost asynchronously, after the error could
     //   be notified. See error catching clauses.
-    
+
     /// Ability to access the database
     private struct DatabaseAccess {
         /// The observed DatabaseWriter.
         let writer: Writer
-        
+
         /// If true, database values are fetched from a read-only access.
         private let readOnly: Bool
-        
+
         /// The fetcher that fetches database values.
         private let fetcher: Reducer.Fetcher
-        
+
         init(writer: Writer, readOnly: Bool, fetcher: Reducer.Fetcher) {
             self.writer = writer
             self.readOnly = readOnly
             self.fetcher = fetcher
         }
-        
+
         func fetch(_ db: Database) throws -> Reducer.Fetcher.Value {
             try db.isolated(readOnly: readOnly) {
                 try fetcher.fetch(db)
             }
         }
-        
+
         func fetchRecordingObservedRegion(_ db: Database) throws -> (Reducer.Fetcher.Value, DatabaseRegion) {
             var region = DatabaseRegion()
             let fetchedValue = try db.isolated(readOnly: readOnly) {
@@ -108,41 +108,41 @@ where Writer: DatabaseWriter,
             return try (fetchedValue, region.observableRegion(db))
         }
     }
-    
+
     /// Ability to notify observation events
     private struct NotificationCallbacks {
         let events: ValueObservationEvents
         let onChange: (Reducer.Value) -> Void
     }
-    
+
     /// Relationship with the `TransactionObserver` protocol
     private struct ObservationState {
         var region: DatabaseRegion?
         var isModified = false
-        
+
         static var notObserving: Self { .init(region: nil, isModified: false) }
     }
-    
+
     /// Protects `databaseAccess` and `notificationCallbacks`.
     private let lock = NSLock()
-    
+
     /// The dispatch queue where database values are reduced into observed
     /// values before being notified. Protects `reducer`.
     private let reduceQueue: DispatchQueue
-    
+
     /// Access to the database, protected by `lock`.
     private var databaseAccess: DatabaseAccess?
-    
+
     /// Ability to notify observation events, protected by `lock`.
     private var notificationCallbacks: NotificationCallbacks?
-    
+
     /// Support for `TransactionObserver`, protected by the serialized writer
     /// dispatch queue.
     private var observationState = ObservationState.notObserving
-    
+
     /// Protected by `reduceQueue`.
     private var reducer: Reducer
-    
+
     init(
         writer: Writer,
         scheduler: Scheduler,
@@ -155,7 +155,7 @@ where Writer: DatabaseWriter,
         // Configuration
         self.scheduler = scheduler
         self.trackingMode = trackingMode
-        
+
         // State
         self.databaseAccess = DatabaseAccess(
             writer: writer,
@@ -186,12 +186,12 @@ extension ValueWriteOnlyObserver {
             // able to cancel observation.
             fatalError("can't start a cancelled or failed observation")
         }
-        
+
         if scheduler.immediateInitialValue() {
             do {
                 // Start the observation in an synchronous way
                 let initialValue = try syncStart(from: writer)
-                
+
                 // Notify the initial value from the dispatch queue the
                 // observation was started from
                 notificationCallbacks.onChange(initialValue)
@@ -199,7 +199,7 @@ extension ValueWriteOnlyObserver {
                 // Notify error from the dispatch queue the observation
                 // was started from.
                 notificationCallbacks.events.didFail?(error)
-                
+
                 // Early return!
                 return AnyDatabaseCancellable { /* nothing to cancel */ }
             }
@@ -207,14 +207,14 @@ extension ValueWriteOnlyObserver {
             // Start the observation in an asynchronous way
             asyncStart(from: writer)
         }
-        
+
         // Make sure the returned cancellable cancels the observation
         // when deallocated. We can't relying on the deallocation of
         // self to trigger early cancellation, because self may be retained by
         // some closure waiting to run in some DispatchQueue.
         return AnyDatabaseCancellable(self)
     }
-    
+
     /// Synchronously starts the observation, and returns the initial value.
     ///
     /// Unlike `asyncStart()`, this method does not notify the initial value or error.
@@ -231,18 +231,18 @@ extension ValueWriteOnlyObserver {
                 // able to cancel observation.
                 fatalError("can't start a cancelled or failed observation")
             }
-            
+
             // Reduce
             return try reduceQueue.sync {
                 guard let initialValue = try reducer._value(fetchedValue) else {
                     fatalError("Broken contract: reducer has no initial value")
                 }
-                
+
                 return initialValue
             }
         }
     }
-    
+
     /// Asynchronously starts the observation
     ///
     /// Unlike `syncStart()`, this method does notify the initial value or error.
@@ -257,7 +257,7 @@ extension ValueWriteOnlyObserver {
                 }
                 // Assume this value can safely be sent to the reduce queue.
                 nonisolated(unsafe) let fetchedValue = _fetchedValue
-                
+
                 // Reduce
                 //
                 // Reducing is performed asynchronously, so that we do not lock
@@ -268,12 +268,12 @@ extension ValueWriteOnlyObserver {
                 self.reduceQueue.async {
                     let isNotifying = self.lock.synchronized { self.notificationCallbacks != nil }
                     guard isNotifying else { return /* Cancelled */ }
-                    
+
                     do {
                         guard let initialValue = try self.reducer._value(fetchedValue) else {
                             fatalError("Broken contract: reducer has no initial value")
                         }
-                        
+
                         // Notify
                         self.scheduler.schedule {
                             let onChange = self.lock.synchronized { self.notificationCallbacks?.onChange }
@@ -294,7 +294,7 @@ extension ValueWriteOnlyObserver {
             }
         }
     }
-    
+
     /// Fetches the initial value, and starts observing the database.
     ///
     /// Returns nil if the observation was cancelled before database observation
@@ -310,7 +310,7 @@ extension ValueWriteOnlyObserver {
         guard let events, let databaseAccess else {
             return nil /* Cancelled */
         }
-        
+
         switch trackingMode {
         case let .constantRegion(regions):
             let fetchedValue = try databaseAccess.fetch(db)
@@ -319,16 +319,16 @@ extension ValueWriteOnlyObserver {
             events.willTrackRegion?(observedRegion)
             startObservation(db, observedRegion: observedRegion)
             return fetchedValue
-            
+
         case .constantRegionRecordedFromSelection,
-                .nonConstantRegionRecordedFromSelection:
+            .nonConstantRegionRecordedFromSelection:
             let (fetchedValue, observedRegion) = try databaseAccess.fetchRecordingObservedRegion(db)
             events.willTrackRegion?(observedRegion)
             startObservation(db, observedRegion: observedRegion)
             return fetchedValue
         }
     }
-    
+
     private func startObservation(_ db: Database, observedRegion: DatabaseRegion) {
         observationState.region = observedRegion
         assert(observationState.isModified == false)
@@ -346,14 +346,14 @@ extension ValueWriteOnlyObserver: TransactionObserver {
             return false
         }
     }
-    
+
     func databaseDidChange() {
         // Database was modified!
         observationState.isModified = true
         // We can stop observing the current transaction
         stopObservingDatabaseChangesUntilNextTransaction()
     }
-    
+
     func databaseDidChange(with event: DatabaseEvent) {
         if let region = observationState.region, region.isModified(by: event) {
             // Database was modified!
@@ -362,46 +362,47 @@ extension ValueWriteOnlyObserver: TransactionObserver {
             stopObservingDatabaseChangesUntilNextTransaction()
         }
     }
-    
+
     func databaseDidCommit(_ db: Database) {
         // Ignore transaction unless database was modified
         guard observationState.isModified else { return }
-        
+
         // Reset the isModified flag until next transaction
         observationState.isModified = false
-        
+
         // Ignore transaction unless we are still notifying database events, and
         // we can still fetch fresh values.
         let (events, databaseAccess) = lock.synchronized {
             (notificationCallbacks?.events, self.databaseAccess)
         }
         guard let events, let databaseAccess else { return /* Cancelled */ }
-        
+
         // Notify
         events.databaseDidChange?()
-        
+
         do {
             // Fetch
             // Assume this value can safely be sent to the reduce queue.
             nonisolated(unsafe) let fetchedValue: Reducer.Fetcher.Value
-            
+
             switch trackingMode {
             case .constantRegion, .constantRegionRecordedFromSelection:
                 // Tracked region is already known. Fetch only.
                 fetchedValue = try databaseAccess.fetch(db)
+
             case .nonConstantRegionRecordedFromSelection:
                 // Fetch and update the tracked region.
                 let (value, observedRegion) = try databaseAccess.fetchRecordingObservedRegion(db)
                 fetchedValue = value
-                
+
                 // Don't spam the user with region tracking events: wait for an actual change
                 if let willTrackRegion = events.willTrackRegion, observedRegion != observationState.region {
                     willTrackRegion(observedRegion)
                 }
-                
+
                 observationState.region = observedRegion
             }
-            
+
             // Reduce
             //
             // Reducing is performed asynchronously, so that we do not lock
@@ -412,10 +413,10 @@ extension ValueWriteOnlyObserver: TransactionObserver {
             reduceQueue.async {
                 let isNotifying = self.lock.synchronized { self.notificationCallbacks != nil }
                 guard isNotifying else { return /* Cancelled */ }
-                
+
                 do {
                     let value = try self.reducer._value(fetchedValue)
-                    
+
                     // Notify value
                     if let value {
                         self.scheduler.schedule {
@@ -437,7 +438,7 @@ extension ValueWriteOnlyObserver: TransactionObserver {
             notifyError(error)
         }
     }
-    
+
     func databaseDidRollback(_ db: Database) {
         // Reset the isModified flag until next transaction
         observationState.isModified = false
@@ -456,10 +457,10 @@ extension ValueWriteOnlyObserver: DatabaseCancellable {
             notificationCallbacks = nil
             return (events, databaseAccess?.writer)
         }
-        
+
         guard let events else { return /* Cancelled or failed */ }
         events.didCancel?()
-        
+
         // Stop observing the database
         // Do it asynchronously, so that we do not block the current thread:
         // cancellation may be triggered while a long write access is executing.
@@ -468,7 +469,7 @@ extension ValueWriteOnlyObserver: DatabaseCancellable {
             self.stopDatabaseObservation(db)
         }
     }
-    
+
     func notifyError(_ error: Error) {
         scheduler.schedule {
             let events = self.lock.synchronized {
@@ -480,7 +481,7 @@ extension ValueWriteOnlyObserver: DatabaseCancellable {
             events.didFail?(error)
         }
     }
-    
+
     private func stopDatabaseObservation(_ db: Database) {
         db.remove(transactionObserver: self)
         observationState = .notObserving

@@ -40,9 +40,9 @@
 /// - ``aroundUpdate(_:columns:update:)``
 /// - ``aroundDelete(_:delete:)``
 open class Record {
-    
+
     // MARK: - Initializers
-    
+
     /// Creates a Record.
     public init() { }
     
@@ -57,9 +57,9 @@ open class Record {
             referenceRow = row.copy()
         }
     }
-    
+
     // MARK: - Core methods
-    
+
     /// The name of the database table used to build SQL queries.
     ///
     /// Subclasses must override this method. For example:
@@ -77,11 +77,11 @@ open class Record {
         // Programmer error
         fatalError("subclass must override")
     }
-    
+
     open class var persistenceConflictPolicy: PersistenceConflictPolicy {
         PersistenceConflictPolicy(insert: .abort, update: .abort)
     }
-    
+
     /// The columns selected by the record.
     ///
     /// By default, all columns are selected:
@@ -109,7 +109,7 @@ open class Record {
     open class var databaseSelection: [any SQLSelectable] {
         [.allColumns]
     }
-    
+
     /// Encodes the record into the provided persistence container.
     ///
     /// In your implementation of this method, store in the `container` argument
@@ -140,7 +140,7 @@ open class Record {
     open func encode(to container: inout PersistenceContainer) throws { }
     
     // MARK: - Compare with Previous Versions
-    
+
     /// A boolean value indicating whether the record has changes that have not
     /// been saved.
     ///
@@ -165,7 +165,7 @@ open class Record {
             return true
         }
     }
-    
+
     /// A dictionary of changes that have not been saved.
     ///
     /// The keys of the dictionary are column names, and values are the old
@@ -184,22 +184,22 @@ open class Record {
             try Dictionary(uniqueKeysWithValues: databaseChangesIterator())
         }
     }
-    
+
     /// Sets hasDatabaseChanges to true
     private func setHasDatabaseChanges() {
         referenceRow = nil
     }
-    
+
     /// Sets hasDatabaseChanges to false
     private func resetDatabaseChanges() throws {
         referenceRow = try Row(self)
     }
-    
+
     /// Sets hasDatabaseChanges to false
     private func resetDatabaseChanges(with persistenceContainer: PersistenceContainer) {
         referenceRow = Row(persistenceContainer)
     }
-    
+
     // A change iterator that is used by both hasDatabaseChanges and
     // persistentChangedValues properties.
     private func databaseChangesIterator() throws -> AnyIterator<(String, DatabaseValue?)> {
@@ -218,13 +218,12 @@ open class Record {
             return nil
         }
     }
-    
-    
+
     /// Reference row for the *hasDatabaseChanges* property.
     var referenceRow: Row?
-    
+
     // MARK: Persistence Callbacks
-    
+
     /// Called before the record is inserted.
     ///
     /// If you override this method, you must call `super` at some point in
@@ -257,7 +256,7 @@ open class Record {
         let inserted = try insert()
         resetDatabaseChanges(with: inserted.persistenceContainer)
     }
-    
+
     /// Called upon successful insertion.
     ///
     /// You can override this method in order to grab the auto-incremented id:
@@ -319,7 +318,7 @@ open class Record {
         let updated = try update()
         resetDatabaseChanges(with: updated.persistenceContainer)
     }
-    
+
     /// Called upon successful update.
     ///
     /// If you override this method, you must call `super` at some point in
@@ -359,7 +358,7 @@ open class Record {
     open func aroundSave(_ db: Database, save: () throws -> PersistenceSuccess) throws {
         _ = try save()
     }
-    
+
     /// Called upon successful update or insertion.
     ///
     /// If you override this method, you must call `super` at some point in
@@ -400,7 +399,7 @@ open class Record {
         _ = try delete()
         setHasDatabaseChanges()
     }
-    
+
     /// Called upon successful deletion.
     ///
     /// If you override this method, you must call `super` at some point in
@@ -410,7 +409,7 @@ open class Record {
     open func didDelete(deleted: Bool) { }
     
     // MARK: - CRUD
-    
+
     /// If the record has been changed, executes an `UPDATE` statement so that
     /// those changes and only those changes are saved in the database.
     ///

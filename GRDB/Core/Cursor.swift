@@ -23,7 +23,7 @@ extension RangeReplaceableCollection {
         self.init()
         try append(contentsOf: cursor)
     }
-    
+
     /// Creates a collection containing the elements of a cursor.
     ///
     ///     // [String]
@@ -38,7 +38,7 @@ extension RangeReplaceableCollection {
         reserveCapacity(minimumCapacity)
         try append(contentsOf: cursor)
     }
-    
+
     /// Adds the elements of a cursor to the end of this collection.
     ///
     /// In case of error, an unspecified number of elements have been added to
@@ -76,7 +76,7 @@ extension Dictionary {
             try self[keyForValue(value), default: []].append(value)
         }
     }
-    
+
     /// Creates a new dictionary whose keys are the groupings returned by the
     /// given closure and whose values are arrays of the elements that returned
     /// each key.
@@ -105,7 +105,7 @@ extension Dictionary {
             try self[keyForValue(value), default: []].append(value)
         }
     }
-    
+
     /// Creates a new dictionary from the key-value pairs in the given cursor.
     ///
     /// You use this initializer to create a dictionary when you have a cursor
@@ -130,7 +130,7 @@ extension Dictionary {
             }
         }
     }
-    
+
     /// Creates a new dictionary from the key-value pairs in the given cursor.
     ///
     /// You use this initializer to create a dictionary when you have a cursor
@@ -177,7 +177,7 @@ extension Set {
         // database cursors.
         try cursor.forEach { insert($0) }
     }
-    
+
     /// Creates a set containing the elements of a cursor.
     ///
     ///     // Set<String>
@@ -195,7 +195,7 @@ extension Set {
         // database cursors.
         try cursor.forEach { insert($0) }
     }
-    
+
     /// Returns a new set with the elements of both this set and the
     /// given cursor.
     ///
@@ -226,7 +226,7 @@ extension Set {
             insert(element)
         }
     }
-    
+
     /// Returns a new set with the elements that are common to both this set
     /// and the given cursor.
     ///
@@ -304,13 +304,13 @@ extension Sequence {
 public protocol Cursor<Element>: AnyObject {
     /// The type of element traversed by the cursor.
     associatedtype Element
-    
+
     /// Advances to the next element and returns it, or nil if no next element
     /// exists.
     ///
     /// Once nil has been returned, all subsequent calls return nil.
     func next() throws -> Element?
-    
+
     /// Calls the given closure on each element in the cursor.
     func forEach(_ body: (Element) throws -> Void) throws
 }
@@ -323,7 +323,7 @@ extension Cursor {
     public var isEmpty: Bool {
         get throws { try next() == nil }
     }
-    
+
     /// Returns a Boolean value indicating whether the cursor contains an
     /// element that satisfies the given predicate.
     ///
@@ -340,7 +340,7 @@ extension Cursor {
         }
         return false
     }
-    
+
     /// Returns a cursor of pairs (n, x), where n represents a consecutive
     /// integer starting at zero, and x represents an element of the cursor.
     ///
@@ -354,12 +354,12 @@ extension Cursor {
     public func enumerated() -> EnumeratedCursor<Self> {
         EnumeratedCursor(self)
     }
-    
+
     /// Returns the elements of the cursor that satisfy the given predicate.
     public func filter(_ isIncluded: @escaping (Element) throws -> Bool) -> FilterCursor<Self> {
         FilterCursor(self, isIncluded)
     }
-    
+
     /// Returns the first element of the cursor that satisfies the given
     /// predicate or nil if no such element is found.
     public func first(where predicate: (Element) throws -> Bool) throws -> Element? {
@@ -370,7 +370,7 @@ extension Cursor {
         }
         return nil
     }
-    
+
     /// Returns a cursor over the concatenated non-nil results of mapping
     /// transform over this cursor.
     public func compactMap<ElementOfResult>(_ transform: @escaping (Element) throws -> ElementOfResult?)
@@ -378,7 +378,7 @@ extension Cursor {
     {
         map(transform).filter { $0 != nil }.map { $0! }
     }
-    
+
     /// Returns a cursor that skips any initial elements that satisfy
     /// `predicate`.
     ///
@@ -389,7 +389,7 @@ extension Cursor {
     public func drop(while predicate: @escaping (Element) throws -> Bool) -> DropWhileCursor<Self> {
         DropWhileCursor(self, predicate: predicate)
     }
-    
+
     /// Returns a cursor containing all but the given number of initial
     /// elements.
     ///
@@ -409,7 +409,7 @@ extension Cursor {
     public func dropFirst(_ n: Int) -> DropFirstCursor<Self> {
         DropFirstCursor(self, limit: n)
     }
-    
+
     /// Returns a cursor containing all but the first element of the cursor.
     ///
     /// The following example drops the first element from a cursor of integers.
@@ -424,7 +424,7 @@ extension Cursor {
     public func dropFirst() -> DropFirstCursor<Self> {
         dropFirst(1)
     }
-    
+
     /// Returns an array containing all but the given number of final
     /// elements.
     ///
@@ -443,11 +443,11 @@ extension Cursor {
     public func dropLast(_ n: Int) throws -> [Element] {
         GRDBPrecondition(n >= 0, "Can't drop a negative number of elements from a cursor")
         if n == 0 { return try Array(self) }
-        
+
         var result: [Element] = []
         var ringBuffer: [Element] = []
         var i = ringBuffer.startIndex
-        
+
         while let element = try next() {
             if ringBuffer.count < n {
                 ringBuffer.append(element)
@@ -459,7 +459,7 @@ extension Cursor {
         }
         return result
     }
-    
+
     /// Returns an array containing all but the last element of the cursor.
     ///
     /// The following example drops the last element from a cursor of integers.
@@ -474,7 +474,7 @@ extension Cursor {
     public func dropLast() throws -> [Element] {
         try dropLast(1)
     }
-    
+
     /// Returns a cursor over the concatenated results of mapping transform
     /// over self.
     public func flatMap<SegmentOfResult>(_ transform: @escaping (Element) throws -> SegmentOfResult)
@@ -483,7 +483,7 @@ extension Cursor {
     {
         flatMap { try AnyCursor(transform($0)) }
     }
-    
+
     /// Returns a cursor over the concatenated results of mapping transform
     /// over self.
     public func flatMap<SegmentOfResult>(_ transform: @escaping (Element) throws -> SegmentOfResult)
@@ -492,20 +492,20 @@ extension Cursor {
     {
         map(transform).joined()
     }
-    
+
     /// Calls the given closure on each element in the cursor.
     public func forEach(_ body: (Element) throws -> Void) throws {
         while let element = try next() {
             try body(element)
         }
     }
-    
+
     /// Returns a cursor over the results of the transform function applied to
     /// this cursor's elements.
     public func map<T>(_ transform: @escaping (Element) throws -> T) -> MapCursor<Self, T> {
         MapCursor(self, transform)
     }
-    
+
     /// Returns the maximum element in the cursor, using the given predicate as
     /// the comparison between elements.
     ///
@@ -525,7 +525,7 @@ extension Cursor {
         }
         return result
     }
-    
+
     /// Returns the minimum element in the cursor, using the given predicate as
     /// the comparison between elements.
     ///
@@ -545,7 +545,7 @@ extension Cursor {
         }
         return result
     }
-    
+
     /// Returns a cursor, up to the specified maximum length, containing the
     /// initial elements of the cursor.
     ///
@@ -565,7 +565,7 @@ extension Cursor {
     public func prefix(_ maxLength: Int) -> PrefixCursor<Self> {
         PrefixCursor(self, maxLength: maxLength)
     }
-    
+
     /// Returns a cursor of the initial consecutive elements that satisfy
     /// `predicate`.
     ///
@@ -576,7 +576,7 @@ extension Cursor {
     public func prefix(while predicate: @escaping (Element) throws -> Bool) -> PrefixWhileCursor<Self> {
         PrefixWhileCursor(self, predicate: predicate)
     }
-    
+
     /// Returns the result of calling the given combining closure with each
     /// element of this cursor and an accumulating value.
     public func reduce<Result>(
@@ -590,7 +590,7 @@ extension Cursor {
         }
         return accumulator
     }
-    
+
     /// Returns the result of calling the given combining closure with each
     /// element of this cursor and an accumulating value.
     public func reduce<Result>(
@@ -604,7 +604,7 @@ extension Cursor {
         }
         return accumulator
     }
-    
+
     /// Returns an array, up to the given maximum length, containing the
     /// final elements of the cursor.
     ///
@@ -625,12 +625,12 @@ extension Cursor {
         if maxLength == 0 {
             return []
         }
-        
+
         var ringBuffer: [Element] = []
         ringBuffer.reserveCapacity(maxLength)
-        
+
         var i = ringBuffer.startIndex
-        
+
         while let element = try next() {
             if ringBuffer.count < maxLength {
                 ringBuffer.append(element)
@@ -640,7 +640,7 @@ extension Cursor {
                 i %= maxLength
             }
         }
-        
+
         if i != ringBuffer.startIndex {
             let s0 = ringBuffer[i..<ringBuffer.endIndex]
             let s1 = ringBuffer[0..<i]
@@ -676,7 +676,7 @@ extension Cursor where Element: Comparable {
     public func max() throws -> Element? {
         try max(by: <)
     }
-    
+
     /// Returns the minimum element in the cursor.
     ///
     /// - Returns: The cursor's minimum element, according to
@@ -740,24 +740,24 @@ extension Cursor where Element: StringProtocol {
 public final class AnyCursor<Element>: Cursor {
     private let _next: () throws -> Element?
     private let _forEach: ((Element) throws -> Void) throws -> Void
-    
+
     /// Creates a new cursor that wraps and forwards operations to `base`.
     public init<C: Cursor>(_ base: C) where C.Element == Element {
         _next = base.next
         _forEach = base.forEach
     }
-    
+
     /// Creates a new cursor whose elements are elements of `iterator`.
     public convenience init(iterator: some IteratorProtocol<Element>) {
         var iterator = iterator
         self.init { iterator.next() }
     }
-    
+
     /// Creates a new cursor whose elements are elements of `sequence`.
     public convenience init(_ sequence: some Sequence<Element>) {
         self.init(iterator: sequence.makeIterator())
     }
-    
+
     /// Creates a cursor that wraps the given closure in its ``next()`` method.
     public init(_ next: @escaping () throws -> Element?) {
         _next = next
@@ -767,7 +767,7 @@ public final class AnyCursor<Element>: Cursor {
             }
         }
     }
-    
+
     public func next() throws -> Element? {
         try _next()
     }
@@ -784,7 +784,7 @@ public final class DropFirstCursor<Base: Cursor> {
     private let base: Base
     private let limit: Int
     private var dropped: Int = 0
-    
+
     init(_ base: Base, limit: Int) {
         GRDBPrecondition(limit >= 0, "Can't drop a negative number of elements from a cursor")
         self.base = base
@@ -816,7 +816,7 @@ public final class DropWhileCursor<Base: Cursor> {
     private let base: Base
     private let predicate: (Base.Element) throws -> Bool
     private var predicateHasFailed = false
-    
+
     init(_ base: Base, predicate: @escaping (Base.Element) throws -> Bool) {
         self.base = base
         self.predicate = predicate
@@ -833,7 +833,7 @@ extension DropWhileCursor: Cursor {
         if predicateHasFailed {
             return try base.next()
         }
-        
+
         while let nextElement = try base.next() {
             if try !predicate(nextElement) {
                 predicateHasFailed = true
@@ -866,7 +866,7 @@ extension DropWhileCursor: Cursor {
 public final class EnumeratedCursor<Base: Cursor> {
     private let base: Base
     private var index: Int
-    
+
     init(_ base: Base) {
         self.base = base
         self.index = 0
@@ -884,7 +884,7 @@ extension EnumeratedCursor: Cursor {
         defer { index += 1 }
         return (index, element)
     }
-    
+
     public func forEach(_ body: ((Int, Base.Element)) throws -> Void) throws {
         try base.forEach { element in
             defer { index += 1 }
@@ -898,7 +898,7 @@ extension EnumeratedCursor: Cursor {
 public final class FilterCursor<Base: Cursor> {
     private let base: Base
     private let isIncluded: (Base.Element) throws -> Bool
-    
+
     init(_ base: Base, _ isIncluded: @escaping (Base.Element) throws -> Bool) {
         self.base = base
         self.isIncluded = isIncluded
@@ -918,7 +918,7 @@ extension FilterCursor: Cursor {
         }
         return nil
     }
-    
+
     public func forEach(_ body: (Base.Element) throws -> Void) throws {
         try base.forEach { element in
             if try isIncluded(element) {
@@ -933,7 +933,7 @@ extension FilterCursor: Cursor {
 public final class FlattenCursor<Base: Cursor> where Base.Element: Cursor {
     private let base: Base
     private var inner: Base.Element?
-    
+
     init(_ base: Base) {
         self.base = base
     }
@@ -963,7 +963,7 @@ extension FlattenCursor: Cursor {
 public final class MapCursor<Base: Cursor, Element> {
     private let base: Base
     private let transform: (Base.Element) throws -> Element
-    
+
     init(_ base: Base, _ transform: @escaping (Base.Element) throws -> Element) {
         self.base = base
         self.transform = transform
@@ -980,7 +980,7 @@ extension MapCursor: Cursor {
         guard let element = try base.next() else { return nil }
         return try transform(element)
     }
-    
+
     public func forEach(_ body: (Element) throws -> Void) throws {
         try base.forEach { element in
             try body(transform(element))
@@ -994,7 +994,7 @@ public final class PrefixCursor<Base: Cursor> {
     private let base: Base
     private let maxLength: Int
     private var taken = 0
-    
+
     init(_ base: Base, maxLength: Int) {
         self.base = base
         self.maxLength = maxLength
@@ -1010,11 +1010,11 @@ extension PrefixCursor: Cursor {
     public func next() throws -> Base.Element? {
         if taken >= maxLength { return nil }
         taken += 1
-        
+
         if let next = try base.next() {
             return next
         }
-        
+
         taken = maxLength
         return nil
     }
@@ -1026,7 +1026,7 @@ public final class PrefixWhileCursor<Base: Cursor> {
     private let base: Base
     private let predicate: (Base.Element) throws -> Bool
     private var predicateHasFailed = false
-    
+
     init(_ base: Base, predicate: @escaping (Base.Element) throws -> Bool) {
         self.base = base
         self.predicate = predicate

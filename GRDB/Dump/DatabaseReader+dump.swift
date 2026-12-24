@@ -25,7 +25,7 @@ extension DatabaseReader {
             try db.dumpSQL(sql, format: format, to: stream)
         }
     }
-    
+
     /// Prints the results of a request.
     ///
     /// For example:
@@ -52,7 +52,7 @@ extension DatabaseReader {
             try db.dumpRequest(request, format: format, to: stream)
         }
     }
-    
+
     /// Prints the contents of the provided tables and views.
     ///
     /// For example:
@@ -97,7 +97,7 @@ extension DatabaseReader {
                 to: stream)
         }
     }
-    
+
     /// Prints the contents of the database.
     ///
     /// For example:
@@ -137,7 +137,7 @@ extension DatabaseReader {
             try db.dumpContent(format: format, to: stream)
         }
     }
-    
+
     /// Prints the schema of the database.
     ///
     /// For example:

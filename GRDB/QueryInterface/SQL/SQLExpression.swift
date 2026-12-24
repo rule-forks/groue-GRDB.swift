@@ -42,7 +42,7 @@
 /// Related SQLite documentation: <https://www.sqlite.org/lang_expr.html>
 public struct SQLExpression: Sendable {
     private var impl: Impl
-    
+
     /// The preferred interpretation of the expression in JSON
     /// building contexts (see `jsonBuilderExpression`).
     ///
@@ -61,7 +61,7 @@ public struct SQLExpression: Sendable {
     /// Database.jsonArray([JSONColumn("info")])
     /// ```
     var preferredJSONInterpretation = JSONInterpretation.deferredToSQLite
-    
+
     /// The private implementation of the public `SQLExpression`.
     private enum Impl {
         /// A column.
@@ -69,13 +69,13 @@ public struct SQLExpression: Sendable {
         ///     id
         ///     name
         case column(String)
-        
+
         /// A qualified column.
         ///
         ///     player.id
         ///     player.name
         case qualifiedColumn(String, TableAliasBase)
-        
+
         /// A database value.
         ///
         ///     NULL
@@ -84,23 +84,23 @@ public struct SQLExpression: Sendable {
         ///     3.14
         ///     <data>
         case databaseValue(DatabaseValue)
-        
+
         /// A [row value](https://www.sqlite.org/rowvalue.html).
         ///
         /// - precondition: expressions.count > 0
         case rowValue([SQLExpression])
-        
+
         /// A subquery expression
         case subquery(SQLSubquery)
-        
+
         /// A literal SQL expression
         case literal(SQL)
-        
+
         /// The `CAST(expr AS storage-class)` expression.
         ///
         /// See <https://www.sqlite.org/lang_expr.html#castexpr>.
         indirect case cast(SQLExpression, Database.StorageClass)
-        
+
         /// The `BETWEEN` and `NOT BETWEEN` operators.
         ///
         ///     <expression> BETWEEN <lowerBound> AND <upperBound>
@@ -115,13 +115,13 @@ public struct SQLExpression: Sendable {
         ///     <lhs> * <rhs>
         ///     <lhs> <= <rhs>
         indirect case binary(BinaryOperator, SQLExpression, SQLExpression)
-        
+
         /// An escapable binary operator.
         ///
         ///     <lhs> LIKE <rhs>
         ///     <lhs> LIKE <rhs> ESCAPE <escape>
         indirect case escapableBinary(EscapableBinaryOperator, SQLExpression, SQLExpression, escape: SQLExpression?)
-        
+
         /// An associative binary operator.
         ///
         ///     <expr1> AND <expr2>
@@ -129,23 +129,23 @@ public struct SQLExpression: Sendable {
         ///
         /// - precondition: expressions.count > 1
         case associativeBinary(AssociativeBinaryOperator, [SQLExpression])
-        
+
         /// The `EXISTS` and `NOT EXISTS` operators.
         ///
         ///     EXISTS (<subquery>)
         case exists(SQLSubquery, isNegated: Bool)
-        
+
         /// The `IN` and `NOT IN` operators.
         ///
         ///     <expression> IN <collection>
         ///     <expression> NOT IN <collection>
         indirect case `in`(SQLExpression, SQLCollection, isNegated: Bool)
-        
+
         /// A unary operator.
         ///
         ///     -<expression>
         indirect case unary(UnaryOperator, SQLExpression)
-        
+
         /// An equality comparison.
         ///
         ///     <lhs> = <rhs>
@@ -153,31 +153,31 @@ public struct SQLExpression: Sendable {
         ///     <lhs> IS <rhs>
         ///     <lhs> IS NOT <rhs>
         indirect case compare(EqualityOperator, SQLExpression, SQLExpression)
-        
+
         /// A table full-text match.
         ///
         ///     <table> MATCH <pattern>
         indirect case tableMatch(TableAliasBase, SQLExpression)
-        
+
         /// A logical `NOT` operator.
         ///
         ///     NOT <expression>
         indirect case not(SQLExpression)
-        
+
         /// A collated expression.
         ///
         ///     <expression> COLLATE <collation>
         indirect case collated(SQLExpression, Database.CollationName)
-        
+
         /// The `COUNT(*)` expression.
         case countAll
-        
+
         /// A function call.
         ///
         ///     <function>(<argument>, ...)
         ///     <function>(DISTINCT <argument>)
         indirect case simpleFunction(SQLSimpleFunctionInvocation)
-        
+
         /// An aggregate function call.
         ///
         ///     <function>(<argument>, ...)
@@ -189,7 +189,7 @@ public struct SQLExpression: Sendable {
         ///     <expression> = 0
         ///     <expression> > 0
         indirect case isEmpty(SQLExpression, isNegated: Bool)
-        
+
         /// An expression that picks the fastest available primary key.
         ///
         /// It crashes for WITHOUT ROWID tables with a multi-column primary key.
@@ -199,14 +199,14 @@ public struct SQLExpression: Sendable {
         ///     rowid
         ///     code
         case fastPrimaryKey
-        
+
         /// A qualified "fast primary key" (see `.fastPrimaryKey`).
         ///
         ///     player.id
         ///     document.rowid
         ///     country.code
         case qualifiedFastPrimaryKey(TableAliasBase)
-        
+
         /// An expression that is true iff the row exists:
         ///
         /// - For tables with a rowid, it is true iff the rowid is not null.
@@ -214,16 +214,16 @@ public struct SQLExpression: Sendable {
         /// - For views, it is true iff any column is not null.
         /// - For CTEs, it is not implemented yet.
         case qualifiedExists(TableAliasBase, isNegated: Bool)
-        
+
         /// Returns a qualified expression
         func qualified(with alias: TableAliasBase) -> Impl {
             switch self {
             case .databaseValue,
-                 .qualifiedColumn,
-                 .qualifiedFastPrimaryKey,
-                 .qualifiedExists,
-                 .subquery,
-                 .exists:
+                .qualifiedColumn,
+                .qualifiedFastPrimaryKey,
+                .qualifiedExists,
+                .subquery,
+                .exists:
                 return self
                 
             case let .column(name):
@@ -284,7 +284,7 @@ public struct SQLExpression: Sendable {
                 
             case let .collated(expression, collationName):
                 return .collated(expression.qualified(with: alias), collationName)
-                
+
             case .countAll:
                 return .countAll
                 
@@ -296,27 +296,27 @@ public struct SQLExpression: Sendable {
                 
             case let .isEmpty(expression, isNegated: isNegated):
                 return .isEmpty(expression.qualified(with: alias), isNegated: isNegated)
-                
+
             case .fastPrimaryKey:
                 return .qualifiedFastPrimaryKey(alias)
             }
         }
     }
-    
+
     /// `BooleanTest` supports truthiness tests.
     ///
     /// See `SQLExpression.is(_:)`
     enum BooleanTest {
         /// Fuels `expression == true`
         case `true`
-        
+
         /// Fuels `expression == false`
         case `false`
-        
+
         /// Fuels `!expression`
         case falsey
     }
-    
+
     /// An associative binary SQL operator, such as `+`, `*`, `AND`, etc.
     ///
     /// Use it with the `joined(operator:)` method. For example:
@@ -337,10 +337,10 @@ public struct SQLExpression: Sendable {
     public struct AssociativeBinaryOperator: Hashable, Sendable {
         /// The SQL operator
         let sql: String
-        
+
         /// The neutral value
         let neutralValue: DatabaseValue
-        
+
         /// If true, (a • b) • c is strictly equal to a • (b • c).
         ///
         /// `AND`, `OR`, `||` (concat), `&`, `|` are strictly associative.
@@ -348,7 +348,7 @@ public struct SQLExpression: Sendable {
         /// `+` and `*` are not strictly associative when applied to floating
         /// point values.
         let isStrictlyAssociative: Bool
-        
+
         /// If true, (a • b) is a bijective function of a, and a bijective
         /// function of b.
         ///
@@ -356,7 +356,7 @@ public struct SQLExpression: Sendable {
         ///
         /// `AND`, `OR`, `+` and `*`, `&`, `|` are not.
         let isBijective: Bool
-        
+
         /// Creates a binary operator
         init(sql: String, neutralValue: DatabaseValue, strictlyAssociative: Bool, bijective: Bool) {
             self.sql = sql
@@ -364,7 +364,7 @@ public struct SQLExpression: Sendable {
             self.isStrictlyAssociative = strictlyAssociative
             self.isBijective = bijective
         }
-        
+
         /// The `+` binary SQL operator.
         ///
         /// For example:
@@ -463,7 +463,7 @@ public struct SQLExpression: Sendable {
             strictlyAssociative: true,
             bijective: false)
     }
-    
+
     /// `BinaryOperator` is an SQLite binary operator, such as `>`, `=`, etc.
     ///
     /// See also `AssociativeBinaryOperator`, `EqualityOperator`,
@@ -471,13 +471,13 @@ public struct SQLExpression: Sendable {
     struct BinaryOperator: Hashable {
         /// The SQL operator
         let sql: String
-        
+
         /// A boolean value indicating if the operator is known to return a
         /// JSON value.
         ///
         /// A false value does not provide any information.
         let isJSONValue: Bool
-        
+
         /// Creates a binary operator.
         ///
         /// For example:
@@ -489,31 +489,31 @@ public struct SQLExpression: Sendable {
             self.sql = sql
             self.isJSONValue = isJSONValue
         }
-        
+
         /// The `<` binary operator
         static let lessThan = BinaryOperator("<")
-        
+
         /// The `<=` binary operator
         static let lessThanOrEqual = BinaryOperator("<=")
-        
+
         /// The `>` binary operator
         static let greaterThan = BinaryOperator(">")
-        
+
         /// The `>=` binary operator
         static let greaterThanOrEqual = BinaryOperator(">=")
-        
+
         /// The `-` binary operator
         static let subtract = BinaryOperator("-")
-        
+
         /// The `/` binary operator
         static let divide = BinaryOperator("/")
-        
+
         /// The `MATCH` binary operator
         static let match = BinaryOperator("MATCH")
-        
+
         /// The `<<` bitwise left shift operator
         static let leftShift = BinaryOperator("<<")
-        
+
         /// The `>>` bitwise right shift operator
         static let rightShift = BinaryOperator(">>")
         
@@ -533,7 +533,7 @@ public struct SQLExpression: Sendable {
         static let jsonExtractSQL = BinaryOperator("->>")
 #endif
     }
-    
+
     /// `EscapableBinaryOperator` is an SQLite binary operator that accepts an
     /// `ESCAPE` clause, such as `LIKE`, etc.
     ///
@@ -542,10 +542,10 @@ public struct SQLExpression: Sendable {
     struct EscapableBinaryOperator {
         /// The SQL operator
         let sql: String
-        
+
         /// The SQL for the negated operator
         let negatedSQL: String
-        
+
         /// Creates a binary operator
         ///
         ///     BinaryOperator("LIKE", negated: "NOT LIKE")
@@ -553,7 +553,7 @@ public struct SQLExpression: Sendable {
             self.sql = sql
             self.negatedSQL = negated
         }
-        
+
         /// Returns the negated binary operator, if any
         ///
         ///     let operator = BinaryOperator("LIKE", negated: "NOT LIKE")
@@ -561,18 +561,18 @@ public struct SQLExpression: Sendable {
         var negated: EscapableBinaryOperator {
             EscapableBinaryOperator(negatedSQL, negated: sql)
         }
-        
+
         /// The `LIKE` escapable binary operator
         static let like = EscapableBinaryOperator("LIKE", negated: "NOT LIKE")
     }
-    
+
     /// `EqualityOperator` is an SQLite equality operator.
     enum EqualityOperator: String {
         case equal = "="
         case notEqual = "<>"
         case `is` = "IS"
         case isNot = "IS NOT"
-        
+
         var negated: EqualityOperator {
             switch self {
             case .equal: return .notEqual
@@ -582,24 +582,24 @@ public struct SQLExpression: Sendable {
             }
         }
     }
-    
+
     /// `UnaryOperator` is a SQLite unary operator.
     struct UnaryOperator: Hashable {
         /// The SQL operator
         let sql: String
-        
+
         /// Creates a unary operator.
         init(_ sql: String) {
             self.sql = sql
         }
-        
+
         /// The `-` unary operator
         static let minus = UnaryOperator("-")
-        
+
         /// The `~` unary operator
         static let bitwiseNot = UnaryOperator("~")
     }
-    
+
     /// Describes the interpretation of an expression in a JSON
     /// building context.
     enum JSONInterpretation {
@@ -616,7 +616,7 @@ public struct SQLExpression: Sendable {
         /// Database.jsonArray([Column("info")])
         /// ```
         case deferredToSQLite
-        
+
         /// Expression is interpreted as a JSON value:
         ///
         /// ```swift
@@ -633,9 +633,9 @@ public struct SQLExpression: Sendable {
 
 // MARK: - Creating Expressions
 
-extension SQLExpression {    
+extension SQLExpression {
     // MARK: Basic Expressions
-    
+
     /// A column.
     ///
     ///     id
@@ -643,7 +643,7 @@ extension SQLExpression {
     static func column(_ name: String) -> Self {
         self.init(impl: .column(name))
     }
-    
+
     /// A qualified column.
     ///
     ///     player.id
@@ -651,7 +651,7 @@ extension SQLExpression {
     static func qualifiedColumn(_ name: String, _ alias: TableAliasBase) -> Self {
         self.init(impl: .qualifiedColumn(name, alias))
     }
-    
+
     /// A database value.
     ///
     ///     NULL
@@ -664,10 +664,10 @@ extension SQLExpression {
     static func databaseValue(_ dbValue: DatabaseValue) -> Self {
         self.init(impl: .databaseValue(dbValue))
     }
-    
+
     /// The `NULL` expression.
     static let null = SQLExpression.databaseValue(.null)
-    
+
     /// A [row value](https://www.sqlite.org/rowvalue.html).
     ///
     /// Returns nil if and only if expressions is empty.
@@ -680,19 +680,19 @@ extension SQLExpression {
         }
         return self.init(impl: .rowValue(expressions))
     }
-    
+
     /// A subquery expression.
     static func subquery(_ subquery: SQLSubquery) -> Self {
         self.init(impl: .subquery(subquery))
     }
-    
+
     /// A literal SQL expression.
     static func literal(_ sqlLiteral: SQL) -> Self {
         self.init(impl: .literal(sqlLiteral))
     }
-    
+
     // MARK: Operators
-    
+
     /// The `BETWEEN` and `NOT BETWEEN` operators.
     ///
     ///     <expression> BETWEEN <lowerBound> AND <upperBound>
@@ -730,7 +730,7 @@ extension SQLExpression {
                                 isNegated: isNegated))
         }
     }
-    
+
     /// A binary operator.
     ///
     ///     <lhs> * <rhs>
@@ -751,7 +751,7 @@ extension SQLExpression {
             return self.init(impl: .binary(op, lhs, rhs))
         }
     }
-    
+
     /// An escapable binary operator.
     ///
     ///     <lhs> LIKE <rhs>
@@ -765,7 +765,7 @@ extension SQLExpression {
     {
         self.init(impl: .escapableBinary(op, lhs, rhs, escape: escape))
     }
-    
+
     /// An associative binary operator.
     ///
     ///     <expr1> AND <expr2>
@@ -793,7 +793,7 @@ extension SQLExpression {
                 }
             }
         }
-        
+
         guard let expression = expressions.first else {
             return op.neutralValue.sqlExpression
         }
@@ -802,14 +802,14 @@ extension SQLExpression {
         }
         return self.init(impl: .associativeBinary(op, expressions))
     }
-    
+
     /// The `EXISTS` operator.
     ///
     ///     EXISTS (<subquery>)
     static func exists(_ subquery: SQLSubquery) -> Self {
         self.init(impl: .exists(subquery, isNegated: false))
     }
-    
+
     /// The `IN` and `NOT IN` operators.
     ///
     ///     <expression> IN <collection>
@@ -819,14 +819,14 @@ extension SQLExpression {
     static func `in`(_ expression: SQLExpression, _ collection: SQLCollection, isNegated: Bool = false) -> Self {
         self.init(impl: .in(expression, collection, isNegated: isNegated))
     }
-    
+
     /// A unary operator.
     ///
     ///     -<expression>
     static func unary(_ op: UnaryOperator, _ expression: SQLExpression) -> Self {
         self.init(impl: .unary(op, expression))
     }
-    
+
     /// An equality comparison.
     ///
     ///     <lhs> = <rhs>
@@ -850,7 +850,7 @@ extension SQLExpression {
             return self.init(impl: .compare(op, lhs, rhs))
         }
     }
-    
+
     /// An equality comparison. Null database values are checked with `IS NULL`.
     ///
     ///     <lhs> = <rhs>
@@ -862,26 +862,27 @@ extension SQLExpression {
              let (.databaseValue(.null), impl):
             // ... IS NULL
             return compare(.is, SQLExpression(impl: impl), .null)
+
         default:
             // lhs = rhs
             return compare(.equal, lhs, rhs)
         }
     }
-    
+
     /// A table full-text match.
     ///
     ///     <table> MATCH <pattern>
     static func tableMatch(_ alias: TableAliasBase, _ expression: SQLExpression) -> Self {
         self.init(impl: .tableMatch(alias, expression))
     }
-    
+
     /// A logical `NOT` operator.
     ///
     ///     NOT <expression>
     static func not(_ expression: SQLExpression) -> Self {
         self.init(impl: .not(expression))
     }
-    
+
     /// A collated expression.
     ///
     ///     <expression> COLLATE <collation>
@@ -933,14 +934,14 @@ extension SQLExpression {
             //      ("foo"..<"bar").contains(Column("name")).collating(.nocase)
             //      ("foo"..<"bar").contains(Column("name").collating(.nocase))
             return .associativeBinary(op, expressions.map { $0.collating(collationName) })
-            
+
         default:
             return self.init(impl: .collated(expression, collationName))
         }
     }
-    
+
     // MARK: Functions
-    
+
     // TODO: add missing pure functions:
     // https://www.sqlite.org/lang_aggfunc.html
     // https://www.sqlite.org/lang_datefunc.html
@@ -1002,7 +1003,7 @@ extension SQLExpression {
         "UPPER",
         "ZEROBLOB",
     ]
-    
+
     private static let knownAggregateFunctions: Set<String> = [
         "AVG",
         "COUNT",
@@ -1014,7 +1015,7 @@ extension SQLExpression {
         "SUM",
         "TOTAL",
     ]
-    
+
     private static let knownFunctionsReturningJSONValue: Set<String> = [
         "JSON",
         "JSON_ARRAY",
@@ -1038,14 +1039,14 @@ extension SQLExpression {
         "JSONB_REPLACE",
         "JSONB_SET",
     ]
-    
+
     /// The `COUNT(*)` expression.
     static let countAll = SQLExpression(impl: .countAll)
-    
+
     /// A function call.
     static func function(_ functionName: String, _ arguments: [SQLExpression]) -> Self {
         let name = functionName.uppercased()
-        
+
         if (name == "MAX" || name == "MIN") && arguments.count > 1 {
             return .simpleFunction(
                 functionName,
@@ -1066,14 +1067,14 @@ extension SQLExpression {
             } else {
                 isJSONValue = Self.knownFunctionsReturningJSONValue.contains(name)
             }
-            
+
             return .simpleFunction(
                 functionName, arguments,
                 isPure: Self.knownPureFunctions.contains(name),
                 isJSONValue: isJSONValue)
         }
     }
-    
+
     /// A simple function call.
     ///
     /// - warning: Don't use this method for aggregate functions!
@@ -1090,7 +1091,7 @@ extension SQLExpression {
             isPure: isPure,
             isJSONValue: isJSONValue)))
     }
-    
+
     /// An aggregate function call.
     static func aggregateFunction(
         _ name: String,
@@ -1109,21 +1110,21 @@ extension SQLExpression {
             filter: filter,
             isJSONValue: isJSONValue)))
     }
-    
+
     /// The `COUNT` function.
     ///
     ///     COUNT(<expression>)
     static func count(_ expression: SQLExpression) -> Self {
         function("COUNT", [expression])
     }
-    
+
     /// The `COUNT(DISTINCT)` function.
     ///
     ///     COUNT(DISTINCT <expression>)
     static func countDistinct(_ expression: SQLExpression) -> Self {
         aggregateFunction("COUNT", [expression], isDistinct: true)
     }
-    
+
     /// An expression that checks for zero or positive values.
     ///
     ///     <expression> = 0
@@ -1131,16 +1132,16 @@ extension SQLExpression {
     static func isEmpty(_ expression: SQLExpression, isNegated: Bool = false) -> Self {
         self.init(impl: .isEmpty(expression, isNegated: isNegated))
     }
-    
+
     /// The `CAST(expr AS storage-class)` expression.
     ///
     /// See <https://www.sqlite.org/lang_expr.html#castexpr>.
     static func cast(_ expression: SQLExpression, as storageClass: Database.StorageClass) -> Self {
         self.init(impl: .cast(expression, storageClass))
     }
-    
+
     // MARK: Deferred
-    
+
     // TODO: replace with something that can work for WITHOUT ROWID tables with a multi-column primary key.
     /// An expression that picks the fastest available primary key.
     ///
@@ -1150,7 +1151,7 @@ extension SQLExpression {
     ///     rowid
     ///     code
     static let fastPrimaryKey = SQLExpression(impl: .fastPrimaryKey)
-    
+
     // TODO: replace with something that can work for WITHOUT ROWID tables with a multi-column primary key.
     /// A qualified "fast primary key" (see `SQLExpression.fastPrimaryKey`).
     ///
@@ -1162,7 +1163,7 @@ extension SQLExpression {
     static func qualifiedFastPrimaryKey(_ alias: TableAliasBase) -> Self {
         self.init(impl: .qualifiedFastPrimaryKey(alias))
     }
-    
+
     /// An expression that is true iff the row exists:
     ///
     /// - For tables with a rowid, it is true iff the rowid is not null.
@@ -1181,7 +1182,7 @@ extension SQLExpression {
     func qualified(with alias: TableAliasBase) -> Self {
         .init(impl: impl.qualified(with: alias), preferredJSONInterpretation: preferredJSONInterpretation)
     }
-    
+
     func withPreferredJSONInterpretation(_ interpretation: JSONInterpretation) -> Self {
         .init(impl: impl, preferredJSONInterpretation: interpretation)
     }
@@ -1197,7 +1198,7 @@ extension SQLExpression {
         let context = SQLGenerationContext(db, argumentsSink: .literalValues)
         return try sql(context)
     }
-    
+
     /// If this expression is a table column, returns the name of this column.
     ///
     /// When in doubt, returns nil.
@@ -1260,12 +1261,12 @@ extension SQLExpression {
                 return try db.primaryKey(alias.tableName).fastPrimaryKeyColumn
             }
             return nil
-            
+
         default:
             return nil
         }
     }
-    
+
     /// Returns an SQL string that represents the expression.
     ///
     /// - parameter context: An SQL generation context which accepts
@@ -1321,12 +1322,12 @@ extension SQLExpression {
             
         case let .between(expression: expression, lowerBound: lowerBound, upperBound: upperBound, isNegated: isNegated):
             var resultSQL = try """
-                \(expression.sql(context, wrappedInParenthesis: true)) \
-                \(isNegated ? "NOT BETWEEN" : "BETWEEN") \
-                \(lowerBound.sql(context, wrappedInParenthesis: true)) \
-                AND \
-                \(upperBound.sql(context, wrappedInParenthesis: true))
-                """
+            \(expression.sql(context, wrappedInParenthesis: true)) \
+            \(isNegated ? "NOT BETWEEN" : "BETWEEN") \
+            \(lowerBound.sql(context, wrappedInParenthesis: true)) \
+            AND \
+            \(upperBound.sql(context, wrappedInParenthesis: true))
+            """
             if wrappedInParenthesis {
                 resultSQL = "(\(resultSQL))"
             }
@@ -1334,10 +1335,10 @@ extension SQLExpression {
             
         case let .binary(op, lhs, rhs):
             var resultSQL = try """
-                \(lhs.sql(context, wrappedInParenthesis: true)) \
-                \(op.sql) \
-                \(rhs.sql(context, wrappedInParenthesis: true))
-                """
+            \(lhs.sql(context, wrappedInParenthesis: true)) \
+            \(op.sql) \
+            \(rhs.sql(context, wrappedInParenthesis: true))
+            """
             if wrappedInParenthesis {
                 resultSQL = "(\(resultSQL))"
             }
@@ -1345,10 +1346,10 @@ extension SQLExpression {
             
         case let .escapableBinary(op, lhs, rhs, escape):
             var resultSQL = try """
-                \(lhs.sql(context, wrappedInParenthesis: true)) \
-                \(op.sql) \
-                \(rhs.sql(context, wrappedInParenthesis: true))
-                """
+            \(lhs.sql(context, wrappedInParenthesis: true)) \
+            \(op.sql) \
+            \(rhs.sql(context, wrappedInParenthesis: true))
+            """
             if let escape {
                 resultSQL += try " ESCAPE \(escape.sql(context, wrappedInParenthesis: true))"
             }
@@ -1371,9 +1372,9 @@ extension SQLExpression {
             
         case let .exists(subquery, isNegated: isNegated):
             var resultSQL = try """
-                \(isNegated ? "NOT EXISTS" : "EXISTS") \
-                (\(subquery.sql(context)))
-                """
+            \(isNegated ? "NOT EXISTS" : "EXISTS") \
+            (\(subquery.sql(context)))
+            """
             if wrappedInParenthesis {
                 resultSQL = "(\(resultSQL))"
             }
@@ -1381,10 +1382,10 @@ extension SQLExpression {
             
         case let .in(expression, collection, isNegated: isNegated):
             var resultSQL = try """
-                \(expression.sql(context, wrappedInParenthesis: true)) \
-                \(isNegated ? "NOT IN" : "IN") \
-                \(collection.sql(context))
-                """
+            \(expression.sql(context, wrappedInParenthesis: true)) \
+            \(isNegated ? "NOT IN" : "IN") \
+            \(collection.sql(context))
+            """
             if wrappedInParenthesis {
                 resultSQL = "(\(resultSQL))"
             }
@@ -1410,10 +1411,10 @@ extension SQLExpression {
             
         case let .tableMatch(alias, expression):
             var resultSQL = try """
-                \(context.resolvedName(for: alias).quotedDatabaseIdentifier) \
-                MATCH \
-                \(expression.sql(context, wrappedInParenthesis: true))
-                """
+            \(context.resolvedName(for: alias).quotedDatabaseIdentifier) \
+            MATCH \
+            \(expression.sql(context, wrappedInParenthesis: true))
+            """
             if wrappedInParenthesis {
                 resultSQL = "(\(resultSQL))"
             }
@@ -1436,7 +1437,7 @@ extension SQLExpression {
                 resultSQL = "(\(resultSQL))"
             }
             return resultSQL
-            
+
         case .countAll:
             return "COUNT(*)"
             
@@ -1448,14 +1449,14 @@ extension SQLExpression {
             
         case let .isEmpty(expression, isNegated: isNegated):
             var resultSQL = try """
-                \(expression.sql(context, wrappedInParenthesis: true)) \
-                \(isNegated ? "> 0" : "= 0")
-                """
+            \(expression.sql(context, wrappedInParenthesis: true)) \
+            \(isNegated ? "> 0" : "= 0")
+            """
             if wrappedInParenthesis {
                 resultSQL = "(\(resultSQL))"
             }
             return resultSQL
-            
+
         case .fastPrimaryKey:
             // Likely a GRDB bug: how comes this expression is used before it
             // has been qualified?
@@ -1487,7 +1488,7 @@ extension SQLExpression {
             }
         }
     }
-    
+
     /// Returns the columns that identify a unique row in the request
     ///
     /// When in doubt, returns an empty set.
@@ -1530,31 +1531,31 @@ extension SQLExpression {
             switch op {
             case .equal, .is:
                 if let column = try lhs.column(db, for: alias, acceptsBijection: true),
-                   rhs.isConstantInRequest
+                    rhs.isConstantInRequest
                 {
                     return [column]
                 }
-                
+
                 if let column = try rhs.column(db, for: alias, acceptsBijection: true),
-                   lhs.isConstantInRequest
+                    lhs.isConstantInRequest
                 {
                     return [column]
                 }
-                
+
                 return []
-                
+
             case .notEqual, .isNot:
                 return []
             }
             
         case let .collated(expression, _):
             return try expression.identifyingColumns(db, for: alias)
-            
+
         default:
             return []
         }
     }
-    
+
     /// Returns the rowIds that identify rows in the request. A nil result means
     /// an unbounded list.
     ///
@@ -1641,8 +1642,8 @@ extension SQLExpression {
             switch op {
             case .equal, .is:
                 if let column = try lhs.column(db, for: alias),
-                   try db.columnIsRowID(column, of: alias.tableName),
-                   case .databaseValue(let dbValue) = rhs.impl
+                    try db.columnIsRowID(column, of: alias.tableName),
+                    case .databaseValue(let dbValue) = rhs.impl
                 {
                     if let rowID = Int64.fromDatabaseValue(dbValue) {
                         return [rowID]
@@ -1651,10 +1652,10 @@ extension SQLExpression {
                         return []
                     }
                 }
-                
+
                 if let column = try rhs.column(db, for: alias),
-                   try db.columnIsRowID(column, of: alias.tableName),
-                   case .databaseValue(let dbValue) = lhs.impl
+                    try db.columnIsRowID(column, of: alias.tableName),
+                    case .databaseValue(let dbValue) = lhs.impl
                 {
                     if let rowID = Int64.fromDatabaseValue(dbValue) {
                         return [rowID]
@@ -1663,21 +1664,21 @@ extension SQLExpression {
                         return []
                     }
                 }
-                
+
                 return nil
-                
+
             case .notEqual, .isNot:
                 return nil
             }
             
         case let .collated(expression, _):
             return try expression.identifyingRowIDs(db, for: alias)
-            
+
         default:
             return nil
         }
     }
-    
+
     /// Performs a boolean test.
     ///
     /// We generally distinguish four boolean values:
@@ -1719,21 +1720,24 @@ extension SQLExpression {
             switch dbValue.storage {
             case .null:
                 return .null
-                
+
             case .int64(let int64) where int64 == 0 || int64 == 1:
                 switch test {
                 case .true:
                     return (int64 == 1).sqlExpression
+
                 case .false, .falsey:
                     return (int64 == 0).sqlExpression
                 }
-                
+
             default:
                 switch test {
                 case .true:
                     return .compare(.equal, self, true.sqlExpression)
+
                 case .false:
                     return .compare(.equal, self, false.sqlExpression)
+
                 case .falsey:
                     return .not(self)
                 }
@@ -1743,10 +1747,10 @@ extension SQLExpression {
             switch test {
             case .true:
                 return .compare(.equal, self, true.sqlExpression)
-                
+
             case .false:
                 return .compare(.equal, self, false.sqlExpression)
-                
+
             case .falsey:
                 return .between(
                     expression: expression,
@@ -1759,10 +1763,10 @@ extension SQLExpression {
             switch test {
             case .true:
                 return .compare(.equal, self, true.sqlExpression)
-                
+
             case .false:
                 return .compare(.equal, self, false.sqlExpression)
-                
+
             case .falsey:
                 return .escapableBinary(op.negated, lhs, rhs, escape: escape)
             }
@@ -1771,10 +1775,10 @@ extension SQLExpression {
             switch test {
             case .true:
                 return .compare(.equal, self, true.sqlExpression)
-                
+
             case .false:
                 return .compare(.equal, self, false.sqlExpression)
-                
+
             case .falsey:
                 return SQLExpression(impl: .exists(subquery, isNegated: !isNegated))
             }
@@ -1783,10 +1787,10 @@ extension SQLExpression {
             switch test {
             case .true:
                 return .compare(.equal, self, true.sqlExpression)
-                
+
             case .false:
                 return .compare(.equal, self, false.sqlExpression)
-                
+
             case .falsey:
                 return .in(expression, collection, isNegated: !isNegated)
             }
@@ -1795,22 +1799,22 @@ extension SQLExpression {
             switch test {
             case .true:
                 return .compare(.equal, self, true.sqlExpression)
-                
+
             case .false:
                 return .compare(.equal, self, false.sqlExpression)
-                
+
             case .falsey:
                 return .compare(op.negated, lhs, rhs)
             }
-            
+
         case .not:
             switch test {
             case .true:
                 return .compare(.equal, self, true.sqlExpression)
-                
+
             case .false:
                 return .compare(.equal, self, false.sqlExpression)
-                
+
             case .falsey:
                 // Support `NOT (NOT expression)` as a technique to build 0 or 1
                 return .not(self)
@@ -1823,6 +1827,7 @@ extension SQLExpression {
             switch test {
             case .true:
                 return self
+
             case .false, .falsey:
                 return .isEmpty(expression, isNegated: !isNegated)
             }
@@ -1831,28 +1836,28 @@ extension SQLExpression {
             switch test {
             case .true:
                 return .compare(.equal, self, true.sqlExpression)
-                
+
             case .false:
                 return .compare(.equal, self, false.sqlExpression)
-                
+
             case .falsey:
                 return SQLExpression(impl: .qualifiedExists(alias, isNegated: !isNegated))
             }
-            
+
         default:
             switch test {
             case .true:
                 return .compare(.equal, self, true.sqlExpression)
-                
+
             case .false:
                 return .compare(.equal, self, false.sqlExpression)
-                
+
             case .falsey:
                 return .not(self)
             }
         }
     }
-    
+
     /// Returns true if the expression has a unique value when SQLite runs
     /// a request.
     ///
@@ -1898,12 +1903,12 @@ extension SQLExpression {
             
         case let .simpleFunction(invocation):
             return invocation.isConstantInRequest
-            
+
         default:
             return false
         }
     }
-    
+
     /// Returns true if the expression is an aggregate.
     ///
     /// When in doubt, returns false.
@@ -1943,22 +1948,22 @@ extension SQLExpression {
                 // SELECT aggregate IN (...)
                 return true
             }
-            
+
             if let expressions = collection.collectionExpressions,
-               expressions.contains(where: \.isAggregate)
+                expressions.contains(where: \.isAggregate)
             {
                 // SELECT expr IN (aggregate, ...)
                 return true
             }
-            
+
             return false
-            
+
         case .countAll:
             return true
-            
+
         case .aggregateFunction:
             return true
-            
+
         default:
             return false
         }
@@ -1969,12 +1974,12 @@ extension SQLExpression {
 struct SQLSimpleFunctionInvocation {
     var name: String
     var arguments: [SQLExpression]
-    
+
     /// A boolean value indicating if a function is known to be pure.
     ///
     /// A false value does not provide any information.
     var isPure: Bool
-    
+
     /// A boolean value indicating if a function is known to return a
     /// JSON value.
     ///
@@ -1984,7 +1989,7 @@ struct SQLSimpleFunctionInvocation {
     var isConstantInRequest: Bool {
         isPure && arguments.allSatisfy(\.isConstantInRequest)
     }
-    
+
     func qualified(with alias: TableAliasBase) -> Self {
         SQLSimpleFunctionInvocation(
             name: name,
@@ -1992,7 +1997,7 @@ struct SQLSimpleFunctionInvocation {
             isPure: isPure,
             isJSONValue: isJSONValue)
     }
-    
+
     func column(_ db: Database, for alias: TableAliasBase) throws -> String? {
         let name = name.uppercased()
         if ["HEX", "QUOTE"].contains(name) && arguments.count == 1 {
@@ -2003,7 +2008,7 @@ struct SQLSimpleFunctionInvocation {
             return nil
         }
     }
-    
+
     func sql(_ context: SQLGenerationContext) throws -> String {
         var sql = name
         sql += "("
@@ -2028,7 +2033,7 @@ struct SQLAggregateFunctionInvocation {
     ///
     /// A false value does not provide any information.
     var isJSONValue: Bool
-    
+
     func qualified(with alias: TableAliasBase) -> Self {
         SQLAggregateFunctionInvocation(
             name: name,
@@ -2038,10 +2043,10 @@ struct SQLAggregateFunctionInvocation {
             filter: filter?.qualified(with: alias),
             isJSONValue: isJSONValue)
     }
-    
+
     func sql(_ context: SQLGenerationContext, wrappedInParenthesis: Bool) throws -> String {
         var sql = name
-        
+
         if isDistinct {
             sql += "(DISTINCT "
         } else {
@@ -2051,13 +2056,13 @@ struct SQLAggregateFunctionInvocation {
         sql += try arguments
             .map { try $0.sql(context) }
             .joined(separator: ", ")
-        
+
         if let ordering {
             sql += try " ORDER BY \(ordering.sql(context))"
         }
-        
+
         sql += ")"
-        
+
         if let filter {
             sql += try " FILTER (WHERE \(filter.sql(context)))"
         }
@@ -2115,7 +2120,7 @@ extension SQLExpression {
             
         case let .aggregateFunction(invocation):
             return invocation.isJSONValue
-            
+
         default:
             return false
         }
@@ -2273,7 +2278,7 @@ extension SQLSpecificExpressible {
     public var sqlSelection: SQLSelection {
         .expression(sqlExpression)
     }
-    
+
     public var sqlOrdering: SQLOrdering {
         .expression(sqlExpression)
     }
@@ -2362,27 +2367,27 @@ extension Sequence where Element == any SQLSpecificExpressible {
 // MARK: - SQL Ordering Support
 
 extension SQLSpecificExpressible {
-    
+
     /// An ordering term for ascending order (nulls first).
     public var asc: SQLOrdering {
         .asc(sqlExpression)
     }
-    
+
     /// An ordering term for descending order (nulls last).
     public var desc: SQLOrdering {
         .desc(sqlExpression)
     }
-    
+
     #if GRDBCUSTOMSQLITE || SQLITE_HAS_CODEC
-    /// An ordering term for ascending order (nulls last).
-    public var ascNullsLast: SQLOrdering {
-        .ascNullsLast(sqlExpression)
-    }
-    
-    /// An ordering term for descending order (nulls first).
-    public var descNullsFirst: SQLOrdering {
-        .descNullsFirst(sqlExpression)
-    }
+        /// An ordering term for ascending order (nulls last).
+        public var ascNullsLast: SQLOrdering {
+            .ascNullsLast(sqlExpression)
+        }
+
+        /// An ordering term for descending order (nulls first).
+        public var descNullsFirst: SQLOrdering {
+            .descNullsFirst(sqlExpression)
+        }
     #else
     /// An ordering term for ascending order (nulls last).
     @available(iOS 14, macOS 10.16, tvOS 14, *) // SQLite 3.30+
@@ -2435,7 +2440,7 @@ extension SQLSpecificExpressible {
     public func forKey(_ key: String) -> SQLSelection {
         .aliasedExpression(sqlExpression, key)
     }
-    
+
     /// Returns an aliased column with the same name as the coding key.
     ///
     /// See <doc:SQLSpecificExpressible/forKey(_:)-3xk0>.
@@ -2447,7 +2452,7 @@ extension SQLSpecificExpressible {
 // MARK: - SQL Collations Support
 
 extension SQLSpecificExpressible {
-    
+
     /// Returns a collated expression.
     ///
     /// For example:
@@ -2468,7 +2473,7 @@ extension SQLSpecificExpressible {
     public func collating(_ collation: Database.CollationName) -> SQLExpression {
         .collated(sqlExpression, collation)
     }
-    
+
     /// Returns a collated expression.
     ///
     /// For example:

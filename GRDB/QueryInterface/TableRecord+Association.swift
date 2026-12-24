@@ -71,7 +71,7 @@ extension TableRecord {
             key: key,
             using: foreignKey)
     }
-    
+
     /// Creates a ``HasManyAssociation`` between `Self` and the
     /// destination `TableRecord` type.
     ///
@@ -142,7 +142,7 @@ extension TableRecord {
             key: key,
             using: foreignKey)
     }
-    
+
     /// Creates a ``HasOneAssociation`` between `Self` and the
     /// destination `TableRecord` type.
     ///
@@ -246,7 +246,7 @@ extension TableRecord {
             key: key,
             using: foreignKey)
     }
-    
+
     /// Creates a ``HasManyAssociation`` between `Self` and the
     /// destination `Table`.
     ///
@@ -270,7 +270,7 @@ extension TableRecord {
             key: key,
             using: foreignKey)
     }
-    
+
     /// Creates a ``HasOneAssociation`` between `Self` and the
     /// destination `Table`.
     ///
@@ -364,7 +364,7 @@ extension TableRecord {
                 condition(TableAlias(root: left), TableAlias(root: right)).sqlExpression
             })
     }
-    
+
     /// Creates an association to a common table expression.
     ///
     /// The key of the returned association is the table name of the common
@@ -467,7 +467,7 @@ extension TableRecord {
             return association
         }
     }
-    
+
     /// Creates a ``HasOneThroughAssociation`` between `Self` and the
     /// destination `TableRecord` type.
     ///
@@ -597,7 +597,7 @@ extension TableRecord where Self: EncodableRecord {
             //   }
             // }
             let persistenceContainer = Result { try PersistenceContainer(self) }
-            
+
             let destinationRelation = association
                 ._sqlAssociation
                 .with {
@@ -644,7 +644,7 @@ extension TableRecord {
     {
         all().including(all: association)
     }
-    
+
     /// Returns a request that fetches the optional record associated with each
     /// record of this request.
     ///
@@ -672,7 +672,7 @@ extension TableRecord {
     {
         all().including(optional: association)
     }
-    
+
     /// Returns a request that fetches the record associated with each record in
     /// this request. Records that do not have an associated record
     /// are discarded.
@@ -701,7 +701,7 @@ extension TableRecord {
     {
         all().including(required: association)
     }
-    
+
     /// Returns a request that joins each record of this request to its
     /// optional associated record.
     public static func joining<A: Association>(optional association: A)
@@ -710,7 +710,7 @@ extension TableRecord {
     {
         all().joining(optional: association)
     }
-    
+
     /// Returns a request that joins each record of this request to its
     /// associated record. Records that do not have an associated record
     /// are discarded.
@@ -739,7 +739,7 @@ extension TableRecord {
     {
         all().joining(required: association)
     }
-    
+
     /// Returns a request with the columns of the optional associated record
     /// appended to the record selection.
     ///
@@ -772,7 +772,7 @@ extension TableRecord {
     {
         all().annotated(withOptional: association)
     }
-    
+
     /// Returns a request with the columns of the associated record appended to
     /// the record selection. Records that do not have an associated record
     /// are discarded.
@@ -842,7 +842,7 @@ extension TableRecord {
     public static func annotated(with aggregates: AssociationAggregate<Self>...) -> QueryInterfaceRequest<Self> {
         all().annotated(with: aggregates)
     }
-    
+
     /// Returns a request with the given association aggregates appended to
     /// the record selection.
     ///
@@ -874,7 +874,7 @@ extension TableRecord {
     public static func annotated(with aggregates: [AssociationAggregate<Self>]) -> QueryInterfaceRequest<Self> {
         all().annotated(with: aggregates)
     }
-    
+
     /// Returns a request filtered according to the provided
     /// association aggregate.
     ///

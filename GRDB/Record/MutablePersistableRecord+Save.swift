@@ -10,7 +10,7 @@ extension MutablePersistableRecord {
     public func aroundSave(_ db: Database, save: () throws -> PersistenceSuccess) throws {
         _ = try save()
     }
-    
+
     @inline(__always)
     @inlinable
     public func didSave(_ saved: PersistenceSuccess) { }
@@ -39,19 +39,19 @@ extension MutablePersistableRecord {
     throws
     {
         try willSave(db)
-        
+
         var saved: PersistenceSuccess?
         try aroundSave(db) {
             saved = try updateOrInsertWithCallbacks(db, onConflict: conflictResolution)
             return saved!
         }
-        
+
         guard let saved else {
             try persistenceCallbackMisuse("aroundSave")
         }
         didSave(saved)
     }
-    
+
     /// Executes an `INSERT` or `UPDATE` statement, and returns the
     /// saved record.
     ///
@@ -368,7 +368,7 @@ extension MutablePersistableRecord {
             })
         return saved
     }
-    
+
     /// Executes an `UPDATE` or `INSERT` statement, with `RETURNING` clause
     /// if `selection` is not empty, and runs insertion or update callbacks.
     @inlinable // allow specialization so that empty callbacks are removed
@@ -393,7 +393,7 @@ extension MutablePersistableRecord {
                 // No row was updated: fallback on insert.
             }
         }
-        
+
         // Insert
         let (inserted, returned) = try insertAndFetchWithCallbacks(
             db, onConflict: conflictResolution,
@@ -401,7 +401,7 @@ extension MutablePersistableRecord {
             fetch: fetch)
         return (PersistenceSuccess(inserted), returned)
     }
-    
+
     /// Return a non-nil dictionary if record has a non-null primary key
     @usableFromInline
     func primaryKey(_ db: Database) throws -> [String: DatabaseValue]? {

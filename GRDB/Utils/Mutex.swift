@@ -7,7 +7,7 @@ import Foundation
 final class Mutex<T> {
     private var _value: T
     private var lock = NSLock()
-    
+
     init(_ value: T) {
         _value = value
     }
@@ -27,7 +27,7 @@ extension Mutex {
     func load() -> T {
         withLock { $0 }
     }
-    
+
     func store(_ value: T) {
         withLock { $0 = value }
     }
@@ -41,7 +41,7 @@ extension Mutex where T: Numeric {
             return n
         }
     }
-    
+
     @discardableResult
     func decrement() -> T {
         withLock { n in
@@ -67,11 +67,11 @@ extension Mutex: @unchecked Sendable where T: Sendable { }
 final class UnsafeSendableMutex<T>: @unchecked Sendable {
     private var _value: T
     private var lock = NSLock()
-    
+
     init(_ value: sending T) {
         _value = value
     }
-    
+
     /// Runs the provided closure while holding a lock on the value.
     ///
     /// - parameter body: A closure that can modify the value.

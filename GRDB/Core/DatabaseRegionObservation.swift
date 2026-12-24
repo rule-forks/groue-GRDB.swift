@@ -1,5 +1,5 @@
 #if canImport(Combine)
-import Combine
+    import Combine
 #endif
 import Foundation
 
@@ -24,7 +24,7 @@ extension DatabaseRegionObservation {
     public init(tracking regions: any DatabaseRegionConvertible...) {
         self.init(tracking: regions)
     }
-    
+
     /// Creates a `DatabaseRegionObservation` that notifies all transactions
     /// that modify one of the provided regions.
     ///
@@ -48,7 +48,7 @@ extension DatabaseRegionObservation {
         case pending
         case started(StrongReference<DatabaseRegionObserver>)
     }
-    
+
     /// Starts observing the database.
     ///
     /// The observation lasts until the returned cancellable is cancelled
@@ -91,7 +91,7 @@ extension DatabaseRegionObservation {
     -> AnyDatabaseCancellable
     {
         let stateMutex = Mutex(ObservationState.pending)
-        
+
         // Use unsafeReentrantWrite so that observation can start from any
         // dispatch queue.
         writer.unsafeReentrantWrite { db in
@@ -111,14 +111,14 @@ extension DatabaseRegionObservation {
                     // *another* write access in order to explicitly remove
                     // the observer.
                     db.add(transactionObserver: observer, extent: .observerLifetime)
-                    
+
                     state = .started(StrongReference(observer))
                 }
             } catch {
                 onError(error)
             }
         }
-        
+
         return AnyDatabaseCancellable {
             // Deallocates the transaction observer. This makes sure that the
             // `onChange` callback will never be called again, because the
@@ -150,35 +150,35 @@ private class DatabaseRegionObserver: TransactionObserver {
     let region: DatabaseRegion
     let onChange: @Sendable (Database) -> Void
     var isChanged = false
-    
+
     init(region: DatabaseRegion, onChange: @escaping @Sendable (Database) -> Void) {
         self.region = region
         self.onChange = onChange
     }
-    
+
     func observes(eventsOfKind eventKind: DatabaseEventKind) -> Bool {
         region.isModified(byEventsOfKind: eventKind)
     }
-    
+
     func databaseDidChange() {
         isChanged = true
         stopObservingDatabaseChangesUntilNextTransaction()
     }
-    
+
     func databaseDidChange(with event: DatabaseEvent) {
         if region.isModified(by: event) {
             isChanged = true
             stopObservingDatabaseChangesUntilNextTransaction()
         }
     }
-    
+
     func databaseDidCommit(_ db: Database) {
         guard isChanged else { return }
         isChanged = false
-        
+
         onChange(db)
     }
-    
+
     func databaseDidRollback(_ db: Database) {
         isChanged = false
     }

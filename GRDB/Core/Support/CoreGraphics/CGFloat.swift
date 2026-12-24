@@ -1,7 +1,7 @@
 #if canImport(CoreGraphics)
-import CoreGraphics
+    import CoreGraphics
 #elseif !canImport(Darwin)
-import Foundation
+    import Foundation
 #endif
 
 /// CGFloat adopts DatabaseValueConvertible
@@ -10,7 +10,7 @@ extension CGFloat: DatabaseValueConvertible {
     public var databaseValue: DatabaseValue {
         Double(self).databaseValue
     }
-    
+
     public static func fromDatabaseValue(_ dbValue: DatabaseValue) -> CGFloat? {
         guard let double = Double.fromDatabaseValue(dbValue) else {
             return nil

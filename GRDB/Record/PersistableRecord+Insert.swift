@@ -37,14 +37,14 @@ extension PersistableRecord {
     throws
     {
         try willSave(db)
-        
+
         var saved: PersistenceSuccess?
         try aroundSave(db) {
             let inserted = try insertWithCallbacks(db, onConflict: conflictResolution)
             saved = PersistenceSuccess(inserted)
             return saved!
         }
-        
+
         guard let saved else {
             try persistenceCallbackMisuse("aroundSave")
         }
@@ -505,7 +505,7 @@ extension PersistableRecord {
         }
         return inserted
     }
-    
+
     /// Executes an `INSERT` statement, with `RETURNING` clause if `selection`
     /// is not empty, and runs insertion callbacks.
     @inlinable // allow specialization so that empty callbacks are removed
@@ -517,7 +517,7 @@ extension PersistableRecord {
     throws -> (InsertionSuccess, T)
     {
         try willInsert(db)
-        
+
         var success: (inserted: InsertionSuccess, returned: T)?
         try aroundInsert(db) {
             success = try insertAndFetchWithoutCallbacks(
@@ -526,7 +526,7 @@ extension PersistableRecord {
                 fetch: fetch)
             return success!.inserted
         }
-        
+
         guard let success else {
             try persistenceCallbackMisuse("aroundInsert")
         }

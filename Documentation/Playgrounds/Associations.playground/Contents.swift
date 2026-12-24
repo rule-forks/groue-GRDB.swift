@@ -25,7 +25,7 @@ migrator.registerMigration("createLibrary") { db in
         t.autoIncrementedPrimaryKey("id")
         t.column("name", .text).notNull()
     }
-    
+
     try db.create(table: "book") { t in
         t.autoIncrementedPrimaryKey("id")
         t.column("title", .text).notNull()
@@ -40,7 +40,7 @@ try migrator.migrate(dbQueue)
 struct Author: Codable, FetchableRecord, MutablePersistableRecord {
     var id: Int64?
     var name: String
-    
+
     mutating func didInsert(_ inserted: InsertionSuccess) {
         id = inserted.rowID
     }
@@ -50,7 +50,7 @@ struct Book: Codable, FetchableRecord, MutablePersistableRecord {
     var id: Int64?
     var authorId: Int64
     var title: String
-    
+
     mutating func didInsert(_ inserted: InsertionSuccess) {
         id = inserted.rowID
     }
@@ -106,7 +106,6 @@ if let authorInfo {
         print("- \(book.title)")
     }
 }
-
 
 //: Fetch book information
 

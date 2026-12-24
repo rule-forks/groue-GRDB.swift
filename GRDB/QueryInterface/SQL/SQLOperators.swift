@@ -1,6 +1,6 @@
 extension SQLSpecificExpressible {
     // MARK: - Egality and Identity Operators (=, <>, IS, IS NOT)
-    
+
     /// Compares two SQL expressions.
     ///
     /// For example:
@@ -20,7 +20,7 @@ extension SQLSpecificExpressible {
     public static func == (lhs: Self, rhs: (any SQLExpressible)?) -> SQLExpression {
         .equal(lhs.sqlExpression, rhs?.sqlExpression ?? .null)
     }
-    
+
     /// The `=` SQL operator.
     public static func == (lhs: Self, rhs: Bool) -> SQLExpression {
         if rhs {
@@ -29,7 +29,7 @@ extension SQLSpecificExpressible {
             return lhs.sqlExpression.is(.false)
         }
     }
-    
+
     /// Compares two SQL expressions.
     ///
     /// For example:
@@ -49,7 +49,7 @@ extension SQLSpecificExpressible {
     public static func == (lhs: (any SQLExpressible)?, rhs: Self) -> SQLExpression {
         .equal(lhs?.sqlExpression ?? .null, rhs.sqlExpression)
     }
-    
+
     /// The `=` SQL operator.
     public static func == (lhs: Bool, rhs: Self) -> SQLExpression {
         if lhs {
@@ -58,12 +58,12 @@ extension SQLSpecificExpressible {
             return rhs.sqlExpression.is(.false)
         }
     }
-    
+
     /// The `=` SQL operator.
     public static func == (lhs: Self, rhs: some SQLSpecificExpressible) -> SQLExpression {
         .equal(lhs.sqlExpression, rhs.sqlExpression)
     }
-    
+
     /// Compares two SQL expressions.
     ///
     /// For example:
@@ -83,12 +83,12 @@ extension SQLSpecificExpressible {
     public static func != (lhs: Self, rhs: (any SQLExpressible)?) -> SQLExpression {
         !(lhs == rhs)
     }
-    
+
     /// The `<>` SQL operator.
     public static func != (lhs: Self, rhs: Bool) -> SQLExpression {
         !(lhs == rhs)
     }
-    
+
     /// Compares two SQL expressions.
     ///
     /// For example:
@@ -108,22 +108,22 @@ extension SQLSpecificExpressible {
     public static func != (lhs: (any SQLExpressible)?, rhs: Self) -> SQLExpression {
         !(lhs == rhs)
     }
-    
+
     /// The `<>` SQL operator.
     public static func != (lhs: Bool, rhs: Self) -> SQLExpression {
         !(lhs == rhs)
     }
-    
+
     /// The `<>` SQL operator.
     public static func != (lhs: Self, rhs: some SQLSpecificExpressible) -> SQLExpression {
         !(lhs == rhs)
     }
-    
+
     /// The `IS` SQL operator.
     public static func === (lhs: Self, rhs: (any SQLExpressible)?) -> SQLExpression {
         .compare(.is, lhs.sqlExpression, rhs?.sqlExpression ?? .null)
     }
-    
+
     /// The `IS` SQL operator.
     public static func === (lhs: (any SQLExpressible)?, rhs: Self) -> SQLExpression {
         if let lhs {
@@ -132,84 +132,84 @@ extension SQLSpecificExpressible {
             return .compare(.is, rhs.sqlExpression, .null)
         }
     }
-    
+
     /// The `IS` SQL operator.
     public static func === (lhs: Self, rhs: some SQLSpecificExpressible) -> SQLExpression {
         .compare(.is, lhs.sqlExpression, rhs.sqlExpression)
     }
-    
+
     /// The `IS NOT` SQL operator.
     public static func !== (lhs: Self, rhs: (any SQLExpressible)?) -> SQLExpression {
         !(lhs === rhs)
     }
-    
+
     /// The `IS NOT` SQL operator.
     public static func !== (lhs: (any SQLExpressible)?, rhs: Self) -> SQLExpression {
         !(lhs === rhs)
     }
-    
+
     /// The `IS NOT` SQL operator.
     public static func !== (lhs: Self, rhs: some SQLSpecificExpressible) -> SQLExpression {
         !(lhs === rhs)
     }
-    
+
     // MARK: - Comparison Operators (<, >, <=, >=)
-    
+
     /// The `<` SQL operator.
     public static func < (lhs: Self, rhs: some SQLExpressible) -> SQLExpression {
         .binary(.lessThan, lhs.sqlExpression, rhs.sqlExpression)
     }
-    
+
     /// The `<` SQL operator.
     public static  func < (lhs: some SQLExpressible, rhs: Self) -> SQLExpression {
         .binary(.lessThan, lhs.sqlExpression, rhs.sqlExpression)
     }
-    
+
     /// The `<` SQL operator.
     public static func < (lhs: Self, rhs: some SQLSpecificExpressible) -> SQLExpression {
         .binary(.lessThan, lhs.sqlExpression, rhs.sqlExpression)
     }
-    
+
     /// The `<=` SQL operator.
     public static func <= (lhs: Self, rhs: some SQLExpressible) -> SQLExpression {
         .binary(.lessThanOrEqual, lhs.sqlExpression, rhs.sqlExpression)
     }
-    
+
     /// The `<=` SQL operator.
     public static func <= (lhs: some SQLExpressible, rhs: Self) -> SQLExpression {
         .binary(.lessThanOrEqual, lhs.sqlExpression, rhs.sqlExpression)
     }
-    
+
     /// The `<=` SQL operator.
     public static func <= (lhs: Self, rhs: some SQLSpecificExpressible) -> SQLExpression {
         .binary(.lessThanOrEqual, lhs.sqlExpression, rhs.sqlExpression)
     }
-    
+
     /// The `>` SQL operator.
     public static func > (lhs: Self, rhs: some SQLExpressible) -> SQLExpression {
         .binary(.greaterThan, lhs.sqlExpression, rhs.sqlExpression)
     }
-    
+
     /// The `>` SQL operator.
     public static func > (lhs: some SQLExpressible, rhs: Self) -> SQLExpression {
         .binary(.greaterThan, lhs.sqlExpression, rhs.sqlExpression)
     }
-    
+
     /// The `>` SQL operator.
     public static func > (lhs: Self, rhs: some SQLSpecificExpressible) -> SQLExpression {
         .binary(.greaterThan, lhs.sqlExpression, rhs.sqlExpression)
     }
-    
+
     /// The `>=` SQL operator.
     public static func >= (lhs: Self, rhs: some SQLExpressible) -> SQLExpression {
         .binary(.greaterThanOrEqual, lhs.sqlExpression, rhs.sqlExpression)
     }
-    
+
     /// The `>=` SQL operator.
     public static func >= (lhs: some SQLExpressible, rhs: Self) -> SQLExpression {
         .binary(.greaterThanOrEqual, lhs.sqlExpression, rhs.sqlExpression)
     }
-    
+
     /// The `>=` SQL operator.
     public static func >= (lhs: Self, rhs: some SQLSpecificExpressible) -> SQLExpression {
         .binary(.greaterThanOrEqual, lhs.sqlExpression, rhs.sqlExpression)
@@ -314,7 +314,6 @@ extension Sequence where Element == any SQLExpressible {
     }
 }
 
-
 // MARK: - Arithmetic Operators (+, -, *, /)
 
 extension SQLSpecificExpressible {
@@ -322,100 +321,99 @@ extension SQLSpecificExpressible {
     public static func * (lhs: Self, rhs: some SQLExpressible) -> SQLExpression {
         .associativeBinary(.multiply, [lhs.sqlExpression, rhs.sqlExpression])
     }
-    
+
     /// The `*` SQL operator.
     public static func * (lhs: some SQLExpressible, rhs: Self) -> SQLExpression {
         .associativeBinary(.multiply, [lhs.sqlExpression, rhs.sqlExpression])
     }
-    
+
     /// The `*` SQL operator.
     public static func * (lhs: Self, rhs: some SQLSpecificExpressible) -> SQLExpression {
         .associativeBinary(.multiply, [lhs.sqlExpression, rhs.sqlExpression])
     }
-    
+
     /// The `/` SQL operator.
     public static func / (lhs: Self, rhs: some SQLExpressible) -> SQLExpression {
         .binary(.divide, lhs.sqlExpression, rhs.sqlExpression)
     }
-    
+
     /// The `/` SQL operator.
     public static func / (lhs: some SQLExpressible, rhs: Self) -> SQLExpression {
         .binary(.divide, lhs.sqlExpression, rhs.sqlExpression)
     }
-    
+
     /// The `/` SQL operator.
     public static func / (lhs: Self, rhs: some SQLSpecificExpressible) -> SQLExpression {
         .binary(.divide, lhs.sqlExpression, rhs.sqlExpression)
     }
-    
+
     /// The `+` SQL operator.
     public static func + (lhs: Self, rhs: some SQLExpressible) -> SQLExpression {
         .associativeBinary(.add, [lhs.sqlExpression, rhs.sqlExpression])
     }
-    
+
     /// The `+` SQL operator.
     public static func + (lhs: some SQLExpressible, rhs: Self) -> SQLExpression {
         .associativeBinary(.add, [lhs.sqlExpression, rhs.sqlExpression])
     }
-    
+
     /// The `+` SQL operator.
     public static func + (lhs: Self, rhs: some SQLSpecificExpressible) -> SQLExpression {
         .associativeBinary(.add, [lhs.sqlExpression, rhs.sqlExpression])
     }
-    
+
     /// The `-` SQL operator.
     public static prefix func - (value: Self) -> SQLExpression {
         .unary(.minus, value.sqlExpression)
     }
-    
+
     /// The `-` SQL operator.
     public static func - (lhs: Self, rhs: some SQLExpressible) -> SQLExpression {
         .binary(.subtract, lhs.sqlExpression, rhs.sqlExpression)
     }
-    
+
     /// The `-` SQL operator.
     public static func - (lhs: some SQLExpressible, rhs: Self) -> SQLExpression {
         .binary(.subtract, lhs.sqlExpression, rhs.sqlExpression)
     }
-    
+
     /// The `-` SQL operator.
     public static func - (lhs: Self, rhs: some SQLSpecificExpressible) -> SQLExpression {
         .binary(.subtract, lhs.sqlExpression, rhs.sqlExpression)
     }
-    
-    
+
     // MARK: - Logical Operators (AND, OR, NOT)
-    
+
     /// The `AND` SQL operator.
     public static func && (lhs: Self, rhs: some SQLExpressible) -> SQLExpression {
         .associativeBinary(.and, [lhs.sqlExpression, rhs.sqlExpression])
     }
-    
+
     /// The `AND` SQL operator.
     public static func && (lhs: some SQLExpressible, rhs: Self) -> SQLExpression {
         .associativeBinary(.and, [lhs.sqlExpression, rhs.sqlExpression])
     }
-    
+
     /// The `AND` SQL operator.
     public static func && (lhs: Self, rhs: some SQLSpecificExpressible) -> SQLExpression {
         .associativeBinary(.and, [lhs.sqlExpression, rhs.sqlExpression])
     }
-    
+
     /// The `OR` SQL operator.
     public static func || (lhs: Self, rhs: some SQLExpressible) -> SQLExpression {
         .associativeBinary(.or, [lhs.sqlExpression, rhs.sqlExpression])
     }
-    
+
     /// The `OR` SQL operator.
     public static func || (lhs: some SQLExpressible, rhs: Self) -> SQLExpression {
         .associativeBinary(.or, [lhs.sqlExpression, rhs.sqlExpression])
     }
-    
+
     /// The `OR` SQL operator.
     public static func || (lhs: Self, rhs: some SQLSpecificExpressible) -> SQLExpression {
         .associativeBinary(.or, [lhs.sqlExpression, rhs.sqlExpression])
     }
-    
+
     /// A negated logical SQL expression.
     ///
     /// For example:
@@ -443,62 +441,62 @@ extension SQLSpecificExpressible {
     public static func & (lhs: Self, rhs: some SQLExpressible) -> SQLExpression {
         .associativeBinary(.bitwiseAnd, [lhs.sqlExpression, rhs.sqlExpression])
     }
-    
+
     /// The `&` SQL operator.
     public static func & (lhs: some SQLExpressible, rhs: Self) -> SQLExpression {
         .associativeBinary(.bitwiseAnd, [lhs.sqlExpression, rhs.sqlExpression])
     }
-    
+
     /// The `&` SQL operator.
     public static func & (lhs: Self, rhs: some SQLSpecificExpressible) -> SQLExpression {
         .associativeBinary(.bitwiseAnd, [lhs.sqlExpression, rhs.sqlExpression])
     }
-    
+
     /// The `|` SQL operator.
     public static func | (lhs: Self, rhs: some SQLExpressible) -> SQLExpression {
         .associativeBinary(.bitwiseOr, [lhs.sqlExpression, rhs.sqlExpression])
     }
-    
+
     /// The `|` SQL operator.
     public static func | (lhs: some SQLExpressible, rhs: Self) -> SQLExpression {
         .associativeBinary(.bitwiseOr, [lhs.sqlExpression, rhs.sqlExpression])
     }
-    
+
     /// The `|` SQL operator.
     public static func | (lhs: Self, rhs: some SQLSpecificExpressible) -> SQLExpression {
         .associativeBinary(.bitwiseOr, [lhs.sqlExpression, rhs.sqlExpression])
     }
-    
+
     /// The `<<` SQL operator.
     public static func << (lhs: Self, rhs: some SQLExpressible) -> SQLExpression {
         .binary(.leftShift, lhs.sqlExpression, rhs.sqlExpression)
     }
-    
+
     /// The `<<` SQL operator.
     public static func << (lhs: some SQLExpressible, rhs: Self) -> SQLExpression {
         .binary(.leftShift, lhs.sqlExpression, rhs.sqlExpression)
     }
-    
+
     /// The `<<` SQL operator.
     public static func << (lhs: Self, rhs: some SQLSpecificExpressible) -> SQLExpression {
         .binary(.leftShift, lhs.sqlExpression, rhs.sqlExpression)
     }
-    
+
     /// The `>>` SQL operator.
     public static func >> (lhs: Self, rhs: some SQLExpressible) -> SQLExpression {
         .binary(.rightShift, lhs.sqlExpression, rhs.sqlExpression)
     }
-    
+
     /// The `>>` SQL operator.
     public static func >> (lhs: some SQLExpressible, rhs: Self) -> SQLExpression {
         .binary(.rightShift, lhs.sqlExpression, rhs.sqlExpression)
     }
-    
+
     /// The `>>` SQL operator.
     public static func >> (lhs: Self, rhs: some SQLSpecificExpressible) -> SQLExpression {
         .binary(.rightShift, lhs.sqlExpression, rhs.sqlExpression)
     }
-    
+
     /// The `~` SQL operator.
     public static prefix func ~ (value: Self) -> SQLExpression {
         .unary(.bitwiseNot, value.sqlExpression)

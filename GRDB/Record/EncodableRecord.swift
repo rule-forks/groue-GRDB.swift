@@ -68,9 +68,9 @@ public protocol EncodableRecord: GRDBSendableMetatype {
     /// - throws: An error is thrown if the record can't be encoded to its
     ///   database representation.
     func encode(to container: inout PersistenceContainer) throws
-    
+
     // MARK: - Customizing the Format of Database Columns
-    
+
     /// Contextual information made available to the
     /// `Encodable.encode(to:)` method.
     ///
@@ -128,14 +128,14 @@ public protocol EncodableRecord: GRDBSendableMetatype {
     /// > static let databaseEncodingUserInfo: [CodingUserInfoKey: Any] = [encoderName: "Database"]
     /// > ```
     static var databaseEncodingUserInfo: [CodingUserInfoKey: Any] { get }
-    
+
     /// Returns the `JSONEncoder` that encodes the value for a given column.
     ///
     /// This method is dedicated to ``EncodableRecord`` types that also conform
     /// to the standard `Encodable` protocol and use the default
     /// ``encode(to:)-1mrt`` implementation.
     static func databaseJSONEncoder(for column: String) -> JSONEncoder
-    
+
     /// The strategy for encoding `Data` columns.
     ///
     /// This property is dedicated to ``EncodableRecord`` types that also
@@ -155,7 +155,7 @@ public protocol EncodableRecord: GRDBSendableMetatype {
     /// }
     /// ```
     static func databaseDataEncodingStrategy(for column: String) -> DatabaseDataEncodingStrategy
-    
+
     /// The strategy for encoding `Date` columns.
     ///
     /// This property is dedicated to ``EncodableRecord`` types that also
@@ -175,7 +175,7 @@ public protocol EncodableRecord: GRDBSendableMetatype {
     /// }
     /// ```
     static func databaseDateEncodingStrategy(for column: String) -> DatabaseDateEncodingStrategy
-    
+
     /// The strategy for encoding `UUID` columns.
     ///
     /// This property is dedicated to ``EncodableRecord`` types that also
@@ -195,7 +195,7 @@ public protocol EncodableRecord: GRDBSendableMetatype {
     /// }
     /// ```
     static func databaseUUIDEncodingStrategy(for column: String) -> DatabaseUUIDEncodingStrategy
-    
+
     /// The strategy for converting coding keys to column names.
     ///
     /// This property is dedicated to ``EncodableRecord`` types that also
@@ -223,7 +223,7 @@ extension EncodableRecord {
     public static var databaseEncodingUserInfo: [CodingUserInfoKey: Any] {
         [:]
     }
-    
+
     /// Returns the `JSONEncoder` that encodes the value for a given column.
     ///
     /// The default implementation returns a `JSONEncoder` with the
@@ -243,25 +243,25 @@ extension EncodableRecord {
         encoder.userInfo = databaseEncodingUserInfo
         return encoder
     }
-    
+
     /// Returns the default strategy for encoding `Data` columns:
     /// ``DatabaseDataEncodingStrategy/deferredToData``.
     public static func databaseDataEncodingStrategy(for column: String) -> DatabaseDataEncodingStrategy {
         .deferredToData
     }
-    
+
     /// Returns the default strategy for encoding `Date` columns:
     /// ``DatabaseDateEncodingStrategy/deferredToDate``.
     public static func databaseDateEncodingStrategy(for column: String) -> DatabaseDateEncodingStrategy {
         .deferredToDate
     }
-    
+
     /// Returns the default strategy for encoding `UUID` columns:
     /// ``DatabaseUUIDEncodingStrategy/deferredToUUID``.
     public static func databaseUUIDEncodingStrategy(for column: String) -> DatabaseUUIDEncodingStrategy {
         .deferredToUUID
     }
-    
+
     /// Returns the default strategy for converting coding keys to column names:
     /// ``DatabaseColumnEncodingStrategy/useDefaultKeys``.
     public static var databaseColumnEncodingStrategy: DatabaseColumnEncodingStrategy {
@@ -283,9 +283,9 @@ extension EncodableRecord {
 }
 
 extension EncodableRecord {
-    
+
     // MARK: - Record Comparison
-    
+
     /// Returns a boolean indicating whether this record and the other record
     /// have the same database representation.
     public func databaseEquals(_ record: Self) -> Bool {
@@ -296,7 +296,7 @@ extension EncodableRecord {
             return false
         }
     }
-    
+
     /// Returns a dictionary of values changed from the other record.
     ///
     /// The keys of the dictionary are the column names for which records do not
@@ -316,7 +316,7 @@ extension EncodableRecord {
         let changes = try PersistenceContainer(self).changesIterator(from: PersistenceContainer(record))
         return Dictionary(uniqueKeysWithValues: changes)
     }
-    
+
     /// Modifies the record according to the provided `modify` closure, and
     /// returns a dictionary of changed values.
     ///
@@ -359,7 +359,7 @@ public struct PersistenceContainer: Sendable {
     // The ordering of the OrderedDictionary helps always generate the same
     // SQL queries, and hit the statement cache.
     private var storage: OrderedDictionary<CaseInsensitiveIdentifier, DatabaseValue>
-    
+
     /// The value associated with the given column.
     ///
     /// The getter may not return the exact same value that has been
@@ -375,7 +375,7 @@ public struct PersistenceContainer: Sendable {
                 forKey: CaseInsensitiveIdentifier(rawValue: column))
         }
     }
-    
+
     /// The value associated with the given column.
     ///
     /// The getter may not return the exact same value that has been
@@ -385,21 +385,21 @@ public struct PersistenceContainer: Sendable {
         get { self[column.name] }
         set { self[column.name] = newValue }
     }
-    
+
     init() {
         storage = OrderedDictionary()
     }
-    
+
     init(minimumCapacity: Int) {
         storage = OrderedDictionary(minimumCapacity: minimumCapacity)
     }
-    
+
     /// Convenience initializer from a record
     init<Record: EncodableRecord>(_ record: Record) throws {
         self.init()
         try record.encode(to: &self)
     }
-    
+
     /// Convenience initializer from a database connection and a record
     @usableFromInline
     init(_ db: Database, _ record: some EncodableRecord & TableRecord) throws {
@@ -408,18 +408,18 @@ public struct PersistenceContainer: Sendable {
         self.init(minimumCapacity: columnCount) // Optimization
         try record.encode(to: &self)
     }
-    
+
     /// Columns stored in the container, ordered like values.
     var columns: [String] { storage.keys.map(\.rawValue) }
-    
+
     /// Values stored in the container, ordered like columns.
     var values: [DatabaseValue] { storage.values }
-    
+
     /// Returns ``DatabaseValue/null`` if column is not defined
     func databaseValue(at column: String) -> DatabaseValue {
         storage[CaseInsensitiveIdentifier(rawValue: column)] ?? .null
     }
-    
+
     @usableFromInline
     func changesIterator(from container: PersistenceContainer) -> AnyIterator<(String, DatabaseValue)> {
         var newValueIterator = storage.makeIterator()
@@ -438,10 +438,10 @@ public struct PersistenceContainer: Sendable {
 
 extension PersistenceContainer: RandomAccessCollection {
     public typealias Index = Int
-    
+
     public var startIndex: Int { storage.startIndex }
     public var endIndex: Int { storage.endIndex }
-    
+
     /// Returns the (column, value) pair at given index.
     public subscript(position: Int) -> (String, DatabaseValue) {
         let element = storage[position]
@@ -453,7 +453,7 @@ extension Row {
     convenience init<Record: EncodableRecord>(_ record: Record) throws {
         try self.init(PersistenceContainer(record))
     }
-    
+
     convenience init(_ container: PersistenceContainer) {
         self.init(impl: ArrayRowImpl(columns: container.lazy.map { ($0, $1) }))
     }
@@ -481,17 +481,18 @@ extension Row {
 public enum DatabaseDataEncodingStrategy: Sendable {
     /// Encodes `Data` columns as SQL blob.
     case deferredToData
-    
+
     /// Encodes `Data` columns as SQL text. Data must contain valid UTF8 bytes.
     case text
-    
+
     /// Encodes `Data` columns as the result of the user-provided function.
     case custom(@Sendable (Data) -> (any DatabaseValueConvertible)?)
-    
+
     func encode(_ data: Data) throws -> DatabaseValue {
         switch self {
         case .deferredToData:
             return data.databaseValue
+
         case .text:
             guard let string = String(data: data, encoding: .utf8) else {
                 throw EncodingError.invalidValue(data, EncodingError.Context(
@@ -499,6 +500,7 @@ public enum DatabaseDataEncodingStrategy: Sendable {
                     debugDescription: "Non-UTF8 data can't be encoded as text in the database"))
             }
             return string.databaseValue
+
         case .custom(let format):
             return format(data)?.databaseValue ?? .null
         }
@@ -529,61 +531,68 @@ public enum DatabaseDateEncodingStrategy: @unchecked Sendable {
     // `Sendable` conformance with Xcode 16.3 beta. See
     // <https://github.com/swiftlang/swift/issues/78635>.
     // TODO: remove @unchecked when the compiler issue is fixed.
-    
+
     /// The strategy that uses formatting from the Date structure.
     ///
     /// It encodes dates using the format "YYYY-MM-DD HH:MM:SS.SSS" in the
     /// UTC time zone.
     case deferredToDate
-    
+
     /// Encodes a Double: the number of seconds between the date and
     /// midnight UTC on 1 January 2001
     case timeIntervalSinceReferenceDate
-    
+
     /// Encodes a Double: the number of seconds between the date and
     /// midnight UTC on 1 January 1970
     case timeIntervalSince1970
-    
+
     /// Encodes an Int64: the number of seconds between the date and
     /// midnight UTC on 1 January 1970
     case secondsSince1970
-    
+
     /// Encodes an Int64: the number of milliseconds between the date and
     /// midnight UTC on 1 January 1970
     case millisecondsSince1970
-    
+
     /// Encodes dates according to the ISO 8601 and RFC 3339 standards
     case iso8601
-    
+
     /// Encodes a String, according to the provided formatter
     case formatted(DateFormatter)
-    
+
     /// Encodes the result of the user-provided function
     case custom(@Sendable (Date) -> (any DatabaseValueConvertible)?)
-    
+
     // Assume this non-Sendable instance can be used from multiple threads concurrently.
     nonisolated(unsafe) private static let iso8601Formatter: ISO8601DateFormatter = {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = .withInternetDateTime
         return formatter
     }()
-    
+
     func encode(_ date: Date) -> DatabaseValue {
         switch self {
         case .deferredToDate:
             return date.databaseValue
+
         case .timeIntervalSinceReferenceDate:
             return date.timeIntervalSinceReferenceDate.databaseValue
+
         case .timeIntervalSince1970:
             return date.timeIntervalSince1970.databaseValue
+
         case .millisecondsSince1970:
             return Int64(floor(1000.0 * date.timeIntervalSince1970)).databaseValue
+
         case .secondsSince1970:
             return Int64(floor(date.timeIntervalSince1970)).databaseValue
+
         case .iso8601:
             return Self.iso8601Formatter.string(from: date).databaseValue
+
         case .formatted(let formatter):
             return formatter.string(from: date).databaseValue
+
         case .custom(let format):
             return format(date)?.databaseValue ?? .null
         }
@@ -614,19 +623,21 @@ public enum DatabaseUUIDEncodingStrategy: Sendable {
     ///
     /// It encodes UUIDs as 16-byte data blobs.
     case deferredToUUID
-    
+
     /// Encodes UUIDs as uppercased strings such as "E621E1F8-C36C-495A-93FC-0C247A3E6E5F"
     case uppercaseString
-    
+
     /// Encodes UUIDs as lowercased strings such as "e621e1f8-c36c-495a-93fc-0c247a3e6e5f"
     case lowercaseString
-    
+
     func encode(_ uuid: UUID) -> DatabaseValue {
         switch self {
         case .deferredToUUID:
             return uuid.databaseValue
+
         case .uppercaseString:
             return uuid.uuidString.databaseValue
+
         case .lowercaseString:
             return uuid.uuidString.lowercased().databaseValue
         }
@@ -653,24 +664,25 @@ public enum DatabaseUUIDEncodingStrategy: Sendable {
 public enum DatabaseColumnEncodingStrategy: Sendable {
     /// A key encoding strategy that doesn’t change key names during encoding.
     case useDefaultKeys
-    
+
     /// A key encoding strategy that converts camel-case keys to snake-case keys.
     case convertToSnakeCase
-    
+
     /// A key encoding strategy defined by the closure you supply.
     case custom(@Sendable (any CodingKey) -> String)
-    
+
     func column(forKey key: some CodingKey) -> String {
         switch self {
         case .useDefaultKeys:
             return key.stringValue
+
         case .convertToSnakeCase:
             return Self._convertToSnakeCase(key.stringValue)
         case let .custom(column):
             return column(key)
         }
     }
-    
+
     // Copied straight from
     // https://github.com/apple/swift-corelibs-foundation/blob/8d6398d76eaf886a214e0bb2bd7549d968f7b40e/Sources/Foundation/JSONEncoder.swift#L127
     static func _convertToSnakeCase(_ stringKey: String) -> String {

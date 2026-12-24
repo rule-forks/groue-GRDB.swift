@@ -35,15 +35,15 @@ public struct FTS3 {
         ///
         /// Related SQLite documentation: <https://www.sqlite.org/fts3.html#tokenizer>
         case keep
-        
+
         /// Remove diacritics from Latin script characters. This option matches
         /// the `remove_diacritics=1` tokenizer argument.
         case removeLegacy
-        
+
         #if GRDBCUSTOMSQLITE || SQLITE_HAS_CODEC
-        /// Remove diacritics from Latin script characters. This option matches
-        /// the `remove_diacritics=2` tokenizer argument.
-        case remove
+            /// Remove diacritics from Latin script characters. This option matches
+            /// the `remove_diacritics=2` tokenizer argument.
+            case remove
         #else
         /// Remove diacritics from Latin script characters. This option matches
         /// the `remove_diacritics=2` tokenizer argument.
@@ -51,7 +51,7 @@ public struct FTS3 {
         case remove
         #endif
     }
-    
+
     /// Creates an FTS3 module.
     ///
     /// For example:
@@ -116,11 +116,11 @@ public struct FTS3 {
 
 extension FTS3: VirtualTableModule {
     public var moduleName: String { "fts3" }
-    
+
     public func makeTableDefinition(configuration: VirtualTableConfiguration) -> FTS3TableDefinition {
         FTS3TableDefinition()
     }
-    
+
     public func moduleArguments(for definition: FTS3TableDefinition, in db: Database) -> [String] {
         var arguments = definition.columns
         if let tokenizer = definition.tokenizer {
@@ -152,7 +152,7 @@ extension FTS3: VirtualTableModule {
 /// ```
 public final class FTS3TableDefinition {
     fileprivate var columns: [String] = []
-    
+
     /// The virtual table tokenizer.
     ///
     /// For example:
@@ -166,7 +166,7 @@ public final class FTS3TableDefinition {
     ///
     /// Related SQLite documentation: <https://www.sqlite.org/fts3.html#creating_and_destroying_fts_tables>
     public var tokenizer: FTS3TokenizerDescriptor?
-    
+
     /// Appends a table column.
     ///
     /// For example:

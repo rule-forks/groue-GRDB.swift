@@ -16,10 +16,10 @@ extension Database {
         /// The available schema identifiers, in the order of SQLite resolution:
         /// temp, main, then attached databases.
         var schemaIDs: [DatabaseSchemaID]?
-        
+
         /// The schema cache for each identifier.
         fileprivate var schemas: [DatabaseSchemaID: DatabaseSchemaCache] = [:]
-        
+
         /// The schema cache for a given identifier
         subscript(schemaID: DatabaseSchemaID) -> DatabaseSchemaCache { // internal so that it can be tested
             get {
@@ -29,22 +29,22 @@ extension Database {
                 schemas[schemaID] = newValue
             }
         }
-        
+
         mutating func clear() {
             schemaIDs = nil
             schemas.removeAll()
         }
     }
-    
+
     // MARK: - Database Schema
-    
+
     /// Executes the wrapped statements with the provided schema source.
     public func withSchemaSource<T>(
         _ schemaSource: (any DatabaseSchemaSource)?,
         execute block: () throws -> T
     ) rethrows -> T {
         SchedulingWatchdog.preconditionValidQueue(self)
-        
+
         let previousSchemaSource = self.schemaSource
         self.schemaSource = schemaSource
         defer {
@@ -55,7 +55,7 @@ extension Database {
         clearSchemaCache() // Clear from cache the information loaded from the previous schema source.
         return try block()
     }
-    
+
     /// Returns the current schema version (`PRAGMA schema_version`).
     ///
     /// For example:
@@ -70,7 +70,7 @@ extension Database {
     public func schemaVersion() throws -> Int32 {
         try Int32.fetchOne(internalCachedStatement(sql: "PRAGMA schema_version"))!
     }
-    
+
     /// Clears the database schema cache.
     ///
     /// If the database schema is modified by another SQLite connection to the
@@ -79,10 +79,10 @@ extension Database {
     public func clearSchemaCache() {
         // TODO: can't we automatically clear the cache for writer connection,
         // just as we do for DatabasePool reader connections?
-        
+
         SchedulingWatchdog.preconditionValidQueue(self)
         schemaCache.clear()
-        
+
         // We also clear statement cache despite the automatic statement
         // recompilation (see https://www.sqlite.org/c3ref/prepare.html)
         // because the automatic statement recompilation only happens a
@@ -90,7 +90,7 @@ extension Database {
         internalStatementCache.clear()
         publicStatementCache.clear()
     }
-    
+
     /// Clears the database schema cache if the database schema has changed
     /// since this method was last called.
     func clearSchemaCacheIfNeeded() throws {
@@ -104,7 +104,7 @@ extension Database {
             clearSchemaCache()
         }
     }
-    
+
     /// Fetches the list of database schemas, in the order of SQLite
     /// resolution: temp, main, then attached databases (as documented at
     /// <https://www.sqlite.org/lang_naming.html>).
@@ -123,11 +123,11 @@ extension Database {
         if let tempIdx = schemaIDs.firstIndex(of: .temp) {
             schemaIDs.swapAt(tempIdx, 0)
         }
-        
+
         schemaCache.schemaIDs = schemaIDs
         return schemaIDs
     }
-    
+
     /// The `DatabaseSchemaID` named `schemaName`, if it exists.
     ///
     /// - throws: A ``DatabaseError`` whenever an SQLite error occurs, or
@@ -180,7 +180,7 @@ extension Database {
     private func _table(for table: DatabaseObjectID) throws -> TableInfo? {
         assert(sqlite3_libversion_number() >= 3037000, "SQLite 3.37+ required")
         SchedulingWatchdog.preconditionValidQueue(self)
-        
+
         if let tableInfo = schemaCache[table.schemaID].table(table.name) {
             return tableInfo.value
         }
@@ -192,11 +192,11 @@ extension Database {
             schemaCache[table.schemaID].set(tableInfo: .missing, forTable: table.name)
             return nil
         }
-        
+
         schemaCache[table.schemaID].set(tableInfo: .value(tableInfo), forTable: table.name)
         return tableInfo
     }
-    
+
     /// Returns whether a table exists
     ///
     /// When `schemaName` is not specified, the result is true if any known
@@ -219,16 +219,16 @@ extension Database {
         if let schemaName {
             return try exists(type: .table, name: name, in: schemaName)
         }
-        
+
         return try fetchSchemaIdentifiers().contains {
             try exists(type: .table, name: name, in: $0)
         }
     }
-    
+
     private func tableExists(_ table: DatabaseObjectID) throws -> Bool {
         try exists(type: .table, name: table.name, in: table.schemaID)
     }
-    
+
     /// Returns whether a table is an internal SQLite table.
     ///
     /// Those are tables whose name begins with `sqlite_` and `pragma_`.
@@ -243,14 +243,14 @@ extension Database {
         // > "sqlite_".
         tableName.starts(with: "sqlite_") || tableName.starts(with: "pragma_")
     }
-    
+
     /// Returns whether a table is an internal GRDB table.
     ///
     /// Those are tables whose name begins with `grdb_`.
     public static func isGRDBInternalTable(_ tableName: String) -> Bool {
         tableName.starts(with: "grdb_")
     }
-    
+
     /// Returns whether a view exists, in the main or temp schema, or in an
     /// attached database.
     ///
@@ -274,12 +274,12 @@ extension Database {
         if let schemaName {
             return try exists(type: .view, name: name, in: schemaName)
         }
-        
+
         return try fetchSchemaIdentifiers().contains {
             try exists(type: .view, name: name, in: $0)
         }
     }
-    
+
     /// Returns whether a trigger exists, in the main or temp schema, or in an
     /// attached database.
     ///
@@ -303,12 +303,12 @@ extension Database {
         if let schemaName {
             return try exists(type: .trigger, name: name, in: schemaName)
         }
-        
+
         return try fetchSchemaIdentifiers().contains {
             try exists(type: .trigger, name: name, in: $0)
         }
     }
-    
+
     /// Checks if an entity exists in a given schema
     ///
     /// This is checking for the existence of the entity specified by
@@ -326,13 +326,13 @@ extension Database {
             throw DatabaseError.noSuchSchema(schemaName)
         }
     }
-    
+
     private func exists(type: SchemaObjectType, name: String, in schemaID: DatabaseSchemaID) throws -> Bool {
         // SQLite identifiers are case-insensitive, case-preserving:
         // http://www.alberton.info/dbms_identifiers_and_case_sensitivity.html
         try schema(schemaID).containsObjectNamed(name, ofType: type)
     }
-    
+
     /// The primary key for table named `tableName`.
     ///
     /// All tables have a primary key, even when it is not explicit. When a
@@ -362,7 +362,7 @@ extension Database {
         if let schemaName {
             return try introspect(tableNamed: tableName, inSchemaNamed: schemaName, using: primaryKey(_:))
         }
-        
+
         for schemaID in try fetchSchemaIdentifiers() {
             if let result = try primaryKey(DatabaseObjectID(name: tableName, schemaID: schemaID)) {
                 return result
@@ -377,7 +377,7 @@ extension Database {
             throw DatabaseError.noSuchTable(tableName)
         }
     }
-    
+
     /// Returns the name of the single-column primary key.
     ///
     /// A fatal error is raised if the primary key has several columns, or
@@ -407,24 +407,24 @@ extension Database {
             }
         }
     }
-    
+
     /// Returns nil if table does not exist
     private func primaryKey(_ table: DatabaseObjectID) throws -> PrimaryKeyInfo? {
         SchedulingWatchdog.preconditionValidQueue(self)
-        
+
         if let primaryKey = schemaCache[table.schemaID].primaryKey(table.name) {
             return primaryKey.value
         }
-        
+
         var primaryKey: PrimaryKeyInfo?
-        
+
         if let schemaSource,
-           try viewExists(table.name, in: table.schemaID.name),
-           let primaryKeyColumns = try schemaSource.columnsForPrimaryKey(self, inView: table)
+            try viewExists(table.name, in: table.schemaID.name),
+            let primaryKeyColumns = try schemaSource.columnsForPrimaryKey(self, inView: table)
         {
             primaryKey = try fetchPrimitivePrimaryKey(forView: table, columns: primaryKeyColumns)
         }
-        
+
         if primaryKey == nil {
             primaryKey = try fetchPrimitivePrimaryKey(forTable: table)
         }
@@ -437,7 +437,7 @@ extension Database {
             return nil
         }
     }
-    
+
     /// Fetches the primary key for the database table identified
     /// by `table`, or returns nil if the database schema does not contain
     /// that table.
@@ -445,12 +445,12 @@ extension Database {
     /// This method relies entirely on SQLite schema introspection.
     func fetchPrimitivePrimaryKey(forTable table: DatabaseObjectID) throws -> PrimaryKeyInfo? {
         SchedulingWatchdog.preconditionValidQueue(self)
-        
+
         if try !tableExists(table) {
             // Only tables have a primary key. Views, CTE, etc. do not.
             return nil
         }
-        
+
         // https://www.sqlite.org/pragma.html
         //
         // > PRAGMA database.table_info(table-name);
@@ -482,16 +482,16 @@ extension Database {
         let pkColumns = columns
             .filter { $0.primaryKeyIndex > 0 }
             .sorted { $0.primaryKeyIndex < $1.primaryKeyIndex }
-        
+
         switch pkColumns.count {
         case 0:
             // No explicit primary key => primary key is the hidden rowID column
             return .hiddenRowID
-            
+
         case 1:
             // Single column
             let pkColumn = pkColumns[0]
-            
+
             // https://www.sqlite.org/lang_createtable.html:
             //
             // > With one exception noted below, if a rowid table has a primary
@@ -524,7 +524,7 @@ extension Database {
             return try .regular(pkColumns, tableHasRowID: fetchTableHasRowID(table))
         }
     }
-    
+
     /// Fetches a customized primary key for the database view identified
     /// by `view`.
     ///
@@ -539,12 +539,12 @@ extension Database {
         if columns.isEmpty {
             return nil
         }
-        
+
         guard let infos = try fetchPrimitiveColumns(in: view) else {
             // View does not exist
             return nil
         }
-        
+
         let pkInfos = columns.enumerated().map { index, column in
             guard var info = infos.first(where: { $0.name.lowercased() == column.lowercased() }) else {
                 // The requested column does not exist in the database schema.
@@ -554,23 +554,23 @@ extension Database {
                     No such column in \(view.schemaID.viewNameInErrorMessages(view.name)): \(column)
                     """)
             }
-            
+
             // Rewrite primaryKeyIndex, and use a 1-based index, as
             // documented in https://www.sqlite.org/pragma.html#pragma_table_info
             info.primaryKeyIndex = index + 1
-            
+
             return info
         }
-        
+
         return .regular(pkInfos, tableHasRowID: false /* views have no rowid */)
     }
-    
+
     /// Returns whether the column identifies the rowid column
     func columnIsRowID(_ column: String, of tableName: String) throws -> Bool {
         let pk = try primaryKey(tableName)
         return pk.rowIDColumn == column || (pk.tableHasRowID && column.uppercased() == "ROWID")
     }
-    
+
     /// Returns whether the table has a rowid column.
     ///
     /// - precondition: table exists.
@@ -610,7 +610,7 @@ extension Database {
             return false
         }
     }
-    
+
     /// The indexes on table named `tableName`.
     ///
     /// For example:
@@ -647,7 +647,7 @@ extension Database {
         if let schemaName {
             return try introspect(tableNamed: tableName, inSchemaNamed: schemaName, using: indexes(on:))
         }
-        
+
         for schemaID in try fetchSchemaIdentifiers() {
             if let result = try indexes(on: DatabaseObjectID(name: tableName, schemaID: schemaID)) {
                 return result
@@ -655,7 +655,7 @@ extension Database {
         }
         throw DatabaseError.noSuchTable(tableName)
     }
-    
+
     /// Returns nil if table does not exist
     private func indexes(on table: DatabaseObjectID) throws -> [IndexInfo]? {
         if let indexes = schemaCache[table.schemaID].indexes(on: table.name) {
@@ -692,7 +692,7 @@ extension Database {
                 }
                 return IndexInfo(name: indexName, columns: columns, isUnique: unique, origin: origin)
             }
-        
+
         if indexes.isEmpty {
             // PRAGMA index_list doesn't throw any error when table does
             // not exist. So let's check if table exists:
@@ -701,11 +701,11 @@ extension Database {
                 return nil
             }
         }
-        
+
         schemaCache[table.schemaID].set(indexes: .value(indexes), forTable: table.name)
         return indexes
     }
-    
+
     /// Returns whether a sequence of columns uniquely identifies a row.
     ///
     /// The result is true if and only if the primary key, or a unique index, is
@@ -734,7 +734,7 @@ extension Database {
     ) throws -> Bool {
         try columnsForUniqueKey(columns, in: tableName) != nil
     }
-    
+
     /// Returns the foreign keys defined on table named `tableName`.
     ///
     /// When `schemaName` is nil, known schemas are iterated in
@@ -760,7 +760,7 @@ extension Database {
         if let schemaName {
             return try introspect(tableNamed: tableName, inSchemaNamed: schemaName, using: foreignKeys(on:))
         }
-        
+
         for schemaID in try fetchSchemaIdentifiers() {
             if let result = try foreignKeys(on: DatabaseObjectID(name: tableName, schemaID: schemaID)) {
                 return result
@@ -768,7 +768,7 @@ extension Database {
         }
         throw DatabaseError.noSuchTable(tableName)
     }
-    
+
     /// Returns nil if table does not exist
     private func foreignKeys(on table: DatabaseObjectID) throws -> [ForeignKeyInfo]? {
         if let foreignKeys = schemaCache[table.schemaID].foreignKeys(on: table.name) {
@@ -790,7 +790,7 @@ extension Database {
             let table: String = row[2]
             let origin: String = row[3]
             let destination: String? = row[4]
-            
+
             if previousId == id {
                 rawForeignKeys[rawForeignKeys.count - 1]
                     .mapping
@@ -801,7 +801,7 @@ extension Database {
                 previousId = id
             }
         }
-        
+
         if rawForeignKeys.isEmpty {
             // PRAGMA foreign_key_list doesn't throw any error when table does
             // not exist. So let's check if table exists:
@@ -829,16 +829,16 @@ extension Database {
             }
             return ForeignKeyInfo(id: id, destinationTable: destinationTable, mapping: completeMapping)
         }
-        
+
         schemaCache[table.schemaID].set(foreignKeys: .value(foreignKeys), forTable: table.name)
         return foreignKeys
     }
-    
+
     /// Returns a cursor over foreign key violations in the database.
     public func foreignKeyViolations() throws -> RecordCursor<ForeignKeyViolation> {
         try ForeignKeyViolation.fetchCursor(self, sql: "PRAGMA foreign_key_check")
     }
-    
+
     /// Returns a cursor over foreign key violations in the table.
     ///
     /// When `schemaName` is not specified, known schemas are checked in
@@ -861,7 +861,7 @@ extension Database {
                 throw DatabaseError.noSuchTable(tableName)
             }
         }
-        
+
         for schemaID in try fetchSchemaIdentifiers() {
             if try exists(type: .table, name: tableName, in: schemaID) {
                 return try foreignKeyViolations(in: DatabaseObjectID(name: tableName, schemaID: schemaID))
@@ -869,13 +869,13 @@ extension Database {
         }
         throw DatabaseError.noSuchTable(tableName)
     }
-    
+
     private func foreignKeyViolations(in table: DatabaseObjectID) throws -> RecordCursor<ForeignKeyViolation> {
         try ForeignKeyViolation.fetchCursor(self, sql: """
             PRAGMA \(table.schemaID.name).foreign_key_check(\(table.name.quotedDatabaseIdentifier))
             """)
     }
-    
+
     /// Throws an error if there exists a foreign key violation in the database.
     ///
     /// On the first foreign key violation found in the database, this method
@@ -887,7 +887,7 @@ extension Database {
     public func checkForeignKeys() throws {
         try checkForeignKeys(from: foreignKeyViolations())
     }
-    
+
     /// Throws an error if there exists a foreign key violation in the table.
     ///
     /// When `schemaName` is not specified, known schemas are checked in
@@ -906,13 +906,13 @@ extension Database {
     public func checkForeignKeys(in tableName: String, in schemaName: String? = nil) throws {
         try checkForeignKeys(from: foreignKeyViolations(in: tableName, in: schemaName))
     }
-    
+
     private func checkForeignKeys(from violations: RecordCursor<ForeignKeyViolation>) throws {
         if let violation = try violations.next() {
             throw violation.databaseError(self)
         }
     }
-    
+
     /// Returns the actual name of the database table, or nil if the table does
     /// not exist.
     ///
@@ -925,7 +925,7 @@ extension Database {
             if let result = try schema(schemaID).canonicalName(tableName, ofType: .table) {
                 return result
             }
-            
+
             // Master table (sqlite_master, sqlite_temp_master)
             let schemaTableName = schemaID.unqualifiedSchemaTableName
             if tableName.lowercased() == schemaTableName.lowercased() {
@@ -934,7 +934,7 @@ extension Database {
         }
         return nil
     }
-    
+
     func schema(_ schemaID: DatabaseSchemaID) throws -> SchemaInfo {
         if let schemaInfo = schemaCache[schemaID].schemaInfo {
             return schemaInfo
@@ -943,7 +943,7 @@ extension Database {
         schemaCache[schemaID].schemaInfo = schemaInfo
         return schemaInfo
     }
-    
+
     /// Attempts to perform a table introspection function on a given
     /// table and schema.
     ///
@@ -970,7 +970,7 @@ extension Database {
 }
 
 extension Database {
-    
+
     /// Returns the columns in a table or a view.
     ///
     /// When `schemaName` is nil, known schemas are iterated in
@@ -996,7 +996,7 @@ extension Database {
         if let schemaName {
             return try introspect(tableNamed: tableName, inSchemaNamed: schemaName, using: columns(in:))
         }
-        
+
         for schemaID in try fetchSchemaIdentifiers() {
             if let result = try columns(in: DatabaseObjectID(name: tableName, schemaID: schemaID)) {
                 return result
@@ -1004,7 +1004,7 @@ extension Database {
         }
         throw DatabaseError.noSuchTable(tableName)
     }
-    
+
     /// Returns nil if table does not exist.
     private func columns(in table: DatabaseObjectID) throws -> [ColumnInfo]? {
         if let columns = schemaCache[table.schemaID].columns(in: table.name) {
@@ -1026,7 +1026,7 @@ extension Database {
             return nil
         }
     }
-    
+
     /// Fetches the columns in the database table identified by `table`, or
     /// returns nil if the database schema does not contain that table.
     ///
@@ -1085,15 +1085,15 @@ extension Database {
         let columns = try ColumnInfo
             .fetchAll(self, sql: columnInfoQuery)
             .sorted(by: { $0.cid < $1.cid })
-        
+
         if columns.isEmpty {
             // Table does not exist
             return nil
         }
-        
+
         return columns
     }
-    
+
     /// If there exists a unique key that contains those columns, this method
     /// returns the columns of the unique key, ordered as the matching index (or
     /// primary key). The case of returned columns is not guaranteed to match
@@ -1110,19 +1110,19 @@ extension Database {
             // Don't hit the database for trivial case
             return nil
         }
-        
+
         // Check primaryKey (ignoring views if the schemaSource does not customize them).
         if let primaryKey = try? self.primaryKey(tableName) {
             if primaryKey.tableHasRowID && lowercasedColumns == ["rowid"] {
                 return ["rowid"]
             }
-            
+
             // Check primaryKey
             if Set(primaryKey.columns.map { $0.lowercased() }).isSubset(of: lowercasedColumns) {
                 return primaryKey.columns
             }
         }
-        
+
         // Check unique indexes (ignoring views)
         if try tableExists(tableName) {
             let matchingIndex = try indexes(on: tableName).first { index in
@@ -1132,11 +1132,11 @@ extension Database {
                 return matchingIndex.columns
             }
         }
-        
+
         // No matching unique key found
         return nil
     }
-    
+
     /// Returns the columns to check for NULL in order to check if the row exists.
     ///
     /// The returned array is never empty.
@@ -1183,20 +1183,20 @@ public struct DatabaseSchemaID: Hashable, Sendable {
     private enum Impl: Hashable {
         /// The main database
         case main
-        
+
         /// The temp database
         case temp
-        
+
         /// An attached database: <https://sqlite.org/lang_attach.html>
         case attached(String)
     }
-    
+
     private var impl: Impl
-    
+
     private init(impl: Impl) {
         self.impl = impl
     }
-    
+
     init(name: String) {
         switch name {
         case "main": self = .main
@@ -1204,18 +1204,18 @@ public struct DatabaseSchemaID: Hashable, Sendable {
         case let other: self = .attached(other)
         }
     }
-    
+
     /// The identifier of the "main" database schema.
     public static let main = DatabaseSchemaID(impl: .main)
-    
+
     /// The identifier of the "temp" database schema.
     public static let temp = DatabaseSchemaID(impl: .temp)
-    
+
     /// The identifier of an attached database schema.
     public static func attached(_ name: String) -> DatabaseSchemaID {
         DatabaseSchemaID(impl: .attached(name))
     }
-    
+
     /// The name of the schema, suitable for inclusion in SQL queries.
     ///
     /// For example:
@@ -1229,7 +1229,7 @@ public struct DatabaseSchemaID: Hashable, Sendable {
         case let .attached(name): return name
         }
     }
-    
+
     /// The name of the schema sqlite table.
     ///
     /// For more information, see <https://sqlite.org/schematab.html>
@@ -1240,7 +1240,7 @@ public struct DatabaseSchemaID: Hashable, Sendable {
         case let .attached(name): return "\(name).sqlite_master"
         }
     }
-    
+
     /// The name of the schema sqlite table, without the schema name.
     var unqualifiedSchemaTableName: String {
         switch impl {
@@ -1248,13 +1248,15 @@ public struct DatabaseSchemaID: Hashable, Sendable {
         case .temp: return "sqlite_temp_master"
         }
     }
-    
+
     func viewNameInErrorMessages(_ viewName: String) -> String {
         switch impl {
         case .main:
             return "view \(viewName)"
+
         case .temp:
             return "temporary view \(viewName)"
+
         case .attached(let schemaName):
             return "view \(schemaName).\(viewName)"
         }
@@ -1265,15 +1267,15 @@ public struct DatabaseSchemaID: Hashable, Sendable {
 public struct DatabaseObjectID: Hashable, Sendable {
     /// The object name.
     public var name: String
-    
+
     /// The SQLite schema.
     public var schemaID: DatabaseSchemaID
-    
+
     public init(name: String, schemaID: DatabaseSchemaID) {
         self.name = name
         self.schemaID = schemaID
     }
-    
+
     /// Returns a quoted version of the identifier, for safe insertion in
     /// an SQL query.
     ///
@@ -1302,10 +1304,10 @@ public struct DatabaseObjectID: Hashable, Sendable {
 public struct ColumnInfo: FetchableRecord, Sendable {
     let cid: Int
     let hidden: Int?
-    
+
     /// The column name.
     public let name: String
-    
+
     /// The column data type.
     ///
     /// The casing of this string depends on the SQLite version: make sure you
@@ -1313,7 +1315,7 @@ public struct ColumnInfo: FetchableRecord, Sendable {
     ///
     /// The type is the empty string when the column has no declared type.
     public let type: String
-    
+
     /// The column data type (nil when the column has no declared type).
     ///
     /// The casing of the raw value depends on the SQLite version: make sure
@@ -1325,10 +1327,10 @@ public struct ColumnInfo: FetchableRecord, Sendable {
             return Database.ColumnType(rawValue: type)
         }
     }
-    
+
     /// A boolean value indicating if the column is constrained to be not null.
     public let isNotNull: Bool
-    
+
     /// The SQL snippet that defines the default value, if any.
     ///
     /// When nil, the column has no default value.
@@ -1359,12 +1361,12 @@ public struct ColumnInfo: FetchableRecord, Sendable {
     ///
     /// Related SQLite documentation: <https://www.sqlite.org/lang_createtable.html#the_default_clause>.
     public let defaultValueSQL: String?
-    
+
     /// The one-based index of the column in the primary key.
     ///
     /// For columns that are not part of the primary key, it is zero.
     public fileprivate(set) var primaryKeyIndex: Int
-    
+
     public init(row: Row) {
         cid = row["cid"]
         name = row["name"]
@@ -1389,30 +1391,30 @@ public struct IndexInfo: Sendable{
     /// The origin of an index.
     public struct Origin: RawRepresentable, Equatable, DatabaseValueConvertible, Sendable {
         public var rawValue: String
-        
+
         public init(rawValue: String) {
             self.rawValue = rawValue
         }
-        
+
         /// An index created from a `CREATE INDEX` statement.
         public static let createIndex = Origin(rawValue: "c")
-        
+
         /// An index created by a `UNIQUE` constraint.
         public static let uniqueConstraint = Origin(rawValue: "u")
-        
+
         /// An index created by a `PRIMARY KEY` constraint.
         public static let primaryKeyConstraint = Origin(rawValue: "pk")
     }
-    
+
     /// The name of the index.
     public let name: String
-    
+
     /// The indexed columns.
     public let columns: [String]
-    
+
     /// A boolean value indicating if the index is unique.
     public let isUnique: Bool
-    
+
     /// The origin of the index.
     public let origin: Origin
 }
@@ -1463,21 +1465,21 @@ public struct IndexInfo: Sendable{
 public struct ForeignKeyViolation: Sendable {
     /// The name of the table that contains the foreign key.
     public var originTable: String
-    
+
     /// The rowid of the row that contains the foreign key violation.
     ///
     /// It is nil if the origin table is a `WITHOUT ROWID` table.
     public var originRowID: Int64?
-    
+
     /// The name of the table that is referred to.
     public var destinationTable: String
-    
+
     /// The id of the foreign key constraint that failed.
     ///
     /// This id matches the ``ForeignKeyInfo/id`` property in
     /// ``ForeignKeyInfo``. See ``Database/foreignKeys(on:in:)``.
     public var foreignKeyId: Int
-    
+
     /// A precise description of the foreign key violation.
     ///
     /// For example:
@@ -1496,7 +1498,7 @@ public struct ForeignKeyViolation: Sendable {
         let foreignKey = try db.foreignKeys(on: originTable).first(where: { foreignKey in
             foreignKey.id == foreignKeyId
         })
-        
+
         var description: String
         if let foreignKey {
             description = """
@@ -1507,16 +1509,16 @@ public struct ForeignKeyViolation: Sendable {
         } else {
             description = "FOREIGN KEY constraint violation - from \(originTable) to \(destinationTable)"
         }
-        
+
         if let originRow {
             description += ", in \(String(describing: originRow))"
         } else if let originRowID {
             description += ", in rowid \(originRowID)"
         }
-        
+
         return description
     }
-    
+
     /// Converts the violation into a ``DatabaseError``.
     ///
     /// The returned error has the extended code `SQLITE_CONSTRAINT_FOREIGNKEY`.
@@ -1625,29 +1627,29 @@ public struct PrimaryKeyInfo: Sendable {
     private enum Impl {
         /// The hidden rowID.
         case hiddenRowID
-        
+
         /// An INTEGER PRIMARY KEY column that aliases the Row ID.
         /// Associated string is the column name.
         case rowID(ColumnInfo)
-        
+
         /// Any primary key, but INTEGER PRIMARY KEY.
         /// Associated strings are column names.
         case regular(columnInfos: [ColumnInfo], tableHasRowID: Bool)
     }
-    
+
     private let impl: Impl
-    
+
     static func rowID(_ columnInfo: ColumnInfo) -> PrimaryKeyInfo {
         PrimaryKeyInfo(impl: .rowID(columnInfo))
     }
-    
+
     static func regular(_ columnInfos: [ColumnInfo], tableHasRowID: Bool) -> PrimaryKeyInfo {
         assert(!columnInfos.isEmpty)
         return PrimaryKeyInfo(impl: .regular(columnInfos: columnInfos, tableHasRowID: tableHasRowID))
     }
-    
+
     static let hiddenRowID = PrimaryKeyInfo(impl: .hiddenRowID)
-    
+
     /// The columns in the primary key. This array is never empty.
     public var columns: [String] {
         switch impl {
@@ -1659,7 +1661,7 @@ public struct PrimaryKeyInfo: Sendable {
             return columnInfos.map(\.name)
         }
     }
-    
+
     /// The columns in the primary key. Nil if the primary key is the
     /// hidden rowID. Never empty otherwise.
     var columnInfos: [ColumnInfo]? {
@@ -1672,7 +1674,7 @@ public struct PrimaryKeyInfo: Sendable {
             return columnInfos
         }
     }
-    
+
     /// When not nil, the name of the column that contains the
     /// `INTEGER PRIMARY KEY` of a rowid table.
     ///
@@ -1681,25 +1683,29 @@ public struct PrimaryKeyInfo: Sendable {
         switch impl {
         case .hiddenRowID:
             return nil
+
         case .rowID(let columnInfo):
             return columnInfo.name
+
         case .regular:
             return nil
         }
     }
-    
+
     /// A boolean value indicating if the primary key is the rowid.
     public var isRowID: Bool {
         switch impl {
         case .hiddenRowID:
             return true
+
         case .rowID:
             return true
+
         case .regular:
             return false
         }
     }
-    
+
     /// A boolean value indicating if the table has a rowid.
     ///
     /// Related SQLite documentation: <https://www.sqlite.org/withoutrowid.html>
@@ -1707,13 +1713,14 @@ public struct PrimaryKeyInfo: Sendable {
         switch impl {
         case .hiddenRowID:
             return true
+
         case .rowID:
             return true
         case let .regular(columnInfos: _, tableHasRowID: tableHasRowID):
             return tableHasRowID
         }
     }
-    
+
     /// The name of the fastest primary key column.
     ///
     /// Returns nil for WITHOUT ROWID tables with a multi-column primary key
@@ -1754,18 +1761,18 @@ public struct PrimaryKeyInfo: Sendable {
 public struct ForeignKeyInfo: Sendable {
     /// The first column in the output of the `foreign_key_list` pragma.
     public var id: Int
-    
+
     /// The name of the destination table.
     public let destinationTable: String
-    
+
     /// The column to column mapping.
     public let mapping: [(origin: String, destination: String)]
-    
+
     /// The origin columns.
     public var originColumns: [String] {
         mapping.map(\.origin)
     }
-    
+
     /// The destination columns.
     public var destinationColumns: [String] {
         mapping.map(\.destination)
@@ -1776,13 +1783,13 @@ public struct ForeignKeyInfo: Sendable {
 struct TableInfo: FetchableRecord {
     struct Kind: RawRepresentable {
         var rawValue: String
-        
+
         static let table = Kind(rawValue: "table")
         static let view = Kind(rawValue: "view")
         static let shadow = Kind(rawValue: "shadow")
         static let virtual = Kind(rawValue: "virtual")
     }
-    
+
     var schemaID: DatabaseSchemaID
     var name: String
     var kind: Kind
@@ -1790,7 +1797,7 @@ struct TableInfo: FetchableRecord {
     /// False for tables with a rowid, and for views.
     var isWithoutRowIDTable: Bool
     var strict: Bool
-    
+
     init(row: Row) throws {
         schemaID = DatabaseSchemaID(name: row[0] as String)
         name = row[1]
@@ -1816,7 +1823,7 @@ struct SchemaObject: Hashable, FetchableRecord {
     var name: String
     var tbl_name: String?
     var sql: String?
-    
+
     init(row: Row) throws {
         // "rootpage" column is not always there: avoid using numerical indexes
         type = row["type"]
@@ -1829,7 +1836,7 @@ struct SchemaObject: Hashable, FetchableRecord {
 /// All objects in a database schema (tables, views, indexes, triggers).
 struct SchemaInfo: Equatable {
     let objects: Set<SchemaObject>
-    
+
     /// Returns whether there exists an object of given type with this name
     /// (case-insensitive).
     func containsObjectNamed(_ name: String, ofType type: SchemaObjectType) -> Bool {
@@ -1838,7 +1845,7 @@ struct SchemaInfo: Equatable {
             $0.type == type && $0.name.lowercased() == name
         }
     }
-    
+
     /// Returns the canonical name of the object:
     ///
     ///     try db.execute(sql: "CREATE TABLE FooBar (...)")
@@ -1849,7 +1856,7 @@ struct SchemaInfo: Equatable {
             .first { $0.type == type && $0.name.lowercased() == name }?
             .name
     }
-    
+
     func filter(_ isIncluded: (SchemaObject) -> Bool) -> Self {
         SchemaInfo(objects: objects.filter(isIncluded))
     }

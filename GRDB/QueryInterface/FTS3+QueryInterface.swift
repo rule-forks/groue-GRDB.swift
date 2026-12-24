@@ -1,7 +1,7 @@
 extension TableRequest where Self: FilteredRequest {
-    
+
     // MARK: Full Text Search
-    
+
     /// Filters rows that match an ``FTS3`` full-text pattern.
     ///
     /// For example:
@@ -26,9 +26,9 @@ extension TableRequest where Self: FilteredRequest {
 }
 
 extension TableRecord {
-    
+
     // MARK: Full Text Search
-    
+
     /// Returns a request filtered on records that match an ``FTS3``
     /// full-text pattern.
     ///

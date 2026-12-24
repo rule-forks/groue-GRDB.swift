@@ -11,7 +11,7 @@ import SQLCipher
 import GRDBSQLite
 #endif
 
-import Foundation
+    import Foundation
 
 /// Flags that tell SQLite how to register a token.
 ///
@@ -88,12 +88,12 @@ public protocol FTS5WrapperTokenizer: FTS5CustomTokenizer {
     throws
 }
 
-private struct FTS5WrapperContext {
-    let tokenizer: any FTS5WrapperTokenizer
-    let context: UnsafeMutableRawPointer?
-    let tokenization: FTS5Tokenization
-    let tokenCallback: FTS5TokenCallback
-}
+    private struct FTS5WrapperContext {
+        let tokenizer: any FTS5WrapperTokenizer
+        let context: UnsafeMutableRawPointer?
+        let tokenization: FTS5Tokenization
+        let tokenCallback: FTS5TokenCallback
+    }
 
 extension FTS5WrapperTokenizer {
     public func tokenize(

@@ -46,7 +46,7 @@
 /// two other associations. Those associations can be any ``Association``.
 public struct HasManyThroughAssociation<Origin, Destination> {
     public var _sqlAssociation: _SQLAssociation
-    
+
     init<Pivot, Target>(
         through pivot: Pivot,
         using target: Target)

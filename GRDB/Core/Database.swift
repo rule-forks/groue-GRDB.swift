@@ -148,20 +148,20 @@ let SQLITE_TRANSIENT = unsafeBitCast(OpaquePointer(bitPattern: -1), to: sqlite3_
 public final class Database: CustomStringConvertible, CustomDebugStringConvertible {
     // The Database class is not thread-safe. An instance should always be
     // used through a SerializedDatabase.
-    
+
     // MARK: - SQLite C API
-    
+
     /// The raw SQLite connection, suitable for the SQLite C API.
     ///
     /// The result is nil after the database has been successfully closed with
     /// ``DatabaseReader/close()``.
     public private(set) var sqliteConnection: SQLiteConnection?
-    
+
     @exclusivity(unchecked)
     private var handle: SQLite.Handle?
 
     // MARK: - Configuration
-    
+
     /// The error logging function.
     ///
     /// SQLite can be configured to invoke a callback function containing
@@ -197,10 +197,10 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             }
         }
     }
-    
+
     /// The database configuration.
     public let configuration: Configuration
-    
+
     /// The current schema source.
     ///
     /// By default, it is the ``Configuration/schemaSource``
@@ -213,17 +213,17 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     /// you may call ``Database/withSchemaSource(_:execute:)`` from within
     /// the body of a migration.
     public internal(set) var schemaSource: (any DatabaseSchemaSource)?
-    
+
     /// A description of this database connection.
     ///
     /// The returned string is based on the ``Configuration/label``
     /// of ``configuration``.
     public let description: String
-    
+
     public var debugDescription: String { "<Database: \(description)>" }
-    
+
     // MARK: - Database Information
-    
+
     /// The rowID of the most recently inserted row.
     ///
     /// If no row has ever been inserted using this database connection,
@@ -234,7 +234,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         SchedulingWatchdog.preconditionValidQueue(self)
         return sqlite3_last_insert_rowid(sqliteConnection)
     }
-    
+
     /// The number of rows modified, inserted or deleted by the most recent
     /// successful INSERT, UPDATE or DELETE statement.
     ///
@@ -243,7 +243,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         SchedulingWatchdog.preconditionValidQueue(self)
         return Int(sqlite3_changes(sqliteConnection))
     }
-    
+
     /// The total number of rows modified, inserted or deleted by all successful
     /// INSERT, UPDATE or DELETE statements since the database connection was
     /// opened.
@@ -253,7 +253,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         SchedulingWatchdog.preconditionValidQueue(self)
         return Int(sqlite3_total_changes(sqliteConnection))
     }
-    
+
     /// A Boolean value indicating whether the database connection is currently
     /// inside a transaction.
     ///
@@ -277,17 +277,17 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         if sqliteConnection == nil { return false } // Support for SerializedDatabase.deinit
         return sqlite3_get_autocommit(sqliteConnection) == 0
     }
-    
+
     /// The last error code.
     public var lastErrorCode: ResultCode { ResultCode(rawValue: sqlite3_errcode(sqliteConnection)) }
-    
+
     /// The last error message.
     public var lastErrorMessage: String? { String(cString: sqlite3_errmsg(sqliteConnection)) }
-    
+
     // MARK: - Internal properties
-    
+
     let path: String
-    
+
     /// Support for schema changes performed with ``DatabasePool``: each read
     /// access needs to clear the schema cache if the schema has been modified
     /// by the writer connection since the previous read. This property is reset
@@ -296,41 +296,40 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     /// DatabasePool writer connection and DatabaseQueue do not perform such
     /// automatic schema management: they won't clear their schema cache if an
     /// external connection modifies the schema.
-    /// 
+    ///
     /// See `clearSchemaCacheIfNeeded()`.
     var lastSchemaVersion: Int32?
-    
+
     /// The cache for the available database schemas (main, temp, attached databases).
     var schemaCache = SchemaCache()
-    
+
     /// The cache for statements managed by GRDB. It is distinct from
     /// `publicStatementCache` so that we do not mess with statement arguments
     /// set by the user.
     lazy var internalStatementCache = StatementCache(database: self)
-    
+
     /// The cache for statements managed by the user.
     lazy var publicStatementCache = StatementCache(database: self)
-    
+
     /// The database authorizer provides information about compiled
     /// database statements, and prevents the truncate optimization when
     /// row deletions are observed by transaction observers.
     lazy var authorizer = StatementAuthorizer(self)
-    
+
     /// The observation broker supports database observation and
     /// transaction observers.
     ///
     /// It is nil in read-only connections, because we do not report read-only
     /// transactions to transaction observers.
     private(set) var observationBroker: DatabaseObservationBroker?
-    
+
     /// The list of compile options used when building SQLite
     static func sqliteCompileOptions() throws -> Set<String> {
         try DatabaseQueue().inDatabase {
             try Set(String.fetchCursor($0, sql: "PRAGMA COMPILE_OPTIONS"))
         }
     }
-    
-    
+
     /// An integer equal to [`SQLITE_VERSION_NUMBER`](https://www.sqlite.org/c3ref/c_source_id.html).
     ///
     /// This property returns the result of `sqlite3_libversion_number()`.
@@ -344,41 +343,41 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     public static var sqliteLibVersionNumber: CInt {
         sqlite3_libversion_number()
     }
-    
+
     /// Whether the database region selected by statement execution is
     /// recorded into `selectedRegion` by `track(_:)`.
     ///
     /// To start recording the selected region, use `recordingSelection(_:_:)`.
     private(set) var isRecordingSelectedRegion = false
-    
+
     /// The database region selected by statement execution, when
     /// `isRecordingSelectedRegion` is true.
     var selectedRegion = DatabaseRegion()
-    
+
     /// Support for `checkForSuspensionViolation(from:)`
     /// This cache is never cleared: we assume journal mode never changes.
     var journalModeCache: String?
-    
+
     // MARK: - Suspension
-    
+
     struct Suspension {
         /// If true, the database is suspended and should not acquire any
         /// write lock in order to avoid the 0xDEAD10CC exception.
         var isSuspended: Bool
-        
+
         /// If true, the database access has been cancelled.
         var isCancelled: Bool
-        
+
         /// If true, the database throws an error when it is cancelled.
         var interruptsWhenCancelled: Bool
-        
+
         func checkCancellation() throws {
             if isCancelled, interruptsWhenCancelled {
                 throw CancellationError()
             }
         }
     }
-    
+
     /// Support for `checkForSuspensionViolation(from:)`
     let suspensionMutex = Mutex(Suspension(
         isSuspended: false,
@@ -386,15 +385,15 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         interruptsWhenCancelled: true))
     
     // MARK: - Transaction Date
-    
+
     /// Support for `checkForAbortedTransaction()`
     var isInsideTransactionBlock = false
-    
+
     enum AutocommitState {
         case off
         case on
     }
-    
+
     /// The state of the auto-commit mode, as left by the last
     /// executed statement.
     ///
@@ -402,7 +401,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     /// When you need to know if the database is currently in the auto-commit
     /// mode, always prefer ``isInsideTransaction``.
     var autocommitState = AutocommitState.on
-    
+
     /// The date of the current transaction, wrapped in a result that is an
     /// error if there was an error grabbing this date when the transaction
     /// started.
@@ -410,7 +409,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     /// Invariant: `transactionDateResult` is nil iff connection is not
     /// inside a transaction.
     var transactionDateResult: Result<Date, Error>?
-    
+
     /// The date of the current transaction.
     ///
     /// The returned date is constant at any point during a transaction. It is
@@ -429,7 +428,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     public var transactionDate: Date {
         get throws {
             SchedulingWatchdog.preconditionValidQueue(self)
-            
+
             // Check invariant: `transactionDateResult` is nil iff connection
             // is not inside a transaction.
             assert(isInsideTransaction || transactionDateResult == nil)
@@ -441,26 +440,26 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             }
         }
     }
-    
+
     // MARK: - Private properties
-    
+
     /// Support for ``Configuration/busyMode``.
     private var busyCallback: BusyCallback?
-    
+
     /// Support for ``trace(options:_:)``.
     private var trace: ((TraceEvent) -> Void)?
-    
+
     /// The registered custom SQL functions.
     private var functions: [DatabaseFunction.ID: DatabaseFunction] = [:]
-    
+
     /// The registered custom SQL collations.
     private var collations: [DatabaseCollation.ID: DatabaseCollation] = [:]
-    
+
     /// Support for `beginReadOnly()` and `endReadOnly()`.
     private var readOnlyDepth = 0
-    
+
     // MARK: - Initializer
-    
+
     init(
         path: String,
         description: String,
@@ -473,20 +472,20 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         self.configuration = configuration
         self.schemaSource = configuration.schemaSource
         self.path = path
-        
+
         // We do not report read-only transactions to transaction observers, so
         // don't bother installing the observation broker for read-only connections.
         if !configuration.readonly {
             observationBroker = DatabaseObservationBroker(self)
         }
     }
-    
+
     deinit {
         assert(sqliteConnection == nil)
     }
-    
+
     // MARK: - Database Opening
-    
+
     private static func openConnection(path: String, flags: CInt) throws -> SQLite.Handle {
         // See <https://www.sqlite.org/c3ref/open.html>
         do {
@@ -528,9 +527,9 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             try body(statement.pointer)
         }
     }
-    
+
     // MARK: - Database Setup
-    
+
     /// This method must be called after database initialization
     func setUp() throws {
         setupBusyMode()
@@ -541,29 +540,29 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         setupAuthorizer()
         observationBroker?.installCommitAndRollbackHooks()
         try activateExtendedCodes()
-        
+
         #if SQLITE_HAS_CODEC
-        try validateSQLCipher()
+            try validateSQLCipher()
         #endif
-        
+
         // Last step before we can start accessing the database.
         try configuration.setUp(self)
-        
+
         try validateFormat()
         configuration.SQLiteConnectionDidOpen?()
     }
-    
+
     /// Performs ``Configuration/JournalModeConfiguration/wal``.
     func setUpWALMode() throws {
         let journalMode = try String.fetchOne(self, sql: "PRAGMA journal_mode = WAL")
         guard journalMode == "wal" else {
             throw DatabaseError(message: "could not activate WAL Mode at path: \(path)")
         }
-        
+
         // https://www.sqlite.org/pragma.html#pragma_synchronous
         // > Many applications choose NORMAL when in WAL mode
         try execute(sql: "PRAGMA synchronous = NORMAL")
-        
+
         // Make sure a non-empty wal file exists.
         //
         // The presence of the wal file avoids an SQLITE_CANTOPEN (14)
@@ -587,7 +586,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             }
         }
     }
-    
+
     private func setupDoubleQuotedStringLiterals() {
         if configuration.acceptsDoubleQuotedStringLiterals {
             _enableDoubleQuotedStringLiterals(sqliteConnection)
@@ -595,14 +594,14 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             _disableDoubleQuotedStringLiterals(sqliteConnection)
         }
     }
-    
+
     private func setupForeignKeys() throws {
         // Foreign keys are disabled by default with SQLite3
         if configuration.foreignKeysEnabled {
             try execute(sql: "PRAGMA foreign_keys = ON")
         }
     }
-    
+
     private func setupBusyMode() {
         let busyMode = configuration.readonly
             ? configuration.readonlyBusyMode ?? configuration.busyMode
@@ -610,11 +609,11 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         switch busyMode {
         case .immediateError:
             break
-            
+
         case .timeout(let duration):
             let milliseconds = CInt(duration * 1000)
             sqlite3_busy_timeout(sqliteConnection, milliseconds)
-            
+
         case .callback(let callback):
             busyCallback = callback
             let dbPointer = Unmanaged.passUnretained(self).toOpaque()
@@ -628,7 +627,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
                 dbPointer)
         }
     }
-    
+
     private func setupDefaultFunctions() {
         add(function: .capitalize)
         add(function: .lowercase)
@@ -637,7 +636,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         add(function: .localizedLowercase)
         add(function: .localizedUppercase)
     }
-    
+
     private func setupDefaultCollations() {
         add(collation: .unicodeCompare)
         add(collation: .caseInsensitiveCompare)
@@ -645,7 +644,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         add(collation: .localizedCompare)
         add(collation: .localizedStandardCompare)
     }
-    
+
     private func setupAuthorizer() {
         // SQLite authorizer is set only once per database connection.
         //
@@ -656,7 +655,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         // - http://sqlite.1065341.n5.nabble.com/Issue-report-sqlite3-set-authorizer-triggers-error-4-516-SQLITE-ABORT-ROLLBACK-during-statement-itern-td107972.html
         authorizer.register()
     }
-    
+
     private func activateExtendedCodes() throws {
         if (configuration.SQLiteOpenFlags & 0x02000000 /* SQLITE_OPEN_EXRESCODE */) != 0 {
             // Nothing to do
@@ -667,7 +666,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             throw DatabaseError(resultCode: code, message: String(cString: sqlite3_errmsg(sqliteConnection)))
         }
     }
-    
+
     private func validateFormat() throws {
         // Users are surprised when they open a picture as a database and
         // see no error (https://github.com/groue/GRDB.swift/issues/54).
@@ -676,26 +675,26 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         // another passphrase.
         try makeStatement(sql: "SELECT * FROM sqlite_master LIMIT 1").makeCursor().next()
     }
-    
+
     // MARK: - Database Closing
-    
+
     /// Closes a connection with `sqlite3_close`. This method is intended for
     /// the public `close()` function. It may fail.
     func close() throws {
         SchedulingWatchdog.preconditionValidQueue(self)
-        
+
         guard let sqliteConnection else {
             // Already closed
             return
         }
-        
+
         configuration.SQLiteConnectionWillClose?(sqliteConnection)
-        
+
         // Finalize all cached statements since they would prevent
         // immediate connection closing.
         internalStatementCache.clear()
         publicStatementCache.clear()
-        
+
         // https://www.sqlite.org/c3ref/close.html
         // > If the database connection is associated with unfinalized prepared
         // > statements or unfinished sqlite3_backup objects then
@@ -717,31 +716,31 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
                     }
                 }
             }
-            
+
             throw DatabaseError(resultCode: code, message: lastErrorMessage)
         }
-        
+
         self.sqliteConnection = nil
         configuration.SQLiteConnectionDidClose?()
     }
-    
+
     /// Closes a connection with `sqlite3_close_v2`. This method is intended for
     /// deallocated connections.
     func close_v2() {
         SchedulingWatchdog.preconditionValidQueue(self)
-        
+
         guard let sqliteConnection else {
             // Already closed
             return
         }
-        
+
         configuration.SQLiteConnectionWillClose?(sqliteConnection)
-        
+
         // Finalize all cached statements since they would prevent
         // immediate connection closing.
         internalStatementCache.clear()
         publicStatementCache.clear()
-        
+
         // https://www.sqlite.org/c3ref/close.html
         // > If sqlite3_close_v2() is called with unfinalized prepared
         // > statements and/or unfinished sqlite3_backups, then the database
@@ -753,13 +752,13 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         // > languages that are garbage collected, and where the order in which
         // > destructors are called is arbitrary.
         handle = nil
-        
+
         self.sqliteConnection = nil
         configuration.SQLiteConnectionDidClose?()
     }
-    
+
     // MARK: - Limits
-    
+
     /// The maximum number of arguments accepted by an SQLite statement.
     ///
     /// For example, requests such as the one below must make sure the `ids`
@@ -779,9 +778,9 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     public var maximumStatementArgumentCount: Int {
         Int(sqlite3_limit(sqliteConnection, SQLITE_LIMIT_VARIABLE_NUMBER, -1))
     }
-    
+
     // MARK: - Functions
-    
+
     /// Adds or redefines a custom SQL function.
     ///
     /// When you want to add a function to all connections created by a
@@ -800,15 +799,15 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         functions[function.id] = function
         function.install(in: self)
     }
-    
+
     /// Removes a custom SQL function.
     public func remove(function: DatabaseFunction) {
         functions.removeValue(forKey: function.id)
         function.uninstall(in: self)
     }
-    
+
     // MARK: - Collations
-    
+
     /// Adds or redefines a collation.
     ///
     /// When you want to add a collation to all connections created by a
@@ -840,7 +839,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             fatalError(DatabaseError(resultCode: code, message: lastErrorMessage))
         }
     }
-    
+
     /// Removes a collation.
     public func remove(collation: DatabaseCollation) {
         collations.removeValue(forKey: collation.id)
@@ -850,9 +849,9 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             SQLITE_UTF8,
             nil, nil, nil)
     }
-    
+
     // MARK: - Read-Only Access
-    
+
     /// MUST be balanced with `endReadOnly()`.
     func beginReadOnly() throws {
         if configuration.readonly { return }
@@ -872,7 +871,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         }
         readOnlyDepth += 1
     }
-    
+
     /// MUST balance `beginReadOnly()`.
     func endReadOnly() throws {
         if configuration.readonly { return }
@@ -891,7 +890,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             }
         }
     }
-    
+
     /// Executes read-only database operations, and returns their result
     /// after they have finished executing.
     ///
@@ -926,15 +925,15 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             execute: value,
             finally: endReadOnly)
     }
-    
+
     /// Returns whether database connection is read-only (due to
     /// `SQLITE_OPEN_READONLY` or `PRAGMA query_only=1`).
     var isReadOnly: Bool {
         readOnlyDepth > 0 || configuration.readonly
     }
-    
+
     // MARK: - Database Observation
-    
+
     /// Reports the database region to ``ValueObservation``.
     ///
     /// Calling this method does not fetch any database values. It just
@@ -969,7 +968,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             try selectedRegion.formUnion(region().databaseRegion(self))
         }
     }
-    
+
     /// Notifies that some changes were performed in the provided
     /// database region.
     ///
@@ -1024,11 +1023,11 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
                 // Use canonical table names for case insensitivity of the input.
                 .canonicalTables(self)
                 .impactfulEventKinds(self)
-            
+
             try observationBroker.notifyChanges(withEventsOfKind: eventKinds)
         }
     }
-    
+
     /// Extends the `region` argument with the database region selected by all
     /// statements executed by the closure, and all regions explicitly tracked
     /// with the ``registerAccess(to:)`` method.
@@ -1058,7 +1057,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         if region.isFullDatabase {
             return try block()
         }
-        
+
         let oldFlag = self.isRecordingSelectedRegion
         let oldRegion = self.selectedRegion
         isRecordingSelectedRegion = true
@@ -1074,9 +1073,9 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         }
         return try block()
     }
-    
+
     // MARK: - Trace
-    
+
     /// Registers a tracing function.
     ///
     /// For example:
@@ -1111,12 +1110,12 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     public func trace(options: TracingOptions = .statement, _ trace: ((TraceEvent) -> Void)? = nil) {
         SchedulingWatchdog.preconditionValidQueue(self)
         self.trace = trace
-        
+
         if options.isEmpty || trace == nil {
             sqlite3_trace_v2(sqliteConnection, 0, nil, nil)
             return
         }
-        
+
         let dbPointer = Unmanaged.passUnretained(self).toOpaque()
         sqlite3_trace_v2(sqliteConnection, CUnsignedInt(bitPattern: options.rawValue), { (mask, dbPointer, p, x) in
             let db = Unmanaged<Database>.fromOpaque(dbPointer!).takeUnretainedValue()
@@ -1124,7 +1123,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             return SQLITE_OK
         }, dbPointer)
     }
-    
+
     // Precondition: configuration.trace != nil
     private func trace_v2(
         _ mask: CInt,
@@ -1133,7 +1132,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         _ sqlite3_expanded_sql: @escaping @convention(c) (OpaquePointer?) -> UnsafeMutablePointer<CChar>?)
     {
         guard let trace else { return }
-        
+
         switch mask {
         case SQLITE_TRACE_STMT:
             if let sqliteStatement = p, let unexpandedSQL = x {
@@ -1144,6 +1143,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
                     publicStatementArguments: configuration.publicStatementArguments)
                 trace(TraceEvent.statement(statement))
             }
+
         case SQLITE_TRACE_PROFILE:
             if let sqliteStatement = p, let durationP = x?.assumingMemoryBound(to: Int64.self) {
                 let statement = TraceEvent.Statement(
@@ -1152,16 +1152,17 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
                     sqlite3_expanded_sql: sqlite3_expanded_sql,
                     publicStatementArguments: configuration.publicStatementArguments)
                 let duration = TimeInterval(durationP.pointee) / 1.0e9
-                
+
                 trace(TraceEvent.profile(statement: statement, duration: duration))
             }
+
         default:
             break
         }
     }
-    
+
     // MARK: - WAL Checkpoints
-    
+
     /// Runs a WAL checkpoint.
     ///
     /// Related SQLite documentation:
@@ -1185,24 +1186,26 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         switch code {
         case SQLITE_OK:
             return (walFrameCount: Int(walFrameCount), checkpointedFrameCount: Int(checkpointedFrameCount))
+
         case SQLITE_MISUSE:
             throw DatabaseError(resultCode: code)
+
         default:
             throw DatabaseError(resultCode: code, message: lastErrorMessage)
         }
     }
-    
+
     // MARK: - Interrupt
-    
+
     // See <https://www.sqlite.org/c3ref/interrupt.html>
     func interrupt() {
         if let sqliteConnection {
             sqlite3_interrupt(sqliteConnection)
         }
     }
-    
+
     // MARK: - Database Suspension
-    
+
     /// When this notification is posted, databases which were opened with the
     /// ``Configuration/observesSuspensionNotifications`` configuration flag
     /// are suspended.
@@ -1216,14 +1219,14 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     /// See <doc:DatabaseSharing#How-to-limit-the-0xDEAD10CC-exception> for
     /// more information.
     public static let suspendNotification = Notification.Name("GRDB.Database.Suspend")
-    
+
     /// When this notification is posted, databases which were opened with the
     /// ``Configuration/observesSuspensionNotifications`` configuration flag
     /// are resumed.
     ///
     /// - note: [**🔥 EXPERIMENTAL**](https://github.com/groue/GRDB.swift/blob/master/README.md#what-are-experimental-features)
     public static let resumeNotification = Notification.Name("GRDB.Database.Resume")
-    
+
     /// Suspends the database. A suspended database prevents database locks in
     /// order to avoid the [`0xdead10cc`
     /// exception](https://developer.apple.com/documentation/xcode/understanding-the-exception-types-in-a-crash-report).
@@ -1241,11 +1244,11 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             if suspension.isSuspended {
                 return false
             }
-            
+
             suspension.isSuspended = true
             return true
         }
-        
+
         if needsInterrupt {
             // Interrupting the database can trigger an SQLITE_INTERRUPT
             // error which may itself abort a transaction and
@@ -1258,7 +1261,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             interrupt()
         }
     }
-    
+
     /// Resumes the database. A resumed database stops preventing database locks
     /// in order to avoid the [`0xdead10cc`
     /// exception](https://developer.apple.com/documentation/xcode/understanding-the-exception-types-in-a-crash-report).
@@ -1271,7 +1274,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             $0.isSuspended = false
         }
     }
-    
+
     /// Returns a closure that cancels the current database access.
     /// Most statements will throw `CancellationError`, until `uncancel()`
     /// is called.
@@ -1281,17 +1284,17 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             var sqliteConnection: SQLiteConnection?
         }
         let connection = Connection(sqliteConnection: sqliteConnection)
-        
+
         return { [suspensionMutex, connection] in
             let needsInterrupt = suspensionMutex.withLock { suspension in
                 if suspension.isCancelled {
                     return false
                 }
-                
+
                 suspension.isCancelled = true
                 return suspension.interruptsWhenCancelled
             }
-            
+
             if needsInterrupt {
                 if let sqliteConnection = connection.sqliteConnection {
                     sqlite3_interrupt(sqliteConnection)
@@ -1299,14 +1302,14 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             }
         }
     }
-    
+
     /// Undo `cancel()`.
     func uncancel() {
         suspensionMutex.withLock {
             $0.isCancelled = false
         }
     }
-    
+
     /// Within the given closure, Task cancellation does not interrupt
     /// database accesses.
     func ignoringCancellation<T>(_ value: () throws -> T) rethrows -> T {
@@ -1315,16 +1318,16 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             $0.interruptsWhenCancelled = false
             return previous
         }
-        
+
         defer {
             suspensionMutex.withLock {
                 $0.interruptsWhenCancelled = previous
             }
         }
-        
+
         return try value()
     }
-    
+
     /// Returns the result of `value`. If `value` throws an interruption
     /// error, it is retried a second time.
     func ignoringInterruption<T>(_ value: () throws -> T) rethrows -> T {
@@ -1344,18 +1347,18 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             // To workaround this bug, we must leave the interrupted state
             // before retrying:
             resetAllPreparedStatements()
-            
+
             // Retry
             return try value()
         }
     }
-    
+
     /// Support for `checkForSuspensionViolation(from:)`
     private func journalMode() throws -> String {
         if let journalMode = journalModeCache {
             return journalMode
         }
-        
+
         // Don't return String.fetchOne(self, sql: "PRAGMA journal_mode"), so
         // that we don't create an infinite loop in checkForSuspensionViolation(from:)
         let sql = "PRAGMA journal_mode"
@@ -1369,7 +1372,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         journalModeCache = journalMode
         return journalMode
     }
-    
+
     /// Prevents a statement from running, if the database is suspended, or
     /// if the current database access is cancelled by Task cancellation.
     ///
@@ -1399,35 +1402,35 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         if statement.transactionEffect == .rollbackTransaction {
             return
         }
-        
+
         // Commits when read-only are just like rollbacks above.
         if statement.transactionEffect == .commitTransaction && isReadOnly {
             return
         }
-        
+
         // Suspension should not prevent adjusting the read-only mode.
         // See <https://github.com/groue/GRDB.swift/issues/1715>.
         if statement.isQueryOnlyPragma {
             return
         }
-        
+
         // How should we interrupt the statement?
         enum Interrupt {
             case abort  // Rollback and throw SQLITE_ABORT
             case cancel // Throw CancellationError
         }
-        
+
         let interrupt: Interrupt? = try suspensionMutex.withLock { suspension in
             // Check for cancellation first, so that the only error that
             // a user sees when a Task is cancelled is CancellationError.
             if suspension.isCancelled, suspension.interruptsWhenCancelled {
                 return .cancel
             }
-            
+
             guard suspension.isSuspended else {
                 return nil
             }
-            
+
             if try journalMode() == "wal" && statement.isReadonly {
                 // In WAL mode, accept read-only statements:
                 // - SELECT ...
@@ -1438,7 +1441,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
                 // - BEGIN IMMEDIATE TRANSACTION
                 return nil
             }
-            
+
             if statement.releasesDatabaseLock {
                 // Accept statements that release locks:
                 // - COMMIT
@@ -1447,23 +1450,23 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
                 // - RELEASE SAVEPOINT
                 return nil
             }
-            
+
             // Assume statement can acquire a write lock: abort.
             return .abort
         }
-        
+
         switch interrupt {
         case nil:
             break
-            
+
         case .cancel:
             throw CancellationError()
-            
+
         case .abort:
             // Attempt to release a possible lock with ROLLBACK,
             // as explained in Database.suspend().
             try? rollback()
-            
+
             throw DatabaseError(
                 resultCode: .SQLITE_ABORT,
                 message: "Database is suspended",
@@ -1472,9 +1475,9 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
                 publicStatementArguments: configuration.publicStatementArguments)
         }
     }
-    
+
     // MARK: - Transactions & Savepoint
-    
+
     /// Throws `SQLITE_ABORT` if called from a transaction-wrapping method and
     /// transaction has been aborted (for example, by `sqlite3_interrupt`, or an
     /// `ON CONFLICT ROLLBACK` clause).
@@ -1508,7 +1511,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
                 publicStatementArguments: configuration.publicStatementArguments)
         }
     }
-    
+
     /// Wraps database operations inside a database transaction.
     ///
     /// For example:
@@ -1543,14 +1546,14 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     public func inTransaction(_ kind: TransactionKind? = nil, _ operations: () throws -> TransactionCompletion) throws {
         // Begin transaction
         try beginTransaction(kind)
-        
+
         // Support for `checkForAbortedTransaction()`.
         let wasInsideTransactionBlock = isInsideTransactionBlock
         isInsideTransactionBlock = true
         defer {
             isInsideTransactionBlock = wasInsideTransactionBlock
         }
-        
+
         // Now that transaction has begun, we'll rollback in case of error.
         // But we'll throw the first caught error, so that user knows
         // what happened.
@@ -1563,14 +1566,15 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
                 // In case of aborted transaction, throw SQLITE_ABORT instead
                 // of the generic SQLITE_ERROR "cannot commit - no transaction is active"
                 try checkForAbortedTransaction()
-                
+
                 // Leave transaction block now, so that transaction observers
                 // can execute statements without getting errors from
                 // checkForAbortedTransaction().
                 isInsideTransactionBlock = wasInsideTransactionBlock
-                
+
                 try commit()
                 needsRollback = false
+
             case .rollback:
                 needsRollback = true
             }
@@ -1578,7 +1582,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             firstError = error
             needsRollback = true
         }
-        
+
         if needsRollback {
             do {
                 try rollback()
@@ -1588,12 +1592,12 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
                 }
             }
         }
-        
+
         if let firstError {
             throw firstError
         }
     }
-    
+
     /// Runs the block with an isolation level equal or greater than
     /// snapshot isolation.
     ///
@@ -1627,7 +1631,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             return result!
         }
     }
-    
+
     /// Wraps database operations inside a savepoint.
     ///
     /// For example:
@@ -1678,7 +1682,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             try inTransaction { try operations() }
             return
         }
-        
+
         // Begin savepoint
         //
         // We use a single name for savepoints because there is no need
@@ -1686,14 +1690,14 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         // with raw SQL queries, but let's assume that it is unlikely that
         // the user uses "grdb" as a savepoint name.
         try execute(sql: "SAVEPOINT grdb")
-        
+
         // Support for `checkForAbortedTransaction()`.
         let wasInsideTransactionBlock = isInsideTransactionBlock
         isInsideTransactionBlock = true
         defer {
             isInsideTransactionBlock = wasInsideTransactionBlock
         }
-        
+
         // Now that savepoint has begun, we'll rollback in case of error.
         // But we'll throw the first caught error, so that user knows
         // what happened.
@@ -1706,15 +1710,16 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
                 // In case of aborted transaction, throw SQLITE_ABORT instead
                 // of the generic SQLITE_ERROR "cannot commit - no transaction is active"
                 try checkForAbortedTransaction()
-                
+
                 // Leave transaction block now, so that transaction observers
                 // can execute statements without getting errors from
                 // checkForAbortedTransaction().
                 isInsideTransactionBlock = wasInsideTransactionBlock
-                
+
                 try execute(sql: "RELEASE SAVEPOINT grdb")
                 assert(sqlite3_get_autocommit(sqliteConnection) == 0)
                 needsRollback = false
+
             case .rollback:
                 needsRollback = true
             }
@@ -1722,7 +1727,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             firstError = error
             needsRollback = true
         }
-        
+
         if needsRollback {
             do {
                 // Rollback, and release the savepoint.
@@ -1736,12 +1741,12 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
                 }
             }
         }
-        
+
         if let firstError {
             throw firstError
         }
     }
-    
+
     /// Begins a database transaction.
     ///
     /// Related SQLite documentation: <https://www.sqlite.org/lang_transaction.html>
@@ -1766,7 +1771,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         try execute(sql: "BEGIN \(kind.rawValue) TRANSACTION")
         assert(sqlite3_get_autocommit(sqliteConnection) == 0)
     }
-    
+
     /// Rolls back a database transaction.
     ///
     /// Related SQLite documentation: <https://www.sqlite.org/lang_transaction.html>
@@ -1826,7 +1831,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         }
         assert(!isInsideTransaction)
     }
-    
+
     /// Commits a database transaction.
     ///
     /// Related SQLite documentation: <https://www.sqlite.org/lang_transaction.html>
@@ -1836,7 +1841,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         try execute(sql: "COMMIT TRANSACTION")
         assert(sqlite3_get_autocommit(sqliteConnection) != 0)
     }
-    
+
     /// Resets all prepared statements.
     ///
     /// This method helps clear the interrupted state, as a workaround
@@ -1849,9 +1854,9 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             stmt = sqlite3_next_stmt(sqliteConnection, stmt)
         }
     }
-    
+
     // MARK: - Memory Management
-    
+
     /// Frees as much memory as possible.
     public func releaseMemory() {
         SchedulingWatchdog.preconditionValidQueue(self)
@@ -1862,19 +1867,19 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         internalStatementCache.clear()
         publicStatementCache.clear()
     }
-    
+
     // MARK: - Erasing
-    
+
     func erase() throws {
         #if SQLITE_HAS_CODEC
-        try dropAllDatabaseObjects()
+            try dropAllDatabaseObjects()
         #else
-        try DatabaseQueue().backup(to: self)
+            try DatabaseQueue().backup(to: self)
         #endif
     }
-    
+
     // MARK: - Backup
-    
+
     /// Copies the database contents into another database.
     ///
     /// The `backup` method blocks the current thread until the destination
@@ -1932,7 +1937,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             pagesPerStep: pagesPerStep,
             afterBackupStep: progress)
     }
-    
+
     func backupInternal(
         to destDb: Database,
         pagesPerStep: CInt = -1,
@@ -1946,9 +1951,9 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         guard Int(bitPattern: backup) != Int(SQLITE_ERROR) else {
             throw DatabaseError()
         }
-        
+
         afterBackupInit?()
-        
+
         do {
             backupLoop: while true {
                 let rc = sqlite3_backup_step(backup, pagesPerStep)
@@ -1962,8 +1967,10 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
                 case SQLITE_DONE:
                     try? afterBackupStep?(progress)
                     break backupLoop
+
                 case SQLITE_OK:
                     try afterBackupStep?(progress)
+
                 case let code:
                     throw DatabaseError(resultCode: code, message: destDb.lastErrorMessage)
                 }
@@ -1972,14 +1979,15 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             sqlite3_backup_finish(backup)
             throw error
         }
-        
+
         switch sqlite3_backup_finish(backup) {
         case SQLITE_OK:
             break
+
         case let code:
             throw DatabaseError(resultCode: code, message: destDb.lastErrorMessage)
         }
-        
+
         // The schema of the destination database has changed:
         destDb.clearSchemaCache()
     }
@@ -2019,12 +2027,12 @@ extension Database {
 }
 
 extension Database {
-    
+
     // MARK: - Database-Related Types
-    
+
     /// See ``BusyMode`` and <https://www.sqlite.org/c3ref/busy_handler.html>
     public typealias BusyCallback = @Sendable (_ numberOfTries: Int) -> Bool
-    
+
     /// When there are several connections to a database, a connection may try
     /// to access the database while it is locked by another connection.
     ///
@@ -2056,34 +2064,34 @@ extension Database {
         /// The `SQLITE_BUSY` error is immediately returned to the connection
         /// that tries to access the locked database.
         case immediateError
-        
+
         /// The `SQLITE_BUSY` error will be returned only if the database
         /// remains locked for more than the specified duration (in seconds).
         case timeout(TimeInterval)
-        
+
         /// A custom callback that is called when a database is locked.
         ///
         /// Related SQLite documentation: <https://www.sqlite.org/c3ref/busy_handler.html>
         case callback(BusyCallback)
     }
-    
+
     /// The available checkpoint modes.
     ///
     /// Related SQLite documentation: <https://www.sqlite.org/c3ref/wal_checkpoint_v2.html>
     public enum CheckpointMode: CInt, Sendable {
         /// The `SQLITE_CHECKPOINT_PASSIVE` mode.
         case passive = 0
-        
+
         /// The `SQLITE_CHECKPOINT_FULL` mode.
         case full = 1
-        
+
         /// The `SQLITE_CHECKPOINT_RESTART` mode.
         case restart = 2
-        
+
         /// The `SQLITE_CHECKPOINT_TRUNCATE` mode.
         case truncate = 3
     }
-    
+
     /// The name of a string comparison function used by SQLite.
     ///
     /// Related SQLite documentation:
@@ -2091,22 +2099,22 @@ extension Database {
     /// - <https://www.sqlite.org/datatype3.html#collation>
     public struct CollationName: RawRepresentable, Hashable, Sendable {
         public let rawValue: String
-        
+
         /// Creates a collation name.
         public init(rawValue: String) {
             self.rawValue = rawValue
         }
-        
+
         /// The `BINARY` built-in SQL collation.
         public static let binary = CollationName(rawValue: "BINARY")
-        
+
         /// The `NOCASE` built-in SQL collation.
         public static let nocase = CollationName(rawValue: "NOCASE")
-        
+
         /// The `RTRIM` built-in SQL collation.
         public static let rtrim = CollationName(rawValue: "RTRIM")
     }
-    
+
     /// An SQL column type.
     ///
     /// You use column types when you modify the database schema. For example:
@@ -2129,15 +2137,15 @@ extension Database {
     public struct ColumnType: RawRepresentable, Hashable, Sendable {
         /// The SQL for the column type (`"TEXT"`, `"BLOB"`, etc.)
         public let rawValue: String
-        
+
         /// Creates an SQL column type.
         public init(rawValue: String) {
             self.rawValue = rawValue
         }
-        
+
         /// The `TEXT` column type.
         public static let text = ColumnType(rawValue: "TEXT")
-        
+
         /// The `TEXT` column type, suitable for JSON columns.
         ///
         /// SQLite JSON functions and operators are
@@ -2145,78 +2153,78 @@ extension Database {
         /// to throw errors if any of their arguments are binary blobs.
         /// That's the reason why it is recommended to store JSON as text.
         public static let jsonText = ColumnType(rawValue: "TEXT")
-        
+
         /// The `BLOB` column type, suitable for JSONB columns.
         public static let jsonb = ColumnType(rawValue: "BLOB")
-        
+
         /// The `INTEGER` column type.
         public static let integer = ColumnType(rawValue: "INTEGER")
-        
+
         /// The `DOUBLE` column type.
         public static let double = ColumnType(rawValue: "DOUBLE")
-        
+
         /// The `REAL` column type.
         public static let real = ColumnType(rawValue: "REAL")
 
         /// The `NUMERIC` column type.
         public static let numeric = ColumnType(rawValue: "NUMERIC")
-        
+
         /// The `BOOLEAN` column type.
         public static let boolean = ColumnType(rawValue: "BOOLEAN")
-        
+
         /// The `BLOB` column type.
         public static let blob = ColumnType(rawValue: "BLOB")
-        
+
         /// The `DATE` column type.
         public static let date = ColumnType(rawValue: "DATE")
-        
+
         /// The `DATETIME` column type.
         public static let datetime = ColumnType(rawValue: "DATETIME")
-        
+
         /// The `ANY` column type.
         public static let any = ColumnType(rawValue: "ANY")
     }
-    
+
     /// An SQLite conflict resolution.
     ///
     /// Related SQLite documentation: <https://www.sqlite.org/lang_conflict.html>
     public enum ConflictResolution: String, Sendable {
         /// The `ROLLBACK` conflict resolution.
         case rollback = "ROLLBACK"
-        
+
         /// The `ABORT` conflict resolution.
         case abort = "ABORT"
-        
+
         /// The `FAIL` conflict resolution.
         case fail = "FAIL"
-        
+
         /// The `IGNORE` conflict resolution.
         case ignore = "IGNORE"
-        
+
         /// The `REPLACE` conflict resolution.
         case replace = "REPLACE"
     }
-    
+
     /// A foreign key action.
     ///
     /// Related SQLite documentation: <https://www.sqlite.org/foreignkeys.html>
     public enum ForeignKeyAction: String, Sendable {
         /// The `CASCADE` foreign key action.
         case cascade = "CASCADE"
-        
+
         /// The `RESTRICT` foreign key action.
         case restrict = "RESTRICT"
-        
+
         /// The `SET NULL` foreign key action.
         case setNull = "SET NULL"
-        
+
         /// The `SET DEFAULT` foreign key action.
         case setDefault = "SET DEFAULT"
     }
-    
+
     /// An error log function that takes an error code and message.
     public typealias LogErrorFunction = @Sendable (_ resultCode: ResultCode, _ message: String) -> Void
-    
+
     /// An SQLite storage class.
     ///
     /// For more information, see
@@ -2224,25 +2232,25 @@ extension Database {
     public struct StorageClass: RawRepresentable, Hashable, Sendable {
         /// The SQL for the storage class (`"INTEGER"`, `"REAL"`, etc.)
         public let rawValue: String
-        
+
         /// Creates an SQL storage class.
         public init(rawValue: String) {
             self.rawValue = rawValue
         }
-        
+
         /// The `INTEGER` storage class.
         public static let integer = StorageClass(rawValue: "INTEGER")
-        
+
         /// The `REAL` storage class.
         public static let real = StorageClass(rawValue: "REAL")
-        
+
         /// The `TEXT` storage class.
         public static let text = StorageClass(rawValue: "TEXT")
-        
+
         /// The `BLOB` storage class.
         public static let blob = StorageClass(rawValue: "BLOB")
     }
-    
+
     /// An option for the SQLite tracing feature.
     ///
     /// You use `TracingOptions` with the `Database`
@@ -2252,30 +2260,30 @@ extension Database {
     public struct TracingOptions: OptionSet, Sendable {
         /// The raw trace event code.
         public let rawValue: CInt
-        
+
         /// Creates a `TracingOptions` from a raw trace event code.
         public init(rawValue: CInt) {
             self.rawValue = rawValue
         }
-        
+
         /// The option that reports executed statements.
         ///
         /// Trace event code: `SQLITE_TRACE_STMT`.
         public static let statement = TracingOptions(rawValue: SQLITE_TRACE_STMT)
-        
+
         /// The option that reports executed statements and the estimated
         /// duration that the statement took to run.
         ///
         /// Trace event code: `SQLITE_TRACE_PROFILE`.
         public static let profile = TracingOptions(rawValue: SQLITE_TRACE_PROFILE)
     }
-    
+
     /// A trace event.
     ///
     /// You get instances of `TraceEvent` from the `Database`
     /// ``Database/trace(options:_:)`` method.
     public enum TraceEvent: CustomStringConvertible {
-        
+
         /// Information about an executed statement.
         public struct Statement: CustomStringConvertible {
             var sqliteStatement: SQLiteStatement
@@ -2298,7 +2306,7 @@ extension Database {
                     return String(cString: sqlite3_sql(sqliteStatement)).trimmedSQLStatement
                 }
             }
-            
+
             /// The executed SQL, where bound parameters are expanded.
             ///
             /// For example:
@@ -2321,7 +2329,7 @@ extension Database {
                 defer { sqlite3_free(cString) }
                 return String(cString: cString).trimmedSQLStatement
             }
-            
+
             public var description: String {
                 if publicStatementArguments {
                     return expandedSQL
@@ -2330,15 +2338,15 @@ extension Database {
                 }
             }
         }
-        
+
         /// An event reported by the
         /// ``Database/TracingOptions/statement`` option.
         case statement(Statement)
-        
+
         /// An event reported by the
         /// ``Database/TracingOptions/profile`` option.
         case profile(statement: Statement, duration: TimeInterval)
-        
+
         /// A description of the trace event.
         ///
         /// For example:
@@ -2357,7 +2365,7 @@ extension Database {
                 return "\(durationString)s \(statement)"
             }
         }
-        
+
         /// A description of the trace event, where bound parameters
         /// are expanded.
         ///
@@ -2382,7 +2390,7 @@ extension Database {
             }
         }
     }
-    
+
     /// A transaction commit, or rollback.
     ///
     /// Related SQLite documentation: <https://www.sqlite.org/lang_transaction.html>.
@@ -2391,21 +2399,21 @@ extension Database {
         case commit
         case rollback
     }
-    
+
     /// A transaction kind.
     ///
     /// Related SQLite documentation: <https://www.sqlite.org/lang_transaction.html>.
     public enum TransactionKind: String, Sendable {
         /// The `DEFERRED` transaction kind.
         case deferred = "DEFERRED"
-        
+
         /// The `IMMEDIATE` transaction kind.
         case immediate = "IMMEDIATE"
-        
+
         /// The `EXCLUSIVE` transaction kind.
         case exclusive = "EXCLUSIVE"
     }
-    
+
     /// An SQLite threading mode. See <https://www.sqlite.org/threadsafe.html>.
     ///
     /// - Note: Only the multi-thread mode (`SQLITE_OPEN_NOMUTEX`) is currently
@@ -2415,13 +2423,15 @@ extension Database {
         case `default`
         case multiThread
         case serialized
-        
+
         var SQLiteOpenFlags: CInt {
             switch self {
             case .`default`:
                 return 0
+
             case .multiThread:
                 return SQLITE_OPEN_NOMUTEX
+
             case .serialized:
                 return SQLITE_OPEN_FULLMUTEX
             }

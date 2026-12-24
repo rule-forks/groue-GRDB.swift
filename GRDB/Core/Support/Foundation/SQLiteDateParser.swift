@@ -12,42 +12,42 @@ struct SQLiteDateParser {
             components(cString: cString, length: strlen(cString))
         }
     }
-    
+
     @usableFromInline
     func components(cString: UnsafePointer<CChar>, length: Int) -> DatabaseDateComponents? {
         assert(strlen(cString) == length)
-        
+
         // "HH:MM" is the shortest valid string
         guard length >= 5 else { return nil }
-        
+
         // "YYYY-..." -> datetime
         if cString[4] == UInt8(ascii: "-") {
             var components = DateComponents()
             var parser = Parser(cString: cString, length: length)
             guard let format = parseDatetimeFormat(parser: &parser, into: &components),
-                  parser.length == 0
+                parser.length == 0
             else {
                 return nil
             }
             return DatabaseDateComponents(components, format: format)
         }
-        
+
         // "HH-:..." -> time
         if cString[2] == UInt8(ascii: ":") {
             var components = DateComponents()
             var parser = Parser(cString: cString, length: length)
             guard let format = parseTimeFormat(parser: &parser, into: &components),
-                  parser.length == 0
+                parser.length == 0
             else {
                 return nil
             }
             return DatabaseDateComponents(components, format: format)
         }
-        
+
         // Invalid
         return nil
     }
-    
+
     // - YYYY-MM-DD
     // - YYYY-MM-DD HH:MM
     // - YYYY-MM-DD HH:MM:SS
@@ -61,22 +61,22 @@ struct SQLiteDateParser {
     -> DatabaseDateComponents.Format?
     {
         guard let year = parser.parseNNNN(),
-              parser.parse("-"),
-              let month = parser.parseNN(),
-              parser.parse("-"),
-              let day = parser.parseNN()
+            parser.parse("-"),
+            let month = parser.parseNN(),
+            parser.parse("-"),
+            let day = parser.parseNN()
         else { return nil }
-        
+
         components.year = year
         components.month = month
         components.day = day
         if parser.length == 0 { return .YMD }
-        
+
         guard parser.parse(" ") || parser.parse("T")
         else {
             return nil
         }
-        
+
         switch parseTimeFormat(parser: &parser, into: &components) {
         case .HM: return .YMD_HM
         case .HMS: return .YMD_HMS
@@ -84,7 +84,7 @@ struct SQLiteDateParser {
         default: return nil
         }
     }
-    
+
     // - HH:MM
     // - HH:MM:SS
     // - HH:MM:SS.SSS
@@ -94,23 +94,23 @@ struct SQLiteDateParser {
     -> DatabaseDateComponents.Format?
     {
         guard let hour = parser.parseNN(),
-              parser.parse(":"),
-              let minute = parser.parseNN()
+            parser.parse(":"),
+            let minute = parser.parseNN()
         else { return nil }
-        
+
         components.hour = hour
         components.minute = minute
         if parser.length == 0 || parseTimeZone(parser: &parser, into: &components) { return .HM }
-        
+
         guard parser.parse(":"),
-              let second = parser.parseNN()
+            let second = parser.parseNN()
         else { return nil }
-        
+
         components.second = second
         if parser.length == 0 || parseTimeZone(parser: &parser, into: &components) { return .HMS }
-        
+
         guard parser.parse(".") else { return nil }
-        
+
         // Parse one to three digits
         // Rationale: https://github.com/groue/GRDB.swift/pull/362
         var nanosecond = 0
@@ -130,7 +130,7 @@ struct SQLiteDateParser {
         _ = parseTimeZone(parser: &parser, into: &components)
         return .HMSS
     }
-    
+
     private func parseTimeZone(
         parser: inout Parser,
         into components: inout DateComponents)
@@ -140,37 +140,37 @@ struct SQLiteDateParser {
             components.timeZone = TimeZone(secondsFromGMT: 0)
             return true
         }
-        
+
         if parser.parse("+"),
-           let hour = parser.parseNN(),
-           parser.parse(":"),
-           let minute = parser.parseNN()
+            let hour = parser.parseNN(),
+            parser.parse(":"),
+            let minute = parser.parseNN()
         {
             components.timeZone = TimeZone(secondsFromGMT: hour * 3600 + minute * 60)
             return true
         }
-        
+
         if parser.parse("-"),
-           let hour = parser.parseNN(),
-           parser.parse(":"),
-           let minute = parser.parseNN()
+            let hour = parser.parseNN(),
+            parser.parse(":"),
+            let minute = parser.parseNN()
         {
             components.timeZone = TimeZone(secondsFromGMT: -(hour * 3600 + minute * 60))
             return true
         }
-        
+
         return false
     }
-    
+
     private struct Parser {
         var cString: UnsafePointer<CChar>
         var length: Int
-        
+
         private mutating func shift() {
             cString += 1
             length -= 1
         }
-        
+
         mutating func parse(_ scalar: Unicode.Scalar) -> Bool {
             guard length > 0, cString[0] == UInt8(ascii: scalar) else {
                 return false
@@ -178,7 +178,7 @@ struct SQLiteDateParser {
             shift()
             return true
         }
-        
+
         mutating func parseDigit() -> Int? {
             guard length > 0 else {
                 return nil
@@ -191,7 +191,7 @@ struct SQLiteDateParser {
             shift()
             return Int(digit)
         }
-        
+
         mutating func parseDigit(into number: inout Int) -> Bool {
             guard let digit = parseDigit() else {
                 return false
@@ -199,7 +199,7 @@ struct SQLiteDateParser {
             number = number * 10 + digit
             return true
         }
-        
+
         mutating func parseNNNN() -> Int? {
             var number = 0
             guard parseDigit(into: &number)
@@ -212,7 +212,7 @@ struct SQLiteDateParser {
             }
             return number
         }
-        
+
         mutating func parseNN() -> Int? {
             var number = 0
             guard parseDigit(into: &number)

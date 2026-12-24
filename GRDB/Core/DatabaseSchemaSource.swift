@@ -209,7 +209,7 @@ where Source1: DatabaseSchemaSource,
 {
     var first: Source1
     var second: Source2
-    
+
     func columnsForPrimaryKey(_ db: Database, inView view: DatabaseObjectID) throws -> [String]? {
         if let result = try first.columnsForPrimaryKey(db, inView: view) { return result }
         if let result = try second.columnsForPrimaryKey(db, inView: view) { return result }

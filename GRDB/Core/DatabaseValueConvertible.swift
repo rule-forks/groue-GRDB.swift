@@ -38,7 +38,7 @@ import Foundation
 public protocol DatabaseValueConvertible: SQLExpressible, StatementBinding {
     /// A database value.
     var databaseValue: DatabaseValue { get }
-    
+
     /// Creates an instance with the specified database value.
     ///
     /// If there is no value of the type that corresponds with the specified
@@ -54,20 +54,20 @@ public protocol DatabaseValueConvertible: SQLExpressible, StatementBinding {
     /// - parameter dbValue: A DatabaseValue.
     /// - returns: A decoded value, or, if decoding is impossible, nil.
     static func fromDatabaseValue(_ dbValue: DatabaseValue) -> Self?
-    
+
     /// Creates an instance from a missing column, if possible.
     ///
     /// - warning: Do not customize the default implementation.
     ///
     /// - returns: A decoded value, or, if decoding is impossible, nil.
     static func fromMissingColumn() -> Self?
-    
+
     /// Returns the `JSONDecoder` that decodes the value.
     ///
-    /// This method is intended for ``DatabaseValueConvertible`` types that 
+    /// This method is intended for ``DatabaseValueConvertible`` types that
     /// also conform to the standard `Decodable` protocol.
     static func databaseJSONDecoder() -> JSONDecoder
-    
+
     /// Returns the `JSONEncoder` that encodes the value.
     ///
     /// This method is intended for ``DatabaseValueConvertible`` types that
@@ -79,7 +79,7 @@ extension DatabaseValueConvertible {
     public var sqlExpression: SQLExpression {
         .databaseValue(databaseValue)
     }
-    
+
     public func bind(to sqliteStatement: SQLiteStatement, at index: CInt) -> CInt {
         databaseValue.bind(to: sqliteStatement, at: index)
     }
@@ -89,7 +89,7 @@ extension DatabaseValueConvertible {
     public static func fromMissingColumn() -> Self? {
         nil // failure.
     }
-    
+
     /// Returns the `JSONDecoder` that decodes the value.
     ///
     /// The default implementation returns a `JSONDecoder` with the
@@ -105,7 +105,7 @@ extension DatabaseValueConvertible {
         decoder.nonConformingFloatDecodingStrategy = .throw
         return decoder
     }
-    
+
     /// Returns the `JSONEncoder` that encodes the value.
     ///
     /// The default implementation returns a `JSONEncoder` with the
@@ -140,7 +140,7 @@ extension DatabaseValueConvertible {
             throw RowDecodingError.valueMismatch(Self.self, context: context(), databaseValue: dbValue)
         }
     }
-    
+
     static func decode(
         fromStatement sqliteStatement: SQLiteStatement,
         atUncheckedIndex index: CInt,
@@ -150,7 +150,7 @@ extension DatabaseValueConvertible {
         let dbValue = DatabaseValue(sqliteStatement: sqliteStatement, index: index)
         return try decode(fromDatabaseValue: dbValue, context: context())
     }
-    
+
     @usableFromInline
     static func decode(fromRow row: Row, atUncheckedIndex index: Int) throws -> Self {
         if let sqliteStatement = row.sqliteStatement {
@@ -163,7 +163,7 @@ extension DatabaseValueConvertible {
             fromDatabaseValue: row.impl.databaseValue(atUncheckedIndex: index),
             context: RowDecodingContext(row: row, key: .columnIndex(index)))
     }
-    
+
     @usableFromInline
     static func decodeIfPresent(fromRow row: Row, atUncheckedIndex index: Int) throws -> Self? {
         try Optional<Self>.decode(fromRow: row, atUncheckedIndex: index)
@@ -194,7 +194,7 @@ public final class DatabaseValueCursor<Value: DatabaseValueConvertible>: Databas
     public let _statement: Statement
     public var _isDone = false
     private let columnIndex: CInt
-    
+
     init(statement: Statement, arguments: StatementArguments? = nil, adapter: (any RowAdapter)? = nil) throws {
         self._statement = statement
         if let adapter {
@@ -203,17 +203,17 @@ public final class DatabaseValueCursor<Value: DatabaseValueConvertible>: Databas
         } else {
             columnIndex = 0
         }
-        
+
         // Assume cursor is created for immediate iteration: reset and set arguments
         try statement.prepareExecution(withArguments: arguments)
     }
-    
+
     deinit {
         // Statement reset fails when sqlite3_step has previously failed.
         // Just ignore reset error.
         try? _statement.reset()
     }
-    
+
     public func _element(sqliteStatement: SQLiteStatement) throws -> Value {
         try Value.decode(
             fromStatement: sqliteStatement,
@@ -241,9 +241,9 @@ extension DatabaseValueCursor: Sendable { }
 ///
 /// DatabaseValueConvertible is adopted by Bool, Int, String, etc.
 extension DatabaseValueConvertible {
-    
+
     // MARK: Fetching From Prepared Statement
-    
+
     /// Returns a cursor over values fetched from a prepared statement.
     ///
     /// For example:
@@ -283,7 +283,7 @@ extension DatabaseValueConvertible {
     {
         try DatabaseValueCursor(statement: statement, arguments: arguments, adapter: adapter)
     }
-    
+
     /// Returns an array of values fetched from a prepared statement.
     ///
     /// For example:
@@ -314,7 +314,7 @@ extension DatabaseValueConvertible {
     {
         try Array(fetchCursor(statement, arguments: arguments, adapter: adapter))
     }
-    
+
     /// Returns a single value fetched from a prepared statement.
     ///
     /// The value is decoded from the leftmost column if the `adapter` argument
@@ -386,9 +386,9 @@ extension DatabaseValueConvertible where Self: Hashable {
 }
 
 extension DatabaseValueConvertible {
-    
+
     // MARK: Fetching From SQL
-    
+
     /// Returns a cursor over values fetched from an SQL query.
     ///
     /// For example:
@@ -429,7 +429,7 @@ extension DatabaseValueConvertible {
     {
         try fetchCursor(db, SQLRequest(sql: sql, arguments: arguments, adapter: adapter))
     }
-    
+
     /// Returns an array of values fetched from an SQL query.
     ///
     /// For example:
@@ -461,7 +461,7 @@ extension DatabaseValueConvertible {
     {
         try fetchAll(db, SQLRequest(sql: sql, arguments: arguments, adapter: adapter))
     }
-    
+
     /// Returns a single value fetched from an SQL query.
     ///
     /// The value is decoded from the leftmost column if the `adapter` argument
@@ -533,9 +533,9 @@ extension DatabaseValueConvertible where Self: Hashable {
 }
 
 extension DatabaseValueConvertible {
-    
+
     // MARK: Fetching From FetchRequest
-    
+
     /// Returns a cursor over values fetched from a fetch request.
     ///
     /// For example:
@@ -585,7 +585,7 @@ extension DatabaseValueConvertible {
         let request = try request.makePreparedRequest(db, forSingleResult: false)
         return try fetchCursor(request.statement, adapter: request.adapter)
     }
-    
+
     /// Returns an array of values fetched from a fetch request.
     ///
     /// For example:
@@ -626,7 +626,7 @@ extension DatabaseValueConvertible {
         let request = try request.makePreparedRequest(db, forSingleResult: false)
         return try fetchAll(request.statement, adapter: request.adapter)
     }
-    
+
     /// Returns a single value fetched from a fetch request.
     ///
     /// The value is decoded from the leftmost column.
@@ -716,9 +716,9 @@ extension DatabaseValueConvertible where Self: Hashable {
 }
 
 extension FetchRequest where RowDecoder: DatabaseValueConvertible {
-    
+
     // MARK: Fetching Values
-    
+
     /// Returns a cursor over fetched values.
     ///
     /// For example:
@@ -765,7 +765,7 @@ extension FetchRequest where RowDecoder: DatabaseValueConvertible {
     public func fetchCursor(_ db: Database) throws -> DatabaseValueCursor<RowDecoder> {
         try RowDecoder.fetchCursor(db, self)
     }
-    
+
     /// Returns an array of fetched values.
     ///
     /// For example:
@@ -803,7 +803,7 @@ extension FetchRequest where RowDecoder: DatabaseValueConvertible {
     public func fetchAll(_ db: Database) throws -> [RowDecoder] {
         try RowDecoder.fetchAll(db, self)
     }
-    
+
     /// Returns a single fetched value.
     ///
     /// The value is decoded from the leftmost column.

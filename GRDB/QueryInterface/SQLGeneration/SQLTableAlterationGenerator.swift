@@ -5,13 +5,13 @@ struct SQLTableAlterationGenerator {
         case renameColumn(old: String, new: String)
         case dropColumn(String)
     }
-    
+
     private var name: String
     private var alterations: [TableAlterationKind] = []
-    
+
     func sql(_ db: Database) throws -> String {
         var statements: [String] = []
-        
+
         for alteration in alterations {
             switch alteration {
             case let .addColumn(column):
@@ -52,7 +52,7 @@ struct SQLTableAlterationGenerator {
                 statements.append(statement)
             }
         }
-        
+
         return statements.joined(separator: "; ")
     }
 }
@@ -61,7 +61,7 @@ extension SQLTableAlterationGenerator {
     init(_ tableAlteration: TableAlteration) {
         self.name = tableAlteration.name
         self.alterations = []
-        
+
         for alteration in tableAlteration.alterations {
             switch alteration {
             case let .add(column):

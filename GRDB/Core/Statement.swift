@@ -25,7 +25,7 @@ extension String {
     /// and must not be used for parsing. Its only purpose is to trim compiled
     /// SQL statements with `String.trimmedSQLStatement`.
     private static let sqlStatementSeparators = CharacterSet(charactersIn: ";").union(.whitespacesAndNewlines)
-    
+
     /// Returns a string trimmed of SQL statement separators.
     ///
     /// For example:
@@ -48,7 +48,7 @@ public final class Statement {
         case releaseSavepoint(String)
         case rollbackSavepoint(String)
     }
-    
+
     /// The column names and indexes of a statement, for a given compilation
     /// of the statement.
     private struct ColumnCache {
@@ -56,7 +56,7 @@ public final class Statement {
         var columnNames: [String]
         /// Indexes of the leftmost columns. Keys are lowercase.
         var columnIndexes: [String: Int]
-        
+
         init(sqliteStatement: SQLiteStatement, reprepareCount: CInt) {
             self.reprepareCount = reprepareCount
             self.columnNames = (0..<sqlite3_column_count(sqliteStatement)).map {
@@ -67,26 +67,26 @@ public final class Statement {
                 uniquingKeysWith: { (left, _) in left }) // keep leftmost indexes
         }
     }
-    
+
     /// The raw SQLite statement, suitable for the SQLite C API.
     public let sqliteStatement: SQLiteStatement
-    
+
     @exclusivity(unchecked)
     private var prepared: SQLite.Statement
 
     /// The SQL query.
     public var sql: String {
         SchedulingWatchdog.preconditionValidQueue(database)
-        
+
         // trim white space and semicolon for homogeneous output
         return String(cString: sqlite3_sql(sqliteStatement)).trimmedSQLStatement
     }
-    
+
     /// The column names, ordered from left to right.
     public var columnNames: [String] {
         columnCache.columnNames
     }
-    
+
     // The database region is reported by `sqlite3_set_authorizer`, and maybe
     // refined in `SQLQueryGenerator.makeStatement(_:)` when we have enough
     // information about the statement.
@@ -106,20 +106,20 @@ public final class Statement {
     /// print(statement.databaseRegion)
     /// ```
     public internal(set) var databaseRegion = DatabaseRegion()
-    
+
     /// If true, the database schema cache gets invalidated after this statement
     /// is executed (reported by `sqlite3_set_authorizer`).
     private(set) var invalidatesDatabaseSchemaCache = false
-    
+
     /// The optional effect of transactions, as reported by `sqlite3_set_authorizer`.
     private(set) var transactionEffect: TransactionEffect?
-    
+
     /// The effects on the database (reported by `sqlite3_set_authorizer`).
     private(set) var authorizerEventKinds: [DatabaseEventKind] = []
-    
+
     /// If true, the statement is a `PRAGMA QUERY_ONLY` statement.
     private(set) var isQueryOnlyPragma = false
-    
+
     /// A boolean value indicating if the prepared statement makes no direct
     /// changes to the content of the database file.
     ///
@@ -127,23 +127,23 @@ public final class Statement {
     public var isReadonly: Bool {
         sqlite3_stmt_readonly(sqliteStatement) != 0
     }
-    
+
     /// A boolean value indicating if the statement can delete some rows.
     var canDeleteRows: Bool {
         authorizerEventKinds.contains(where: \.isDelete)
     }
-    
+
     @usableFromInline
     unowned let database: Database
-    
+
     /// Indexes of the leftmost columns. Keys are lowercase.
     var columnIndexes: [String: Int] {
         columnCache.columnIndexes
     }
-    
+
     /// Storage for `columnCache`.
     private var _columnCache: ColumnCache?
-    
+
     /// The column names and indexes.
     ///
     /// SQLite recompiles statements after schema changes (see
@@ -159,7 +159,7 @@ public final class Statement {
         _columnCache = columnCache
         return columnCache
     }
-    
+
     /// Creates a prepared statement. Returns nil if the compiled string is
     /// blank or empty.
     ///
@@ -178,11 +178,11 @@ public final class Statement {
         prepFlags: CUnsignedInt) throws
     {
         SchedulingWatchdog.preconditionValidQueue(database)
-        
+
         // Reset authorizer before preparing the statement
         let authorizer = database.authorizer
         authorizer.reset()
-        
+
         var rest = statementStart
         let prepared: SQLite.Statement?
         do {
@@ -191,11 +191,11 @@ public final class Statement {
             try database.statementCompilationDidFail(at: statementStart, withResultCode: error.extendedCode.rawValue)
         }
         statementEnd.pointee = rest
-        
+
         guard let prepared else {
             return nil
         }
-        
+
         self.database = database
         self.sqliteStatement = prepared.pointer
         self.prepared = prepared
@@ -205,9 +205,9 @@ public final class Statement {
         self.authorizerEventKinds = authorizer.databaseEventKinds
         self.isQueryOnlyPragma = authorizer.isQueryOnlyPragma
     }
-    
+
     // MARK: Arguments
-    
+
     /// Whether arguments are valid and bound inside the SQLite statement.
     ///
     /// If true, arguments are considered valid, and they are bound in
@@ -254,15 +254,15 @@ public final class Statement {
     ///
     ///     See `withArguments(_:do:)`.
     private var argumentsAreValidAndBound = false
-    
+
     /// The statement arguments. They may be bound, or not, in the SQLite
     /// statement. See `argumentsAreValidAndBound`.
     private var _arguments = StatementArguments()
-    
+
     lazy var sqliteArgumentCount: Int = {
         Int(sqlite3_bind_parameter_count(sqliteStatement))
     }()
-    
+
     // Returns ["id", nil, "name"] for "INSERT INTO table VALUES (:id, ?, :name)"
     fileprivate lazy var sqliteArgumentNames: [String?] = {
         (1..<CInt(sqliteArgumentCount + 1)).map {
@@ -272,7 +272,7 @@ public final class Statement {
             return String(cString: cString + 1) // Drop initial ":", "@", "$"
         }
     }()
-    
+
     /// The statement arguments.
     ///
     /// For example:
@@ -310,7 +310,7 @@ public final class Statement {
             try! setArguments(newValue)
         }
     }
-    
+
     /// Throws a ``DatabaseError`` of code `SQLITE_MISUSE` if the provided
     /// arguments do not provide all values expected by the statement.
     ///
@@ -337,7 +337,7 @@ public final class Statement {
         var arguments = arguments
         _ = try arguments.extractBindings(forStatement: self, allowingRemainingValues: false)
     }
-    
+
     /// Set arguments without any validation. Trades safety for performance.
     ///
     /// Only call this method if you are sure input arguments provide all
@@ -369,7 +369,7 @@ public final class Statement {
         _arguments = arguments
         argumentsAreValidAndBound = true
         clearBindings()
-        
+
         var valuesIterator = arguments.values.makeIterator()
         for (index, argumentName) in zip(CInt(1)..., sqliteArgumentNames) {
             if let argumentName, let value = arguments.namedValues[argumentName] {
@@ -379,7 +379,7 @@ public final class Statement {
             }
         }
     }
-    
+
     /// Validates and sets the statement arguments.
     ///
     /// This method throws a ``DatabaseError`` of code `SQLITE_MISUSE` if
@@ -407,18 +407,18 @@ public final class Statement {
         // Validate
         var consumedArguments = arguments
         let bindings = try consumedArguments.extractBindings(forStatement: self, allowingRemainingValues: false)
-        
+
         // Reset and bind arguments
         try reset()
         _arguments = arguments
         argumentsAreValidAndBound = true
         clearBindings()
-        
+
         for (index, dbValue) in zip(CInt(1)..., bindings) {
             bind(dbValue, at: index)
         }
     }
-    
+
     /// Resets, sets arguments, and calls the given closure after performing
     /// temporary bindings that avoid copying strings and blobs.
     ///
@@ -429,22 +429,22 @@ public final class Statement {
         // Validate
         var consumedArguments = arguments
         let bindings = try consumedArguments.extractBindings(forStatement: self, allowingRemainingValues: false)
-        
+
         // Reset and bind arguments (temporarily)
         try reset()
         _arguments = arguments
         argumentsAreValidAndBound = false
         clearBindings()
-        
+
         defer {
             // Don't leave the SQLite statement in an invalid state
             // (temporary bindings that point to undefined memory).
             clearBindings()
         }
-        
+
         return try withBindings(bindings, to: sqliteStatement, do: body)
     }
-    
+
     // 1-based index
     func bind(_ value: DatabaseValue, at index: CInt) {
         // It looks like sqlite3_bind_xxx() functions do not access the file system.
@@ -463,14 +463,14 @@ public final class Statement {
             fatalError(DatabaseError(resultCode: code, message: database.lastErrorMessage, sql: sql))
         }
     }
-    
+
     // Don't make this one public unless we keep the arguments property in sync.
     func clearBindings() {
         prepared.unbind()
     }
-    
+
     // MARK: Execution
-    
+
     func reset() throws {
         SchedulingWatchdog.preconditionValidQueue(database)
         if let failure = prepared.reset() {
@@ -481,7 +481,7 @@ public final class Statement {
             )
         }
     }
-    
+
     /// Convenience method that resets, sets arguments if needed, and checks
     /// argument validity.
     ///
@@ -491,7 +491,7 @@ public final class Statement {
             try setArguments(newArguments) // calls reset()
             return
         }
-        
+
         if argumentsAreValidAndBound {
             try reset()
         } else {
@@ -522,7 +522,7 @@ public final class Statement {
             }
         }
     }
-    
+
     /// Executes the prepared statement.
     ///
     /// For example:
@@ -603,7 +603,7 @@ public final class Statement {
             try executeAllSteps()
         }
     }
-    
+
     private func stepCode() -> CInt {
         Statement.code(stepping: &prepared)
     }
@@ -621,21 +621,23 @@ public final class Statement {
 
     private func executeAllSteps() throws {
         try database.statementWillExecute(self)
-        
+
         // Iterate all rows, since they may execute side effects.
         while true {
             switch stepCode() {
             case SQLITE_DONE:
                 try database.statementDidExecute(self)
                 return
+
             case SQLITE_ROW:
                 break
+
             case let code:
                 try database.statementDidFail(self, withResultCode: code)
             }
         }
     }
-    
+
     /// Calls the given closure after each successful call to `sqlite3_step()`.
     ///
     /// This method is slightly faster than calling `step(_:)` repeatedly, due
@@ -643,37 +645,41 @@ public final class Statement {
     @usableFromInline
     func forEachStep(_ body: (SQLiteStatement) throws -> Void) throws {
         SchedulingWatchdog.preconditionValidQueue(database)
-        
+
         if sqlite3_stmt_busy(sqliteStatement) == 0 {
             try database.statementWillExecute(self)
         }
-        
+
         while true {
             switch stepCode() {
             case SQLITE_DONE:
                 try database.statementDidExecute(self)
                 return
+
             case SQLITE_ROW:
                 try body(sqliteStatement)
+
             case let code:
                 try database.statementDidFail(self, withResultCode: code)
             }
         }
     }
-    
+
     /// Calls the given closure after one successful call to `sqlite3_step()`.
     @usableFromInline
     func step<T>(_ body: (SQLiteStatement) throws -> T) throws -> T? {
         if sqlite3_stmt_busy(sqliteStatement) == 0 {
             try database.statementWillExecute(self)
         }
-        
+
         switch stepCode() {
         case SQLITE_DONE:
             try database.statementDidExecute(self)
             return nil
+
         case SQLITE_ROW:
             return try body(sqliteStatement)
+
         case let code:
             try database.statementDidFail(self, withResultCode: code)
         }
@@ -698,14 +704,14 @@ extension Statement {
     public var columnCount: Int {
         Int(sqlite3_column_count(self.sqliteStatement))
     }
-    
+
     /// Returns the index of the leftmost column with the given name.
     ///
     /// This method is case-insensitive.
     public func index(ofColumn name: String) -> Int? {
         columnIndexes[name.lowercased()]
     }
-    
+
     /// Creates a cursor over the statement which does not produce any
     /// value. Each call to the next() cursor method calls the sqlite3_step()
     /// C function.
@@ -770,10 +776,10 @@ extension Statement {
 public protocol DatabaseCursor<Element>: Cursor {
     /// Must be initialized to false.
     var _isDone: Bool { get set }
-    
+
     /// The statement iterated by the cursor
     var _statement: Statement { get }
-    
+
     /// Called after one successful call to `sqlite3_step()`. Returns the
     /// element for the current statement step.
     func _element(sqliteStatement: SQLiteStatement) throws -> Element
@@ -784,16 +790,16 @@ public protocol DatabaseCursor<Element>: Cursor {
 extension DatabaseCursor {
     /// The SQL query.
     public var sql: String { _statement.sql }
-    
+
     /// The statement arguments.
     public var arguments: StatementArguments { _statement.arguments }
-    
+
     /// The column names, ordered from left to right.
     public var columnNames: [String] { _statement.columnNames }
-    
+
     /// The number of columns in the resulting rows.
     public var columnCount: Int { _statement.columnCount }
-    
+
     /// The database region that the cursor looks into.
     public var databaseRegion: DatabaseRegion { _statement.databaseRegion }
 }
@@ -810,7 +816,7 @@ extension DatabaseCursor {
         _isDone = true
         return nil
     }
-    
+
     // Specific implementation of `forEach`, for a slight performance
     // improvement due to the single `sqlite3_stmt_busy` check.
     @inlinable
@@ -839,21 +845,21 @@ final class StatementCursor: DatabaseCursor {
     typealias Element = Void
     let _statement: Statement
     var _isDone = false
-    
+
     // Use Statement.makeCursor() instead
     init(statement: Statement, arguments: StatementArguments? = nil) throws {
         self._statement = statement
-        
+
         // Assume cursor is created for immediate iteration: reset and set arguments
         try statement.prepareExecution(withArguments: arguments)
     }
-    
+
     deinit {
         // Statement reset fails when sqlite3_step has previously failed.
         // Just ignore reset error.
         try? _statement.reset()
     }
-    
+
     @inlinable
     func _element(sqliteStatement: SQLiteStatement) throws { }
 }
@@ -865,16 +871,17 @@ extension Statement {
         guard let transactionEffect else {
             return false
         }
-        
+
         switch transactionEffect {
         case .commitTransaction, .rollbackTransaction,
-             .releaseSavepoint, .rollbackSavepoint:
+            .releaseSavepoint, .rollbackSavepoint:
             // Not technically correct:
             // - ROLLBACK TRANSACTION TO SAVEPOINT does not release any lock
             // - RELEASE SAVEPOINT does not always release lock
             //
             // But both move in the direction of releasing locks :-)
             return true
+
         default:
             return false
         }
@@ -922,7 +929,7 @@ func withBindings<T>(
     guard let binding = bindings.first else {
         return try body()
     }
-    
+
     return try binding.withBinding(to: sqliteStatement, at: index) {
         try withBindings(
             bindings.dropFirst(),
@@ -1041,22 +1048,21 @@ func withBindings<T>(
 public struct StatementArguments: Hashable {
     private(set) var values: [DatabaseValue]
     private(set) var namedValues: [String: DatabaseValue]
-    
+
     public var isEmpty: Bool {
         values.isEmpty && namedValues.isEmpty
     }
-    
-    
+
     // MARK: Empty Arguments
-    
+
     /// Creates an empty `StatementArguments`.
     public init() {
         values = .init()
         namedValues = .init()
     }
-    
+
     // MARK: Positional Arguments
-    
+
     /// Creates a `StatementArguments` from a sequence of values.
     ///
     /// For example:
@@ -1069,7 +1075,7 @@ public struct StatementArguments: Hashable {
         self.values = values.map { $0?.databaseValue ?? .null }
         namedValues = .init()
     }
-    
+
     /// Creates a `StatementArguments` from a sequence of values.
     ///
     /// For example:
@@ -1082,7 +1088,7 @@ public struct StatementArguments: Hashable {
         self.values = values.map(\.databaseValue)
         namedValues = .init()
     }
-    
+
     /// Creates a `StatementArguments` from an array.
     ///
     /// The result is nil unless all array elements conform to the
@@ -1097,14 +1103,14 @@ public struct StatementArguments: Hashable {
         }
         self.init(values)
     }
-    
+
     private mutating func set(databaseValues: [DatabaseValue]) {
         self.values = databaseValues
         namedValues.removeAll(keepingCapacity: true)
     }
-    
+
     // MARK: Named Arguments
-    
+
     /// Creates a `StatementArguments` of named arguments from a dictionary.
     ///
     /// For example:
@@ -1117,7 +1123,7 @@ public struct StatementArguments: Hashable {
         namedValues = dictionary.mapValues { $0?.databaseValue ?? .null }
         values = .init()
     }
-    
+
     /// Creates a `StatementArguments` of named arguments from a sequence of
     /// (key, value) pairs.
     public init(
@@ -1129,7 +1135,7 @@ public struct StatementArguments: Hashable {
         }
         values = .init()
     }
-    
+
     /// Creates a `StatementArguments` from a dictionary.
     ///
     /// The result is nil unless all dictionary keys are strings, and values
@@ -1149,10 +1155,9 @@ public struct StatementArguments: Hashable {
         }
         self.init(initDictionary)
     }
-    
-    
+
     // MARK: Adding arguments
-    
+
     /// Appends statement arguments.
     ///
     /// Positional arguments are concatenated:
@@ -1209,7 +1214,7 @@ public struct StatementArguments: Hashable {
         }
         return replacedValues
     }
-    
+
     /// Creates a new `StatementArguments` by extending the left-hand side
     /// arguments with the right-hand side arguments.
     ///
@@ -1257,7 +1262,7 @@ public struct StatementArguments: Hashable {
         lhs += rhs
         return lhs
     }
-    
+
     /// Creates a new `StatementArguments` by extending the left-hand side
     /// arguments with the right-hand side arguments.
     ///
@@ -1303,7 +1308,7 @@ public struct StatementArguments: Hashable {
         _ = lhs.append(contentsOf: rhs)
         return lhs
     }
-    
+
     /// Extends the left-hand side arguments with the right-hand side arguments.
     ///
     /// Positional arguments are concatenated:
@@ -1356,10 +1361,9 @@ public struct StatementArguments: Hashable {
             replacedValues.isEmpty,
             "already defined statement argument: \(replacedValues.keys.joined(separator: ", "))")
     }
-    
-    
+
     // MARK: Not Public
-    
+
     mutating func extractBindings(
         forStatement statement: Statement,
         allowingRemainingValues: Bool)

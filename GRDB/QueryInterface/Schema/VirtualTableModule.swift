@@ -30,10 +30,10 @@ public protocol VirtualTableModule {
     /// }
     /// ```
     associatedtype TableDefinition
-    
+
     /// The name of the module.
     var moduleName: String { get }
-    
+
     /// Returns a table definition that is passed as the argument in the
     /// ``Database/create(virtualTable:options:using:_:)`` closure.
     ///
@@ -45,10 +45,10 @@ public protocol VirtualTableModule {
     /// }
     /// ```
     func makeTableDefinition(configuration: VirtualTableConfiguration) -> TableDefinition
-    
+
     /// Returns the module arguments for the `CREATE VIRTUAL TABLE` query.
     func moduleArguments(for definition: TableDefinition, in db: Database) throws -> [String]
-    
+
     /// Execute any relevant database statement after the virtual table has
     /// been created.
     func database(_ db: Database, didCreate tableName: String, using definition: TableDefinition) throws
@@ -61,7 +61,7 @@ public struct VirtualTableConfiguration {
     /// If true, existing objects must neither be replaced nor generate any error
     /// (even if they do not match the objects that would be created otherwise.)
     var ifNotExists: Bool
-    
+
     /// If true, new objects must be created in the temp schema.
     var temporary: Bool
 }
@@ -69,20 +69,20 @@ public struct VirtualTableConfiguration {
 /// Virtual table creation options.
 public struct VirtualTableOptions: OptionSet, Sendable {
     public let rawValue: Int
-    
+
     public init(rawValue: Int) { self.rawValue = rawValue }
-    
+
     /// Only creates the table if it does not already exist.
     public static let ifNotExists = VirtualTableOptions(rawValue: 1 << 0)
-    
+
     /// Creates a temporary table.
     public static let temporary = VirtualTableOptions(rawValue: 1 << 1)
 }
 
 extension Database {
-    
+
     // MARK: - Database Schema
-    
+
     /// Creates a virtual database table.
     ///
     /// For example:
@@ -119,7 +119,7 @@ extension Database {
         let sql = chunks.joined(separator: " ")
         try execute(sql: sql)
     }
-    
+
     /// Creates a virtual database table.
     ///
     /// The type of the argument of the `body` function depends on the type of
@@ -158,7 +158,7 @@ extension Database {
         if let body {
             try body(definition)
         }
-        
+
         // Create virtual table
         var chunks: [String] = []
         chunks.append("CREATE VIRTUAL TABLE")
@@ -178,14 +178,14 @@ extension Database {
             chunks.append(module.moduleName + "(" + arguments.joined(separator: ", ") + ")")
         }
         let sql = chunks.joined(separator: " ")
-        
+
         try inSavepoint {
             try execute(sql: sql)
             try module.database(self, didCreate: tableName, using: definition)
             return .commit
         }
     }
-    
+
     /// Creates a virtual database table.
     ///
     /// For example:
@@ -215,7 +215,7 @@ extension Database {
             options: ifNotExists ? .ifNotExists : [],
             using: module)
     }
-    
+
     /// Creates a virtual database table.
     ///
     /// The type of the argument of the `body` function depends on the type of

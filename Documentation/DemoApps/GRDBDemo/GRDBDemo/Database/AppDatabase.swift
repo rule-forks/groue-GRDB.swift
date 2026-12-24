@@ -17,7 +17,7 @@ struct AppDatabase: Sendable {
     ///
     /// See <https://swiftpackageindex.com/groue/GRDB.swift/documentation/grdb/databaseconnections>
     private let dbWriter: any DatabaseWriter
-    
+
     /// Creates an `AppDatabase`, and makes sure the database schema
     /// is ready.
     ///
@@ -27,19 +27,19 @@ struct AppDatabase: Sendable {
         self.dbWriter = dbWriter
         try migrator.migrate(dbWriter)
     }
-    
+
     /// The DatabaseMigrator that defines the database schema.
     ///
     /// See <https://swiftpackageindex.com/groue/GRDB.swift/documentation/grdb/migrations>
     private var migrator: DatabaseMigrator {
         var migrator = DatabaseMigrator()
-        
-#if DEBUG
-        // Speed up development by nuking the database when migrations change
-        // See <https://swiftpackageindex.com/groue/GRDB.swift/documentation/grdb/migrations#The-eraseDatabaseOnSchemaChange-Option>
-        migrator.eraseDatabaseOnSchemaChange = true
-#endif
-        
+
+        #if DEBUG
+            // Speed up development by nuking the database when migrations change
+            // See <https://swiftpackageindex.com/groue/GRDB.swift/documentation/grdb/migrations#The-eraseDatabaseOnSchemaChange-Option>
+            migrator.eraseDatabaseOnSchemaChange = true
+        #endif
+
         migrator.registerMigration("v1") { db in
             // Create a table
             // See <https://swiftpackageindex.com/groue/GRDB.swift/documentation/grdb/databaseschema>
@@ -49,12 +49,12 @@ struct AppDatabase: Sendable {
                 t.column("score", .integer).notNull()
             }
         }
-        
+
         // Migrations for future application versions will be inserted here:
         // migrator.registerMigration(...) { db in
         //     ...
         // }
-        
+
         return migrator
     }
 }
@@ -64,7 +64,7 @@ struct AppDatabase: Sendable {
 extension AppDatabase {
     // Uncomment to enable SQL logging
     // private static let sqlLogger = Logger(subsystem: Bundle.main.bundleIdentifier!, category: "SQL")
-    
+
     /// Returns a database configuration suited for `AppDatabase`.
     ///
     /// - parameter config: A base configuration.
@@ -96,7 +96,7 @@ extension AppDatabase {
         // // See <https://swiftpackageindex.com/groue/GRDB.swift/documentation/grdb/configuration/publicstatementarguments>
         // config.publicStatementArguments = true
         // #endif
-        
+
         return config
     }
 }
@@ -113,21 +113,21 @@ extension AppDatabase {
             try player.save(db)
         }
     }
-    
+
     /// Deletes the specified players
     func deletePlayers(ids: [Int64]) throws {
         try dbWriter.write { db in
             _ = try Player.deleteAll(db, keys: ids)
         }
     }
-    
+
     /// Deletes all players
     func deleteAllPlayers() throws {
         try dbWriter.write { db in
             _ = try Player.deleteAll(db)
         }
     }
-    
+
     /// Refreshes all players (by performing some random changes, for demo purposes).
     func refreshPlayers() async throws {
         try await dbWriter.write { db in
@@ -139,12 +139,12 @@ extension AppDatabase {
                 if Bool.random() {
                     _ = try Player.makeRandom().inserted(db) // insert but ignore inserted id
                 }
-                
+
                 // Delete a random player
                 if Bool.random() {
                     try Player.order(sql: "RANDOM()").limit(1).deleteAll(db)
                 }
-                
+
                 // Update some players
                 for var player in try Player.fetchAll(db) where Bool.random() {
                     try player.updateChanges(db) {
@@ -154,7 +154,7 @@ extension AppDatabase {
             }
         }
     }
-    
+
     /// Creates random players if the database is empty.
     func createRandomPlayersIfEmpty() throws {
         try dbWriter.write { db in
@@ -163,7 +163,7 @@ extension AppDatabase {
             }
         }
     }
-    
+
     /// Support for `createRandomPlayersIfEmpty()` and `refreshPlayers()`.
     private func createRandomPlayers(_ db: Database) throws {
         for _ in 0..<8 {

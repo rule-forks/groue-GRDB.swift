@@ -400,7 +400,7 @@ extension PersistableRecord {
     throws -> (InsertionSuccess, T)
     {
         try willInsert(db)
-        
+
         var success: (inserted: InsertionSuccess, returned: T)?
         try aroundInsert(db) {
             success = try upsertAndFetchWithoutCallbacks(
@@ -410,7 +410,7 @@ extension PersistableRecord {
                 decode: decode)
             return success!.inserted
         }
-        
+
         guard let success else {
             try persistenceCallbackMisuse("aroundInsert")
         }
@@ -426,7 +426,7 @@ extension PersistableRecord {
         doUpdate assignments: ((_ excluded: TableAlias<Self>) -> [ColumnAssignment])?
     ) throws -> InsertionSuccess {
         try willInsert(db)
-        
+
         var inserted: InsertionSuccess?
         try aroundInsert(db) {
             inserted = try upsertWithoutCallbacks(
@@ -434,7 +434,7 @@ extension PersistableRecord {
                 updating: strategy, doUpdate: assignments)
             return inserted!
         }
-        
+
         guard let inserted else {
             try persistenceCallbackMisuse("aroundInsert")
         }

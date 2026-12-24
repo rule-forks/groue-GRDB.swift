@@ -40,24 +40,24 @@ final class Pool<T: Sendable>: Sendable {
         // @unchecked Sendable because `isAvailable` is protected by `contentLock`.
         let element: T
         var isAvailable: Bool
-        
+
         init(element: T, isAvailable: Bool) {
             self.element = element
             self.isAvailable = isAvailable
         }
     }
-    
+
     private struct Content {
         var items: [Item]
-        
+
         /// The number of created items. May become greater than the number
         /// of elements in items, as some items are destroyed and other
         /// are created.
         var createdCount = 0
     }
-    
+
     typealias ElementAndRelease = (element: T, release: @Sendable (PoolCompletion) -> Void)
-    
+
     private let makeElement: @Sendable (Int) throws -> T
     private let contentLock = ReadWriteLock(Content(items: [], createdCount: 0))
     private let itemsSemaphore: DispatchSemaphore // limits the number of elements
@@ -66,7 +66,7 @@ final class Pool<T: Sendable>: Sendable {
     private let barrierActor: DispatchQueueActor
     private let semaphoreWaitingQueue: DispatchQueue // Inspired by https://khanlou.com/2016/04/the-GCD-handbook/
     private let semaphoreWaitingActor: DispatchQueueActor
-    
+
     /// Creates a Pool.
     ///
     /// - parameters:
@@ -89,7 +89,7 @@ final class Pool<T: Sendable>: Sendable {
         self.semaphoreWaitingQueue = DispatchQueue(label: "GRDB.Pool.wait", qos: qos)
         self.semaphoreWaitingActor = DispatchQueueActor(queue: semaphoreWaitingQueue)
     }
-    
+
     /// Returns a tuple (element, release)
     /// Client must call release(), only once, after the element has been used.
     func get() throws -> ElementAndRelease {
@@ -117,7 +117,7 @@ final class Pool<T: Sendable>: Sendable {
             }
         }
     }
-    
+
     /// Returns a tuple (element, release)
     /// Client must call release(), only once, after the element has been used.
     func get() async throws -> ElementAndRelease {
@@ -126,7 +126,7 @@ final class Pool<T: Sendable>: Sendable {
             try self.get()
         }
     }
-    
+
     /// Eventually produces a tuple (element, release), where element is
     /// intended to be used asynchronously.
     ///
@@ -145,7 +145,7 @@ final class Pool<T: Sendable>: Sendable {
             execute(Result { try self.get() })
         }
     }
-    
+
     /// Performs a synchronous block with an element. The element becomes
     /// available after the block has executed.
     func get<U>(block: (T) throws -> U) throws -> U {
@@ -153,7 +153,7 @@ final class Pool<T: Sendable>: Sendable {
         defer { completion(.reuse) }
         return try block(element)
     }
-    
+
     /// Performs an asynchronous block with an element. The element becomes
     /// available after the block has executed.
     func get<U>(block: (T) async throws -> U) async throws -> U {
@@ -161,7 +161,7 @@ final class Pool<T: Sendable>: Sendable {
         defer { completion(.reuse) }
         return try await block(element)
     }
-    
+
     private func release(_ item: Item, completion: PoolCompletion) {
         contentLock.withLock { content in
             switch completion {
@@ -169,6 +169,7 @@ final class Pool<T: Sendable>: Sendable {
                 // This is why Item is a class, not a struct: so that we can
                 // release it without having to find in it the items array.
                 item.isAvailable = true
+
             case .discard:
                 // Discard should be rare: perform lookup.
                 if let index = content.items.firstIndex(where: { $0 === item }) {
@@ -179,7 +180,7 @@ final class Pool<T: Sendable>: Sendable {
         itemsSemaphore.signal()
         itemsGroup.leave()
     }
-    
+
     /// Performs a block on each pool element, available or not.
     /// The block is run in some arbitrary dispatch queue.
     func forEach(_ body: (T) throws -> Void) rethrows {
@@ -189,13 +190,13 @@ final class Pool<T: Sendable>: Sendable {
             }
         }
     }
-    
+
     /// Removes all elements from the pool.
     /// Currently used elements won't be reused.
     func removeAll() {
         contentLock.withLock { $0.items.removeAll() }
     }
-    
+
     /// Blocks until no element is used, and runs the `barrier` function before
     /// any other element is dequeued.
     func barrier<R>(execute barrier: () throws -> R) rethrows -> R {
@@ -204,7 +205,7 @@ final class Pool<T: Sendable>: Sendable {
             return try barrier()
         }
     }
-    
+
     func barrier<R: Sendable>(
         execute barrier: sending () throws -> sending R
     ) async rethrows -> sending R {
@@ -213,7 +214,7 @@ final class Pool<T: Sendable>: Sendable {
             return try barrier()
         }
     }
-    
+
     /// Asynchronously runs the `barrier` function when no element is used, and
     /// before any other element is dequeued.
     func asyncBarrier(execute barrier: @escaping @Sendable () -> Void) {

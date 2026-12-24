@@ -1,5 +1,5 @@
 #if !canImport(Darwin)
-@preconcurrency import Dispatch
+    @preconcurrency import Dispatch
 #endif
 import Foundation
 
@@ -24,13 +24,13 @@ public func databaseQuestionMarks(count: Int) -> String {
 }
 
 #if compiler(>=6.2)
-/// A synonym for the standard `SendableMetatype` protocol in Swift 6.2,
-/// and `Any` in previous compiler versions.
-public typealias GRDBSendableMetatype = SendableMetatype
+    /// A synonym for the standard `SendableMetatype` protocol in Swift 6.2,
+    /// and `Any` in previous compiler versions.
+    public typealias GRDBSendableMetatype = SendableMetatype
 #else
-/// A synonym for the standard `SendableMetatype` protocol in Swift 6.2,
-/// and `Any` in previous compiler versions.
-public typealias GRDBSendableMetatype = Any
+    /// A synonym for the standard `SendableMetatype` protocol in Swift 6.2,
+    /// and `Any` in previous compiler versions.
+    public typealias GRDBSendableMetatype = Any
 #endif
 
 // MARK: - Internal
@@ -85,7 +85,7 @@ extension DispatchQueue {
         DispatchQueue.main.setSpecific(key: key, value: ())
         return key
     }()
-    
+
     static var isMain: Bool {
         DispatchQueue.getSpecific(key: mainKey) != nil
     }
@@ -143,7 +143,7 @@ struct PrintOutputStream: TextOutputStream, Sendable {
 /// Sendable guarantee.
 final class StrongReference<Value: AnyObject>: @unchecked Sendable {
     private let value: Value
-    
+
     init(_ value: Value) {
         self.value = value
     }
@@ -195,7 +195,7 @@ extension NSLocking {
         defer { unlock() }
         return try block()
     }
-    
+
     // // Verbose version which helps understand locking bugs
     // func synchronized<T>(_ message: @autoclosure () -> String = "", _ block: () throws -> T) rethrows -> T {
     //     let queueName = String(validatingUTF8: __dispatch_queue_get_label(nil))
@@ -209,7 +209,7 @@ extension NSLocking {
     //     }
     //     return try block()
     // }
-    
+
     /// Performs the side effect outside of the synchronized block. This avoids
     /// deadlocks, when the side effect triggers a reentrant call.
     func synchronized(
@@ -223,5 +223,5 @@ extension NSLocking {
 }
 
 #if !canImport(ObjectiveC)
-@inlinable func autoreleasepool<Result>(invoking body: () throws -> Result) rethrows -> Result { try body() }
+    @inlinable func autoreleasepool<Result>(invoking body: () throws -> Result) rethrows -> Result { try body() }
 #endif

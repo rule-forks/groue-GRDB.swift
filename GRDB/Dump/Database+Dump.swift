@@ -30,7 +30,7 @@ extension Database {
         var dumpStream = DumpStream(stream)
         try _dumpSQL(sql, format: format, to: &dumpStream)
     }
-    
+
     /// Prints the results of a request.
     ///
     /// For example:
@@ -58,7 +58,7 @@ extension Database {
         var dumpStream = DumpStream(stream)
         try _dumpRequest(request, format: format, to: &dumpStream)
     }
-    
+
     /// Prints the contents of the provided tables and views.
     ///
     /// For example:
@@ -104,7 +104,7 @@ extension Database {
             stableOrder: stableOrder,
             to: &dumpStream)
     }
-    
+
     /// Prints the contents of the database.
     ///
     /// For example:
@@ -145,7 +145,7 @@ extension Database {
         var dumpStream = DumpStream(stream)
         try _dumpContent(format: format, to: &dumpStream)
     }
-    
+
     /// Prints the schema of the database.
     ///
     /// For example:
@@ -199,7 +199,7 @@ extension Database {
             stepFormat.finalize(self, statement: statement, to: &stream)
         }
     }
-    
+
     func _dumpSQL(
         _ sql: SQL,
         format: some DumpFormat,
@@ -208,7 +208,7 @@ extension Database {
     {
         try _dumpStatements(allStatements(literal: sql), format: format, to: &stream)
     }
-    
+
     func _dumpRequest(
         _ request: some FetchRequest,
         format: some DumpFormat,
@@ -217,7 +217,7 @@ extension Database {
     {
         let preparedRequest = try request.makePreparedRequest(self, forSingleResult: false)
         try _dumpStatements(AnyCursor([preparedRequest.statement]), format: format, to: &stream)
-        
+
         if let supplementaryFetch = preparedRequest.supplementaryFetch {
             let rows = try Row.fetchAll(self, request)
             try withoutActuallyEscaping(
@@ -231,7 +231,7 @@ extension Database {
                 })
         }
     }
-    
+
     func _dumpTables(
         _ tables: [String],
         format: some DumpFormat,
@@ -245,7 +245,7 @@ extension Database {
         case .always: header = true
         case .automatic: header = tables.count > 1
         }
-        
+
         var first = true
         for table in tables {
             if first {
@@ -253,11 +253,11 @@ extension Database {
             } else {
                 stream.write("\n")
             }
-            
+
             if header {
                 stream.writeln(table)
             }
-            
+
             if try tableExists(table) {
                 // Always sort tables by primary key
                 try _dumpRequest(Table(table).orderByPrimaryKey(), format: format, to: &stream)
@@ -270,7 +270,7 @@ extension Database {
             }
         }
     }
-    
+
     func _dumpContent(
         format: some DumpFormat,
         to stream: inout DumpStream)
@@ -291,7 +291,7 @@ extension Database {
             }
         try _dumpTables(tables, format: format, tableHeader: .always, stableOrder: true, to: &stream)
     }
-    
+
     func _dumpSchema(
         to stream: inout DumpStream)
     throws
@@ -315,14 +315,14 @@ extension Database {
             stream.writeln(row[0])
         }
     }
-    
+
     private func ignoresObject(named name: String) throws -> Bool {
         if Database.isSQLiteInternalTable(name) { return true }
         if Database.isGRDBInternalTable(name) { return true }
         if try isShadowTable(name) { return true }
         return false
     }
-    
+
     private func isShadowTable(_ tableName: String) throws -> Bool {
 #if GRDBCUSTOMSQLITE || SQLITE_HAS_CODEC
         // Maybe SQLCipher is too old: check actual version

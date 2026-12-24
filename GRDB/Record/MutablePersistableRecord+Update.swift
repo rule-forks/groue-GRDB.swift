@@ -10,7 +10,7 @@ extension MutablePersistableRecord {
     public func aroundUpdate(_ db: Database, columns: Set<String>, update: () throws -> PersistenceSuccess) throws {
         _ = try update()
     }
-    
+
     @inline(__always)
     @inlinable
     public func didUpdate(_ updated: PersistenceSuccess) { }
@@ -47,19 +47,19 @@ extension MutablePersistableRecord {
         columns: some Collection<String>
     ) throws {
         try willSave(db)
-        
+
         var updated: PersistenceSuccess?
         try aroundSave(db) {
             updated = try updateWithCallbacks(db, onConflict: conflictResolution, columns: Set(columns))
             return updated!
         }
-        
+
         guard let updated else {
             try persistenceCallbackMisuse("aroundSave")
         }
         didSave(updated)
     }
-    
+
     /// Executes an `UPDATE` statement on the provided columns.
     ///
     /// For example:
@@ -89,7 +89,7 @@ extension MutablePersistableRecord {
     ) throws {
         try update(db, onConflict: conflictResolution, columns: columns.map(\.name))
     }
-    
+
     /// Executes an `UPDATE` statement on all columns.
     ///
     /// For example:
@@ -120,7 +120,7 @@ extension MutablePersistableRecord {
         let columns = try db.columns(in: databaseTableName).map(\.name)
         try update(db, onConflict: conflictResolution, columns: columns)
     }
-    
+
     /// If the record has any difference from the other record, executes an
     /// `UPDATE` statement so that those differences and only those differences
     /// are updated in the database.
@@ -164,7 +164,7 @@ extension MutablePersistableRecord {
     {
         try updateChanges(db, onConflict: conflictResolution, from: PersistenceContainer(db, record))
     }
-    
+
     /// Modifies the record according to the provided `modify` closure, and
     /// executes an `UPDATE` statement that updates the modified columns, if and
     /// only if the record was modified.
@@ -902,7 +902,7 @@ extension MutablePersistableRecord {
             })
         return updated
     }
-    
+
     /// Executes an `UPDATE` statement, with `RETURNING` clause if `selection`
     /// is not empty, and runs update callbacks.
     @inlinable // allow specialization so that empty callbacks are removed
@@ -915,7 +915,7 @@ extension MutablePersistableRecord {
     throws -> (PersistenceSuccess, T)
     {
         try willUpdate(db, columns: columns)
-        
+
         var success: (updated: PersistenceSuccess, returned: T)?
         try aroundUpdate(db, columns: columns) {
             success = try updateAndFetchWithoutCallbacks(
@@ -925,14 +925,14 @@ extension MutablePersistableRecord {
                 fetch: fetch)
             return success!.updated
         }
-        
+
         guard let success else {
             try persistenceCallbackMisuse("aroundUpdate")
         }
         didUpdate(success.updated)
         return success
     }
-    
+
     /// Executes an `UPDATE` statement, with `RETURNING` clause if `selection`
     /// is not empty, and DOES NOT run update callbacks.
     @usableFromInline

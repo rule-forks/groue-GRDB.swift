@@ -11,15 +11,15 @@ struct SQLForeignKeyRequest {
     let destinationTable: String
     let originColumns: [String]?
     let destinationColumns: [String]?
-    
+
     init(originTable: String, destinationTable: String, foreignKey: ForeignKey?) {
         self.originTable = originTable
         self.destinationTable = destinationTable
-        
+
         self.originColumns = foreignKey?.originColumns
         self.destinationColumns = foreignKey?.destinationColumns
     }
-    
+
     /// The (origin, destination) column pairs that join a left table to a right table.
     func fetchForeignKeyMapping(_ db: Database) throws -> ForeignKeyMapping {
         if let originColumns, let destinationColumns {
@@ -30,18 +30,18 @@ struct SQLForeignKeyRequest {
             }
             return mapping
         }
-        
+
         // Incomplete information: let's look for schema foreign keys
         //
         // But maybe the tables are views. In this case, don't throw
         // "no such table" error, because this is confusing for the user,
         // as discovered in <https://github.com/groue/GRDB.swift/discussions/1481>.
         // Instead, we'll crash with a clear message.
-        
+
         guard let originType = try tableType(db, for: originTable) else {
             throw DatabaseError.noSuchTable(originTable)
         }
-        
+
         if originType.isView {
             if originColumns == nil {
                 fatalError("""
@@ -72,7 +72,7 @@ struct SQLForeignKeyRequest {
                 }
                 return true
             }
-            
+
             // Matching foreign key(s) found
             if let foreignKey = foreignKeys.first {
                 if foreignKeys.count == 1 {
@@ -88,7 +88,7 @@ struct SQLForeignKeyRequest {
                 }
             }
         }
-        
+
         // No matching foreign key found: use the destination primary key
         if let originColumns {
             guard let destinationType = try tableType(db, for: destinationTable) else {
@@ -117,11 +117,11 @@ struct SQLForeignKeyRequest {
             explicit `ForeignKey` in the association definition.
             """)
     }
-    
+
     private struct TableType {
         var isView: Bool
     }
-    
+
     private func tableType(_ db: Database, for name: String) throws -> TableType? {
         for schemaID in try db.fetchSchemaIdentifiers() {
             if try db.schema(schemaID).containsObjectNamed(name, ofType: .table) {
@@ -131,7 +131,7 @@ struct SQLForeignKeyRequest {
                 return TableType(isView: true)
             }
         }
-        
+
         return nil
     }
 }

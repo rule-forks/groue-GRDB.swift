@@ -4,7 +4,7 @@ extension AssociationToMany {
     private func makeAggregate(_ expression: SQLExpression) -> AssociationAggregate<OriginRowDecoder> {
         AssociationAggregate(preparation: BasePreparation(association: self, expression: expression))
     }
-    
+
     /// The number of associated records.
     ///
     /// For example:
@@ -43,7 +43,7 @@ extension AssociationToMany {
         makeAggregate(.countDistinct(.fastPrimaryKey))
             .forKey("\(key.singularizedName)Count")
     }
-    
+
     /// Returns a boolean aggregate that is true if no associated
     /// records exist.
     ///
@@ -88,7 +88,7 @@ extension AssociationToMany {
         makeAggregate(.isEmpty(.countDistinct(.fastPrimaryKey)))
             .forKey("hasNo\(key.singularizedName.uppercasingFirstCharacter)")
     }
-    
+
     /// Returns the average of the given expression in associated records.
     ///
     /// For example:
@@ -135,7 +135,7 @@ extension AssociationToMany {
             return aggregate
         }
     }
-    
+
     /// Returns the average of the given expression in associated records.
     ///
     /// For example:
@@ -185,7 +185,7 @@ extension AssociationToMany {
     {
         try average(expression(RowDecoder.databaseComponents))
     }
-    
+
     /// Returns the maximum value of the given expression in associated records.
     ///
     /// For example:
@@ -232,7 +232,7 @@ extension AssociationToMany {
             return aggregate
         }
     }
-    
+
     /// Returns the maximum value of the given expression in associated records.
     ///
     /// For example:
@@ -282,7 +282,7 @@ extension AssociationToMany {
     {
         try max(expression(RowDecoder.databaseComponents))
     }
-    
+
     /// Returns the minimum value of the given expression in associated records.
     ///
     /// For example:
@@ -329,7 +329,7 @@ extension AssociationToMany {
             return aggregate
         }
     }
-    
+
     /// Returns the minimum value of the given expression in associated records.
     ///
     /// For example:
@@ -379,7 +379,7 @@ extension AssociationToMany {
     {
         try min(expression(RowDecoder.databaseComponents))
     }
-    
+
     /// Returns the sum of the given expression in associated records.
     ///
     /// This aggregate invokes the `SUM` SQL function.
@@ -430,7 +430,7 @@ extension AssociationToMany {
             return aggregate
         }
     }
-    
+
     /// Returns the sum of the given expression in associated records.
     ///
     /// This aggregate invokes the `SUM` SQL function.
@@ -484,7 +484,7 @@ extension AssociationToMany {
     {
         try sum(expression(RowDecoder.databaseComponents))
     }
-    
+
     /// Returns the sum of the given expression in associated records.
     ///
     /// This aggregate invokes the `TOTAL` SQL function.
@@ -537,7 +537,7 @@ extension AssociationToMany {
             return aggregate
         }
     }
-    
+
     /// Returns the sum of the given expression in associated records.
     ///
     /// This aggregate invokes the `TOTAL` SQL function.
@@ -634,10 +634,10 @@ extension AssociationToMany where RowDecoder: TableRecord {
 /// - ``length(_:)-9dr2v``
 public struct AssociationAggregate<RowDecoder> {
     fileprivate let preparation: AssociationAggregatePreparation<RowDecoder>
-    
+
     /// The SQL name for the value of this aggregate. See forKey(_:).
     var key: String?
-    
+
     /// Extends the request with the associated records used to compute the
     /// aggregate, and returns the aggregated expression.
     ///
@@ -705,7 +705,7 @@ extension AssociationAggregate: Refinable {
             $0.key = key
         }
     }
-    
+
     /// Returns an aggregate that is selected in a column named after the given
     /// coding key.
     ///
@@ -739,12 +739,12 @@ private class BasePreparation<Association: AssociationToMany>:
 {
     private let association: Association
     private let expression: SQLExpression
-    
+
     init(association: Association, expression: SQLExpression) {
         self.association = association
         self.expression = expression
     }
-    
+
     override func prepare(_ request: inout some DerivableRequest<Association.OriginRowDecoder>) -> SQLExpression {
         // The fundamental request that supports association aggregate:
         //
@@ -755,7 +755,7 @@ private class BasePreparation<Association: AssociationToMany>:
         request = request
             .joining(optional: association.aliased(tableAlias))
             .groupByPrimaryKey()
-        
+
         // The fundamental request can now be annotated, or filtered in the
         // having clause, with the association aggregate expression:
         // MIN(child.score), COUNT(DISTINCT child.id), etc.
@@ -767,7 +767,7 @@ private class BasePreparation<Association: AssociationToMany>:
 private class MapPreparation<RowDecoder>: AssociationAggregatePreparation<RowDecoder> {
     private let base: AssociationAggregatePreparation<RowDecoder>
     private let transform: (SQLExpression) -> SQLExpression
-    
+
     init(
         base: AssociationAggregatePreparation<RowDecoder>,
         transform: @escaping (SQLExpression) -> SQLExpression)
@@ -775,7 +775,7 @@ private class MapPreparation<RowDecoder>: AssociationAggregatePreparation<RowDec
         self.base = base
         self.transform = transform
     }
-    
+
     override func prepare(_ request: inout some DerivableRequest<RowDecoder>) -> SQLExpression {
         transform(base.prepare(&request))
     }
@@ -793,7 +793,7 @@ private class CombinePreparation<RowDecoder>: AssociationAggregatePreparation<Ro
     private let lhs: AssociationAggregatePreparation<RowDecoder>
     private let rhs: AssociationAggregatePreparation<RowDecoder>
     private let combine: (_ lhs: SQLExpression, _ rhs: SQLExpression) -> SQLExpression
-    
+
     init(
         _ lhs: AssociationAggregatePreparation<RowDecoder>,
         _ rhs: AssociationAggregatePreparation<RowDecoder>,
@@ -803,7 +803,7 @@ private class CombinePreparation<RowDecoder>: AssociationAggregatePreparation<Ro
         self.rhs = rhs
         self.combine = combine
     }
-    
+
     override func prepare(_ request: inout some DerivableRequest<RowDecoder>) -> SQLExpression {
         let lhsExpression = lhs.prepare(&request)
         let rhsExpression = rhs.prepare(&request)
@@ -834,36 +834,35 @@ extension AssociationAggregate {
     public static prefix func ! (aggregate: Self) -> Self {
         aggregate.map { !$0 }
     }
-    
+
     /// The `AND` SQL operator.
     public static func && (lhs: Self, rhs: Self) -> Self {
         combine(lhs, rhs, with: &&)
     }
-    
+
     // TODO: test
     /// The `AND` SQL operator.
     public static func && (lhs: Self, rhs: some SQLExpressible) -> Self {
         lhs.map { $0 && rhs }
     }
-    
+
     // TODO: test
     /// The `AND` SQL operator.
     public static func && (lhs: some SQLExpressible, rhs: Self) -> Self {
         rhs.map { lhs && $0 }
     }
-    
-    
+
     /// The `OR` SQL operator.
     public static func || (lhs: Self, rhs: Self) -> Self {
         combine(lhs, rhs, with: ||)
     }
-    
+
     // TODO: test
     /// The `OR` SQL operator.
     public static func || (lhs: Self, rhs: some SQLExpressible) -> Self {
         lhs.map { $0 || rhs }
     }
-    
+
     // TODO: test
     /// The `OR` SQL operator.
     public static func || (lhs: some SQLExpressible, rhs: Self) -> Self {
@@ -878,7 +877,7 @@ extension AssociationAggregate {
     public static func == (lhs: Self, rhs: Self) -> Self {
         combine(lhs, rhs, with: ==)
     }
-    
+
     /// The `=` SQL operator.
     ///
     /// When the right operand is nil, `IS NULL` is used instead of the
@@ -886,7 +885,7 @@ extension AssociationAggregate {
     public static func == (lhs: Self, rhs: (any SQLExpressible)?) -> Self {
         lhs.map { $0 == rhs }
     }
-    
+
     /// The `=` SQL operator.
     ///
     /// When the left operand is nil, `IS NULL` is used instead of the
@@ -894,22 +893,22 @@ extension AssociationAggregate {
     public static func == (lhs: (any SQLExpressible)?, rhs: Self) -> Self {
         rhs.map { lhs == $0 }
     }
-    
+
     /// The `=` SQL operator.
     public static func == (lhs: Self, rhs: Bool) -> Self {
         lhs.map { $0 == rhs }
     }
-    
+
     /// The `=` SQL operator.
     public static func == (lhs: Bool, rhs: Self) -> Self {
         rhs.map { lhs == $0 }
     }
-    
+
     /// The `<>` SQL operator.
     public static func != (lhs: Self, rhs: Self) -> Self {
         combine(lhs, rhs, with: !=)
     }
-    
+
     /// The `<>` SQL operator.
     ///
     /// When the right operand is nil, `IS NOT NULL` is used instead of the
@@ -917,7 +916,7 @@ extension AssociationAggregate {
     public static func != (lhs: Self, rhs: (any SQLExpressible)?) -> Self {
         lhs.map { $0 != rhs }
     }
-    
+
     /// The `<>` SQL operator.
     ///
     /// When the left operand is nil, `IS NOT NULL` is used instead of the
@@ -925,42 +924,42 @@ extension AssociationAggregate {
     public static func != (lhs: (any SQLExpressible)?, rhs: Self) -> Self {
         rhs.map { lhs != $0 }
     }
-    
+
     /// The `<>` SQL operator.
     public static func != (lhs: Self, rhs: Bool) -> Self {
         lhs.map { $0 != rhs }
     }
-    
+
     /// The `<>` SQL operator.
     public static func != (lhs: Bool, rhs: Self) -> Self {
         rhs.map { lhs != $0 }
     }
-    
+
     /// The `IS` SQL operator.
     public static func === (lhs: Self, rhs: Self) -> Self {
         combine(lhs, rhs, with: ===)
     }
-    
+
     /// The `IS` SQL operator.
     public static func === (lhs: Self, rhs: (any SQLExpressible)?) -> Self {
         lhs.map { $0 === rhs }
     }
-    
+
     /// The `IS` SQL operator.
     public static func === (lhs: (any SQLExpressible)?, rhs: Self) -> Self {
         rhs.map { lhs === $0 }
     }
-    
+
     /// The `IS NOT` SQL operator.
     public static func !== (lhs: Self, rhs: Self) -> Self {
         combine(lhs, rhs, with: !==)
     }
-    
+
     /// The `IS NOT` SQL operator.
     public static func !== (lhs: Self, rhs: (any SQLExpressible)?) -> Self {
         lhs.map { $0 !== rhs }
     }
-    
+
     /// The `IS NOT` SQL operator.
     public static func !== (lhs: (any SQLExpressible)?, rhs: Self) -> Self {
         rhs.map { lhs !== $0 }
@@ -974,57 +973,57 @@ extension AssociationAggregate {
     public static func <= (lhs: Self, rhs: Self) -> Self {
         combine(lhs, rhs, with: <=)
     }
-    
+
     /// The `<=` SQL operator.
     public static func <= (lhs: Self, rhs: some SQLExpressible) -> Self {
         lhs.map { $0 <= rhs }
     }
-    
+
     /// The `<=` SQL operator.
     public static func <= (lhs: some SQLExpressible, rhs: Self) -> Self {
         rhs.map { lhs <= $0 }
     }
-    
+
     /// The `<` SQL operator.
     public static func < (lhs: Self, rhs: Self) -> Self {
         combine(lhs, rhs, with: <)
     }
-    
+
     /// The `<` SQL operator.
     public static func < (lhs: Self, rhs: some SQLExpressible) -> Self {
         lhs.map { $0 < rhs }
     }
-    
+
     /// The `<` SQL operator.
     public static func < (lhs: some SQLExpressible, rhs: Self) -> Self {
         rhs.map { lhs < $0 }
     }
-    
+
     /// The `>` SQL operator.
     public static func > (lhs: Self, rhs: Self) -> Self {
         combine(lhs, rhs, with: >)
     }
-    
+
     /// The `>` SQL operator.
     public static func > (lhs: Self, rhs: some SQLExpressible) -> Self {
         lhs.map { $0 > rhs }
     }
-    
+
     /// The `>` SQL operator.
     public static func > (lhs: some SQLExpressible, rhs: Self) -> Self {
         rhs.map { lhs > $0 }
     }
-    
+
     /// The `>=` SQL operator.
     public static func >= (lhs: Self, rhs: Self) -> Self {
         combine(lhs, rhs, with: >=)
     }
-    
+
     /// The `>=` SQL operator.
     public static func >= (lhs: Self, rhs: some SQLExpressible) -> Self {
         lhs.map { $0 >= rhs }
     }
-    
+
     /// The `>=` SQL operator.
     public static func >= (lhs: some SQLExpressible, rhs: Self) -> Self {
         rhs.map { lhs >= $0 }
@@ -1038,62 +1037,62 @@ extension AssociationAggregate {
     public static prefix func - (aggregate: Self) -> Self {
         aggregate.map { -$0 }
     }
-    
+
     /// The `+` SQL operator.
     public static func + (lhs: Self, rhs: Self) -> Self {
         combine(lhs, rhs, with: +)
     }
-    
+
     /// The `+` SQL operator.
     public static func + (lhs: Self, rhs: some SQLExpressible) -> Self {
         lhs.map { $0 + rhs }
     }
-    
+
     /// The `+` SQL operator.
     public static func + (lhs: some SQLExpressible, rhs: Self) -> Self {
         rhs.map { lhs + $0 }
     }
-    
+
     /// The `-` SQL operator.
     public static func - (lhs: Self, rhs: Self) -> Self {
         combine(lhs, rhs, with: -)
     }
-    
+
     /// The `-` SQL operator.
     public static func - (lhs: Self, rhs: some SQLExpressible) -> Self {
         lhs.map { $0 - rhs }
     }
-    
+
     /// The `-` SQL operator.
     public static func - (lhs: some SQLExpressible, rhs: Self) -> Self {
         rhs.map { lhs - $0 }
     }
-    
+
     /// The `*` SQL operator.
     public static func * (lhs: Self, rhs: Self) -> Self {
         combine(lhs, rhs, with: *)
     }
-    
+
     /// The `*` SQL operator.
     public static func * (lhs: Self, rhs: some SQLExpressible) -> Self {
         lhs.map { $0 * rhs }
     }
-    
+
     /// The `*` SQL operator.
     public static func * (lhs: some SQLExpressible, rhs: Self) -> Self {
         rhs.map { lhs * $0 }
     }
-    
+
     /// The `/` SQL operator.
     public static func / (lhs: Self, rhs: Self) -> Self {
         combine(lhs, rhs, with: /)
     }
-    
+
     /// The `/` SQL operator.
     public static func / (lhs: Self, rhs: some SQLExpressible) -> Self {
         lhs.map { $0 / rhs }
     }
-    
+
     /// The `/` SQL operator.
     public static func / (lhs: some SQLExpressible, rhs: Self) -> Self {
         rhs.map { lhs / $0 }

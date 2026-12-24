@@ -102,11 +102,11 @@ struct SQLRelation: Sendable {
             // Record.including(all: associationThroughPivot)
             case bridge
         }
-        
+
         var kind: Kind
         var condition: SQLAssociationCondition
         var relation: SQLRelation
-        
+
         /// Returns whether this child can change the parent count.
         ///
         /// Record.including(required: association) // true
@@ -116,18 +116,20 @@ struct SQLRelation: Sendable {
             case .oneRequired:
                 // INNER JOIN can clearly reduce the number of rows
                 return true
+
             case .oneOptional:
                 // LEFT JOIN does not itself reduce the number of rows, but
                 // maybe the joined table is used somewhere in the relation, in
                 // a way that can reduce the number of rows.
                 return true
+
             case .all, .bridge:
                 // HasMany associations are prefetched in another SQL request:
                 // they have no impact on this relation.
                 return false
             }
         }
-        
+
         init(kind: SQLRelation.Child.Kind, condition: SQLAssociationCondition, relation: SQLRelation) {
             switch kind {
             case .oneOptional, .oneRequired, .bridge:
@@ -140,26 +142,28 @@ struct SQLRelation: Sendable {
                 if relation.limit != nil {
                     fatalError("Not implemented: join an association with a LIMIT clause")
                 }
+
             case .all:
                 break
             }
-            
+
             self.kind = kind
             self.condition = condition
             self.relation = relation
         }
-        
+
         fileprivate func makeAssociationForKey(_ key: String) -> _SQLAssociation {
             let key = SQLAssociationKey.fixed(key)
-            
+
             let cardinality: SQLAssociationCardinality
             switch kind {
             case .oneOptional, .oneRequired:
                 cardinality = .toOne
+
             case .all, .bridge:
                 cardinality = .toMany
             }
-            
+
             return _SQLAssociation(
                 key: key,
                 condition: condition,
@@ -167,14 +171,14 @@ struct SQLRelation: Sendable {
                 cardinality: cardinality)
         }
     }
-    
+
     var source: SQLSource
     var selectionPromise: DatabasePromise<[SQLSelection]>
     var filterPromise: DatabasePromise<SQLExpression>?
     var ordering = SQLRelation.Ordering()
     var ctes: OrderedDictionary<String, SQLCTE> = [:] // See also `allCTEs`
     var children: OrderedDictionary<String, Child> = [:]
-    
+
     // Properties below MUST NOT be used when joining to-one associations.
     // This is guaranteed by Child.init().
     var isDistinct = false
@@ -202,17 +206,17 @@ extension SQLRelation: Refinable {
             $0.selectionPromise = DatabasePromise(selection)
         }
     }
-    
+
     // Convenience
     func select(_ selection: [SQLSelection]) -> Self {
         selectWhenConnected { _ in selection }
     }
-    
+
     // Convenience
     func select(_ expressions: SQLExpression...) -> Self {
         select(expressions.map { .expression($0) })
     }
-    
+
     /// Sets the selection, removes all selections from children, and clears the
     /// `isDistinct` flag.
     func selectOnly(_ selection: [SQLSelection]) -> Self {
@@ -227,7 +231,7 @@ extension SQLRelation: Refinable {
                 }
             }
     }
-    
+
     func annotatedWhenConnected(with selection: @escaping @Sendable (Database) throws -> [SQLSelection]) -> Self {
         with {
             let old = $0.selectionPromise
@@ -236,12 +240,12 @@ extension SQLRelation: Refinable {
             }
         }
     }
-    
+
     // Convenience
     func annotated(with selection: [SQLSelection]) -> Self {
         annotatedWhenConnected(with: { _ in selection })
     }
-    
+
     func filterWhenConnected(_ predicate: @escaping @Sendable (Database) throws -> SQLExpression) -> Self {
         with {
             if let old = $0.filterPromise {
@@ -253,24 +257,24 @@ extension SQLRelation: Refinable {
             }
         }
     }
-    
+
     // Convenience
     func filter(_ predicate: SQLExpression) -> Self {
         filterWhenConnected { _ in predicate }
     }
-    
+
     func orderWhenConnected(_ orderings: @escaping @Sendable (Database) throws -> [SQLOrdering]) -> Self {
         with {
             $0.ordering = SQLRelation.Ordering(orderings: orderings)
         }
     }
-    
+
     func reversed() -> Self {
         with {
             $0.ordering = $0.ordering.reversed
         }
     }
-    
+
     func unordered() -> Self {
         with {
             $0.ordering = SQLRelation.Ordering()
@@ -281,7 +285,7 @@ extension SQLRelation: Refinable {
             }
         }
     }
-    
+
     func withStableOrder() -> Self {
         with { relation in
             relation.ordering = relation.ordering.appending(Ordering(orderings: { [relation] db in
@@ -305,7 +309,7 @@ extension SQLRelation: Refinable {
             }
         }
     }
-    
+
     // Remove ordering iff relation has no LIMIT clause
     func unorderedUnlessLimited() -> Self {
         if limit != nil {
@@ -314,13 +318,13 @@ extension SQLRelation: Refinable {
             return unordered()
         }
     }
-    
+
     func groupWhenConnected(_ expressions: @escaping @Sendable (Database) throws -> [SQLExpression]) -> Self {
         with {
             $0.groupPromise = DatabasePromise(expressions)
         }
     }
-    
+
     func havingWhenConnected(_ predicate: @escaping @Sendable (Database) throws -> SQLExpression) -> Self {
         with {
             if let old = $0.havingExpressionPromise {
@@ -332,7 +336,7 @@ extension SQLRelation: Refinable {
             }
         }
     }
-    
+
     func aliased(_ alias: TableAliasBase) -> Self {
         with {
             $0.source = $0.source.aliased(alias)
@@ -347,6 +351,7 @@ extension SQLRelation {
             switch child.kind {
             case .all:
                 return [child.makeAssociationForKey(key)]
+
             case .oneOptional, .oneRequired, .bridge:
                 return child.relation.prefetchedAssociations.map { association in
                     // Remove redundant pivot child
@@ -360,19 +365,20 @@ extension SQLRelation {
             }
         }
     }
-    
+
     /// All common table expressions, including those of joined children.
     var allCTEs: OrderedDictionary<String, SQLCTE> {
         children.values.reduce(into: ctes) { (ctes, child) in
             switch child.kind {
             case .all, .bridge:
                 break
+
             case .oneOptional, .oneRequired:
                 ctes.merge(child.relation.allCTEs, uniquingKeysWith: { (_, new) in new })
             }
         }
     }
-    
+
     /// Returns a relation extended with an association.
     ///
     /// This method provides support for public joining methods such
@@ -458,13 +464,15 @@ extension SQLRelation {
         switch kind {
         case .oneOptional, .oneRequired:
             isSingular = true
+
         case .all:
             isSingular = false
+
         case .bridge:
             isSingular = association.destination.cardinality.isSingular
         }
         let childKey = association.destination.key.name(singular: isSingular)
-        
+
         let child = SQLRelation.Child(
             kind: kind,
             condition: association.destination.condition,
@@ -483,7 +491,7 @@ extension SQLRelation {
             // Origin.including(required: association)
             return appendingChild(child, forKey: childKey)
         }
-        
+
         // This is an indirect join from origin to destination, through
         // some pivot(s):
         //
@@ -501,14 +509,15 @@ extension SQLRelation {
         // Let's recurse toward a direct join, by making a new association which
         // ends on the last pivot, to which we join our destination:
         var reducedAssociation = _SQLAssociation(steps: Array(initialSteps))
-        
+
         reducedAssociation.destination.relation = reducedAssociation.destination.relation
             .select([]) // Intermediate steps are not prefetched
             .appendingChild(child, forKey: childKey)
-        
+
         switch kind {
         case .oneRequired, .oneOptional, .bridge:
             return appendingChild(for: reducedAssociation, kind: kind)
+
         case .all:
             // Intermediate steps of an indirect association are not prefetched:
             // use the `.bridge` kind.
@@ -524,7 +533,7 @@ extension SQLRelation {
             return appendingChild(for: reducedAssociation, kind: .bridge)
         }
     }
-    
+
     private func appendingChild(_ child: SQLRelation.Child, forKey key: String) -> Self {
         var relation = self
         if let existingChild = relation.children.removeValue(forKey: key) {
@@ -541,19 +550,19 @@ extension SQLRelation {
         }
         return relation
     }
-    
+
     func removingChild(forKey key: String) -> Self {
         with {
             $0.children.removeValue(forKey: key)
         }
     }
-    
+
     func filteringChildren(_ included: (Child) throws -> Bool) rethrows -> Self {
         try with {
             $0.children = try $0.children.filter { (_, child) in try included(child) }
         }
     }
-    
+
     /// Return a relation without any `.all` and `.bridge` children, recursively.
     func removingPrefetchedAssociations() -> Self {
         with {
@@ -561,6 +570,7 @@ extension SQLRelation {
                 switch child.kind {
                 case .all, .bridge:
                     return nil
+
                 case .oneRequired, .oneOptional:
                     return child.with {
                         $0.relation = $0.relation.removingPrefetchedAssociations()
@@ -575,15 +585,15 @@ extension SQLRelation {
     func _including(all association: _SQLAssociation) -> Self {
         appendingChild(for: association, kind: .all)
     }
-    
+
     func _including(optional association: _SQLAssociation) -> Self {
         appendingChild(for: association, kind: .oneOptional)
     }
-    
+
     func _including(required association: _SQLAssociation) -> Self {
         appendingChild(for: association, kind: .oneRequired)
     }
-    
+
     func _joining(optional association: _SQLAssociation) -> Self {
         // Remove association selection
         let associationWithEmptySelection = association.with {
@@ -591,7 +601,7 @@ extension SQLRelation {
         }
         return appendingChild(for: associationWithEmptySelection, kind: .oneOptional)
     }
-    
+
     func _joining(required association: _SQLAssociation) -> Self {
         // Remove association selection
         let associationWithEmptySelection = association.with {
@@ -614,7 +624,7 @@ extension SQLRelation {
             // SELECT ... FROM ... JOIN ...
             return try fetchTrivialCount(db)
         }
-    
+
         let selection = try selectionPromise.resolve(db)
         GRDBPrecondition(!selection.isEmpty, "Can't generate SQL with empty selection")
         if selection.count == 1 {
@@ -632,16 +642,16 @@ extension SQLRelation {
             return try QueryInterfaceRequest(relation: countRelation).fetchOne(db)!
         } else {
             // SELECT [DISTINCT] expr1, expr2, ... FROM tableName ...
-    
+
             guard !isDistinct else {
                 return try fetchTrivialCount(db)
             }
-            
+
             // <https://github.com/groue/GRDB.swift/issues/1357>
             if selection.contains(where: \.requiresTrivialCount) {
                 return try fetchTrivialCount(db)
             }
-            
+
             // SELECT expr1, expr2, ... FROM tableName ...
             // ->
             // SELECT COUNT(*) FROM tableName ...
@@ -649,7 +659,7 @@ extension SQLRelation {
             return try QueryInterfaceRequest(relation: countRelation).fetchOne(db)!
         }
     }
-    
+
     // SELECT COUNT(*) FROM (self)
     private func fetchTrivialCount(_ db: Database) throws -> Int {
         let countRequest: SQLRequest<Int> = "SELECT COUNT(*) FROM (\(SQLSubquery.relation(unordered())))"
@@ -662,7 +672,7 @@ extension SQLRelation {
 struct SQLLimit {
     let limit: Int
     let offset: Int?
-    
+
     var sql: String {
         if let offset {
             return "\(limit) OFFSET \(offset)"
@@ -677,7 +687,7 @@ struct SQLLimit {
 struct SQLSource: Sendable {
     var tableName: String
     var alias: TableAliasBase?
-    
+
     func aliased(_ alias: TableAliasBase) -> SQLSource {
         if let sourceAlias = self.alias {
             alias.becomeProxy(of: sourceAlias)
@@ -697,75 +707,78 @@ extension SQLRelation {
         private enum Element {
             case terms(DatabasePromise<[SQLOrdering]>)
             case ordering(SQLRelation.Ordering)
-            
+
             var reversed: Element {
                 switch self {
                 case .terms(let terms):
                     return .terms(terms.map { $0.map(\.reversed) })
+
                 case .ordering(let ordering):
                     return .ordering(ordering.reversed)
                 }
             }
-            
+
             func qualified(with alias: TableAliasBase) -> Element {
                 switch self {
                 case .terms(let terms):
                     return .terms(terms.map { $0.map { $0.qualified(with: alias) } })
+
                 case .ordering(let ordering):
                     return .ordering(ordering.qualified(with: alias))
                 }
             }
-            
+
             func resolve(_ db: Database) throws -> [SQLOrdering] {
                 switch self {
                 case .terms(let terms):
                     return try terms.resolve(db)
+
                 case .ordering(let ordering):
                     return try ordering.resolve(db)
                 }
             }
         }
-        
+
         private var elements: [Element] = []
         var isReversed: Bool
-        
+
         var isEmpty: Bool { elements.isEmpty }
-        
+
         private init(elements: [Element], isReversed: Bool) {
             self.elements = elements
             self.isReversed = isReversed
         }
-        
+
         init() {
             self.init(
                 elements: [],
                 isReversed: false)
         }
-        
+
         init(orderings: @escaping @Sendable (Database) throws -> [SQLOrdering]) {
             self.init(
                 elements: [.terms(DatabasePromise(orderings))],
                 isReversed: false)
         }
-        
+
         var reversed: Ordering {
             Ordering(
                 elements: elements,
                 isReversed: !isReversed)
         }
-        
+
         func qualified(with alias: TableAliasBase) -> Ordering {
             Ordering(
                 elements: elements.map { $0.qualified(with: alias) },
                 isReversed: isReversed)
         }
-        
+
         func appending(_ ordering: Ordering) -> Ordering {
             Ordering(
                 elements: elements + [.ordering(ordering)],
                 isReversed: isReversed)
         }
-        
+
         func resolve(_ db: Database) throws -> [SQLOrdering] {
             if isReversed {
                 return try elements.flatMap { try $0.reversed.resolve(db) }
@@ -801,7 +814,7 @@ extension SQLRelation {
 enum SQLAssociationCondition: Sendable {
     /// A condition based on a foreign key.
     case foreignKey(SQLForeignKeyCondition)
-    
+
     /// A condition based on a function that returns an expression.
     ///
     /// The two arguments `left` and `right` are aliases for the left and right
@@ -817,11 +830,11 @@ enum SQLAssociationCondition: Sendable {
     ///     })
     ///     Player.with(bonus).joining(required: association)
     case expression(@Sendable (_ left: TableAliasBase, _ right: TableAliasBase) -> SQLExpression?)
-    
+
     /// The condition that does not constrain the two associated tables
     /// in any way.
     static let none = expression({ _, _ in nil })
-    
+
     func reversed(to destinationTable: String) -> SQLAssociationCondition {
         switch self {
         case let .foreignKey(foreignKey):
@@ -830,7 +843,7 @@ enum SQLAssociationCondition: Sendable {
             return .expression { condition($1, $0) }
         }
     }
-    
+
     func joinExpression(
         _ db: Database,
         leftAlias: TableAliasBase,
@@ -854,11 +867,11 @@ struct SQLForeignKeyCondition: Equatable {
     ///
     /// In `Author.hasMany(Book.self)`, the destination is `book`.
     var destinationTable: String
-    
+
     /// A user-provided foreign key. When nil, we introspect the database in
     /// order to look for a foreign key in the schema.
     var foreignKey: ForeignKey?
-    
+
     /// `originIsLeft` is true if the table at the origin of the foreign key is
     /// on the left of the sql JOIN operator.
     ///
@@ -881,14 +894,14 @@ struct SQLForeignKeyCondition: Equatable {
     ///
     /// See also `ForeignKeyMapping.joinMapping(originIsLeft:)`
     var originIsLeft: Bool
-    
+
     func reversed(to destinationTable: String) -> SQLForeignKeyCondition {
         SQLForeignKeyCondition(
             destinationTable: destinationTable,
             foreignKey: foreignKey,
             originIsLeft: !originIsLeft)
     }
-    
+
     /// Turns the foreign key condition into a `JoinMapping` that can feed an
     /// SQL JOIN clause.
     func joinMapping(_ db: Database, from originTable: String) throws -> JoinMapping {
@@ -896,7 +909,7 @@ struct SQLForeignKeyCondition: Equatable {
             .fetchForeignKeyMapping(db)
             .joinMapping(originIsLeft: originIsLeft)
     }
-    
+
     private func foreignKeyRequest(from originTable: String) -> SQLForeignKeyRequest {
         // Convert association destination/origin to
         // foreign key destination/origin.
@@ -935,7 +948,7 @@ extension JoinMapping {
             // SQL that involves all used columns. Consider using a `DummyRow`.
             fatalError("Provide at least one left row, or this method can't generate SQL that can be observed.")
         }
-        
+
         let mappings = map { mapping in
             guard let leftIndex = firstLeftRow.index(forColumn: mapping.left) else {
                 fatalError("Missing column: \(mapping.left)")
@@ -946,7 +959,7 @@ extension JoinMapping {
             // Degenerate case: no joining column
             return true.sqlExpression
         }
-        
+
         // SQLite doesn't match foreign keys on NULL: https://www.sqlite.org/foreignkeys.html
         // > The foreign key constraint is satisfied if for each row in the
         // > child table either one or more of the child key columns are NULL,
@@ -990,7 +1003,7 @@ extension JoinMapping {
                 .joined(operator: .or)
         }
     }
-    
+
     /// Resolves the condition into an SQL expression which involves both left
     /// and right tables.
     ///
@@ -1053,7 +1066,7 @@ extension SQLRelation {
             // can't merge
             return nil
         }
-        
+
         // Filter: merge with AND
         let mergedFilterPromise: DatabasePromise<SQLExpression>?
         switch (filterPromise, other.filterPromise) {
@@ -1063,10 +1076,11 @@ extension SQLRelation {
             }
         case let (nil, promise?), let (promise?, nil):
             mergedFilterPromise = promise
+
         case (nil, nil):
             mergedFilterPromise = nil
         }
-        
+
         // Children: merge recursively
         var mergedChildren: OrderedDictionary<String, SQLRelation.Child> = [:]
         for (key, child) in children {
@@ -1083,7 +1097,7 @@ extension SQLRelation {
         for (key, child) in other.children where mergedChildren[key] == nil {
             mergedChildren.appendValue(child, forKey: key)
         }
-        
+
         // Selection: replace unless empty
         let mergedSelectionPromise = DatabasePromise { db -> [SQLSelection] in
             let otherSelection = try other.selectionPromise.resolve(db)
@@ -1093,16 +1107,16 @@ extension SQLRelation {
                 return otherSelection
             }
         }
-        
+
         // Ordering: prefer other
         let mergedOrdering = other.ordering.isEmpty ? ordering : other.ordering
-        
+
         // Distinct
         let mergedDistinct = isDistinct || other.isDistinct
-        
+
         // Grouping: prefer other
         let mergedGroupPromise = other.groupPromise ?? groupPromise
-        
+
         // Having: merge with AND
         let mergedHavingExpressionPromise: DatabasePromise<SQLExpression>?
         switch (havingExpressionPromise, other.havingExpressionPromise) {
@@ -1112,13 +1126,14 @@ extension SQLRelation {
             }
         case let (nil, promise?), let (promise?, nil):
             mergedHavingExpressionPromise = promise
+
         case (nil, nil):
             mergedHavingExpressionPromise = nil
         }
-        
+
         // Limit: prefer other
         let mergedLimit = other.limit ?? limit
-        
+
         // CTEs: merge & prefer other
         let mergedCTEs = ctes.merging(other.ctes, uniquingKeysWith: { (_, other) in other })
         
@@ -1171,6 +1186,7 @@ extension SQLAssociationCondition {
         case let (.expression, .expression(rhs)):
             // Can't compare functions: the last one wins
             return .expression(rhs)
+
         default:
             // can't merge
             return nil
@@ -1185,17 +1201,17 @@ extension SQLRelation.Child {
             // can't merge
             return nil
         }
-        
+
         guard let mergedRelation = relation.merged(with: other.relation) else {
             // can't merge
             return nil
         }
-        
+
         guard let mergedKind = kind.merged(with: other.kind) else {
             // can't merge
             return nil
         }
-        
+
         return SQLRelation.Child(
             kind: mergedKind,
             condition: mergedCondition,
@@ -1208,15 +1224,15 @@ extension SQLRelation.Child.Kind {
     func merged(with other: SQLRelation.Child.Kind) -> Self? {
         switch (self, other) {
         case (.oneRequired, .oneRequired),
-             (.oneRequired, .oneOptional),
-             (.oneOptional, .oneRequired):
+            (.oneRequired, .oneOptional),
+            (.oneOptional, .oneRequired):
             // Equivalent to Record.including(required: association):
             //
             // Record
             //   .including(required: association)
             //   .including(optional: association)
             return .oneRequired
-            
+
         case (.oneOptional, .oneOptional):
             // Equivalent to Record.including(optional: association):
             //
@@ -1224,7 +1240,7 @@ extension SQLRelation.Child.Kind {
             //   .including(optional: association)
             //   .including(optional: association)
             return .oneOptional
-            
+
         case (.all, .all):
             // Equivalent to Record.including(all: association):
             //
@@ -1232,14 +1248,14 @@ extension SQLRelation.Child.Kind {
             //   .including(all: association)
             //   .including(all: association)
             return .all
-            
+
         case (.all, .bridge),
-             (.bridge, .all):
+            (.bridge, .all):
             // Record
             //   .including(all: associationToDestinationThroughPivot)
             //   .including(all: associationToPivot)
             fatalError("Not implemented: merging a direct association and an indirect one with including(all:)")
-            
+
         case (.bridge, .bridge):
             // Equivalent to Record.including(all: association)
             //
@@ -1247,7 +1263,7 @@ extension SQLRelation.Child.Kind {
             //   .including(all: association)
             //   .including(all: association)
             return .bridge
-            
+
         default:
             // Likely a programmer error:
             //

@@ -1,15 +1,15 @@
 /// Table creation options.
 public struct TableOptions: OptionSet, Sendable {
     public let rawValue: Int
-    
+
     public init(rawValue: Int) { self.rawValue = rawValue }
-    
+
     /// Only creates the table if it does not already exist.
     public static let ifNotExists = TableOptions(rawValue: 1 << 0)
-    
+
     /// Creates a temporary table.
     public static let temporary = TableOptions(rawValue: 1 << 1)
-    
+
     /// Creates a [`WITHOUT ROWID`](https://www.sqlite.org/withoutrowid.html) table.
     ///
     /// Such tables cannot be tracked with <doc:DatabaseObservation> tools.
@@ -79,12 +79,12 @@ public final class TableDefinition {
         }
         var components: [Component]
         var conflictResolution: Database.ConflictResolution?
-        
+
         init(components: [Component], conflictResolution: Database.ConflictResolution?) {
             self.components = components
             self.conflictResolution = conflictResolution
         }
-        
+
         init(columns: [String], conflictResolution: Database.ConflictResolution?) {
             let components = columns.map { name in
                 Component.columnName(name)
@@ -92,14 +92,14 @@ public final class TableDefinition {
             self.init(components: components, conflictResolution: conflictResolution)
         }
     }
-    
+
     enum ColumnComponent {
         case columnDefinition(ColumnDefinition)
         case columnLiteral(SQL)
         case foreignKeyDefinition(ForeignKeyDefinition)
         case foreignKeyConstraint(SQLForeignKeyConstraint)
     }
-    
+
     let name: String
     let options: TableOptions
     var columnComponents: [ColumnComponent] = []
@@ -108,12 +108,12 @@ public final class TableDefinition {
     var uniqueKeyConstraints: [KeyConstraint] = []
     var checkConstraints: [SQLExpression] = []
     var literalConstraints: [SQL] = []
-    
+
     init(name: String, options: TableOptions) {
         self.name = name
         self.options = options
     }
-    
+
     /// Appends an auto-incremented primary key column.
     ///
     /// For example:
@@ -148,7 +148,7 @@ public final class TableDefinition {
     {
         column(name, .integer).primaryKey(onConflict: conflictResolution, autoincrement: true)
     }
-    
+
     /// Appends a primary key column.
     ///
     /// For example:
@@ -185,7 +185,7 @@ public final class TableDefinition {
             return pk.notNull()
         }
     }
-    
+
     /// Defines the primary key on wrapped columns.
     ///
     /// For example:
@@ -217,13 +217,13 @@ public final class TableDefinition {
             fatalError("can't define several primary keys")
         }
         primaryKeyConstraint = KeyConstraint(components: [], conflictResolution: conflictResolution)
-        
+
         let oldValue = inPrimaryKeyBody
         inPrimaryKeyBody = true
         defer { inPrimaryKeyBody = oldValue }
         try body()
     }
-    
+
     /// Appends a table column.
     ///
     /// For example:
@@ -247,17 +247,17 @@ public final class TableDefinition {
     public func column(_ name: String, _ type: Database.ColumnType? = nil) -> ColumnDefinition {
         let column = ColumnDefinition(name: name, type: type)
         columnComponents.append(.columnDefinition(column))
-        
+
         if inPrimaryKeyBody {
             // Add a not null constraint in order to fix an SQLite bug:
             // <https://www.sqlite.org/quirks.html#primary_keys_can_sometimes_contain_nulls>
             column.notNull()
             primaryKeyConstraint!.components.append(.columnDefinition(column))
         }
-        
+
         return column
     }
-    
+
     /// Appends a table column.
     ///
     /// For example:
@@ -273,7 +273,7 @@ public final class TableDefinition {
     public func column(sql: String) {
         column(literal: SQL(sql: sql))
     }
-    
+
     /// Appends a table column.
     ///
     /// ``SQL`` literals allow you to safely embed raw values in your SQL,
@@ -292,7 +292,7 @@ public final class TableDefinition {
         GRDBPrecondition(!inPrimaryKeyBody, "Primary key columns cannot be defined with raw SQL")
         columnComponents.append(.columnLiteral(literal))
     }
-    
+
     /// Adds a primary key constraint.
     ///
     /// For example:
@@ -325,7 +325,7 @@ public final class TableDefinition {
         }
         primaryKeyConstraint = KeyConstraint(columns: columns, conflictResolution: conflictResolution)
     }
-    
+
     /// Adds a unique constraint.
     ///
     /// For example:
@@ -363,7 +363,7 @@ public final class TableDefinition {
     public func uniqueKey(_ columns: [String], onConflict conflictResolution: Database.ConflictResolution? = nil) {
         uniqueKeyConstraints.append(KeyConstraint(columns: columns, conflictResolution: conflictResolution))
     }
-    
+
     /// Adds a foreign key.
     ///
     /// For example:
@@ -425,7 +425,7 @@ public final class TableDefinition {
             isDeferred: isDeferred)
         columnComponents.append(.foreignKeyConstraint(foreignKeyConstraint))
     }
-    
+
     /// Declares an association to another table.
     ///
     /// `belongsTo` appends as many columns as there are columns in the
@@ -594,17 +594,17 @@ public final class TableDefinition {
             isIndexed: indexed && !inPrimaryKeyBody,
             isDeferred: isDeferred)
         columnComponents.append(.foreignKeyDefinition(foreignKey))
-        
+
         if inPrimaryKeyBody {
             // Add a not null constraint in order to fix an SQLite bug:
             // <https://www.sqlite.org/quirks.html#primary_keys_can_sometimes_contain_nulls>
             foreignKey.notNull()
             primaryKeyConstraint!.components.append(.foreignKeyDefinition(foreignKey))
         }
-        
+
         return foreignKey
     }
-    
+
     /// Adds a check constraint.
     ///
     /// For example:
@@ -643,7 +643,7 @@ public final class TableDefinition {
     public func check(_ condition: some SQLExpressible) {
         checkConstraints.append(condition.sqlExpression)
     }
-    
+
     /// Adds a check constraint.
     ///
     /// For example:
@@ -681,7 +681,7 @@ public final class TableDefinition {
     public func check(_ condition: some SQLSpecificExpressible) {
         checkConstraints.append(condition.sqlExpression)
     }
-    
+
     /// Adds a check constraint.
     ///
     /// For example:
@@ -717,7 +717,7 @@ public final class TableDefinition {
     public func check(sql: String) {
         checkConstraints.append(SQL(sql: sql).sqlExpression)
     }
-    
+
     /// Appends a table constraint.
     ///
     /// For example:
@@ -735,7 +735,7 @@ public final class TableDefinition {
     public func constraint(sql: String) {
         literalConstraints.append(SQL(sql: sql))
     }
-    
+
     /// Appends a table constraint.
     ///
     /// ``SQL`` literals allow you to safely embed raw values in your SQL,

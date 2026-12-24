@@ -15,7 +15,7 @@ public final class ForeignKeyDefinition {
         case index
         case unique
     }
-    
+
     var name: String
     var table: String?
     var deleteAction: Database.ForeignKeyAction?
@@ -23,7 +23,7 @@ public final class ForeignKeyDefinition {
     var indexing: Indexing?
     var isDeferred: Bool
     var notNullConflictResolution: Database.ConflictResolution?
-    
+
     init(
         name: String,
         table: String?,
@@ -39,7 +39,7 @@ public final class ForeignKeyDefinition {
         self.indexing = isIndexed ? .index : nil
         self.isDeferred = isDeferred
     }
-    
+
     /// Adds a not null constraint.
     ///
     /// For example:
@@ -63,7 +63,7 @@ public final class ForeignKeyDefinition {
         notNullConflictResolution = conflictResolution ?? .abort
         return self
     }
-    
+
     /// Adds a unique constraint.
     ///
     /// For example:
@@ -86,21 +86,21 @@ public final class ForeignKeyDefinition {
         indexing = .unique
         return self
     }
-    
+
     func primaryKey(_ db: Database) throws -> SQLPrimaryKeyDescriptor {
         if let table {
             return try SQLPrimaryKeyDescriptor.find(db, table: table)
         }
-        
+
         if try db.tableExists(name) {
             return try SQLPrimaryKeyDescriptor.find(db, table: name)
         }
-        
+
         let pluralizedName = name.pluralized
         if try db.tableExists(pluralizedName) {
             return try SQLPrimaryKeyDescriptor.find(db, table: pluralizedName)
         }
-        
+
         throw DatabaseError.noSuchTable(name)
     }
 }

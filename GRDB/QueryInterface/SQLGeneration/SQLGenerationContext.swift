@@ -12,7 +12,7 @@ final class SQLGenerationContext {
         case none(db: Database, argumentsSink: StatementArgumentsSink)
         case context(SQLGenerationContext)
     }
-    
+
     /// A database connection.
     var db: Database {
         switch parent {
@@ -20,15 +20,15 @@ final class SQLGenerationContext {
         case let .context(context): return context.db
         }
     }
-    
+
     /// All gathered arguments
     var arguments: StatementArguments { argumentsSink.arguments }
-    
+
     /// Access to the database connection, the arguments sink, ctes, and resolved
     /// names of table aliases from outer contexts (useful in case of
     /// subquery generation).
     private let parent: Parent
-    
+
     /// The arguments sink which prevents SQL injection.
     private var argumentsSink: StatementArgumentsSink {
         switch parent {
@@ -36,11 +36,11 @@ final class SQLGenerationContext {
         case let .context(context): return context.argumentsSink
         }
     }
-    
+
     private let resolvedNames: [TableAliasBase: String]
     private let ownAliases: Set<TableAliasBase>
     private let ownCTEs: [String: SQLCTE]
-    
+
     /// Creates a generation context.
     ///
     /// - parameter db: A database connection.
@@ -58,7 +58,7 @@ final class SQLGenerationContext {
         self.ownAliases = Set(aliases)
         self.ownCTEs = Dictionary(uniqueKeysWithValues: ctes.lazy.map { ($0.lowercased(), $1) })
     }
-    
+
     /// Creates a generation context.
     ///
     /// - parameter parent: A parent context.
@@ -74,7 +74,7 @@ final class SQLGenerationContext {
         self.ownAliases = Set(aliases)
         self.ownCTEs = Dictionary(uniqueKeysWithValues: ctes.lazy.map { ($0.lowercased(), $1) })
     }
-    
+
     /// Returns a generation context suitable for subqueries.
     func subqueryContext(
         aliases: [TableAliasBase] = [],
@@ -82,7 +82,7 @@ final class SQLGenerationContext {
     {
         SQLGenerationContext(parent: self, aliases: aliases, ctes: ctes)
     }
-    
+
     /// Returns whether arguments could be appended.
     ///
     /// A false result means that the generation context does not support
@@ -110,7 +110,7 @@ final class SQLGenerationContext {
     func append(arguments: StatementArguments) -> Bool {
         argumentsSink.append(arguments: arguments)
     }
-    
+
     /// May be nil, when a qualifier is not needed:
     ///
     /// WHERE <qualifier>.column == 1
@@ -130,7 +130,7 @@ final class SQLGenerationContext {
         }
         return nil
     }
-    
+
     /// WHERE <resolvedName> MATCH pattern
     func resolvedName(for alias: TableAliasBase) -> String {
         if let name = resolvedNames[alias] {
@@ -143,7 +143,7 @@ final class SQLGenerationContext {
             return context.resolvedName(for: alias)
         }
     }
-    
+
     /// FROM tableName <alias>
     func aliasName(for alias: TableAliasBase) -> String? {
         let resolvedName = self.resolvedName(for: alias)
@@ -152,7 +152,7 @@ final class SQLGenerationContext {
         }
         return nil
     }
-    
+
     /// Return the number of columns in the table or CTE identified
     /// by `tableName`.
     ///
@@ -183,7 +183,7 @@ final class SQLGenerationContext {
             }
         }
     }
-    
+
     /// Return the names of the columns in the table or CTE identified
     /// by `tableName`.
     ///
@@ -206,7 +206,7 @@ final class SQLGenerationContext {
 class StatementArgumentsSink {
     private(set) var arguments: StatementArguments
     private let rawSQL: Bool
-    
+
     // This non-Sendable instance can be used from multiple threads
     // concurrently, because it never modifies its `arguments`
     // mutable state.
@@ -215,12 +215,12 @@ class StatementArgumentsSink {
     /// The `"WHERE name = \("O'Brien")"` SQL literal is turned into the
     /// `WHERE name = 'O''Brien'` SQL.
     nonisolated(unsafe) static let literalValues = StatementArgumentsSink(rawSQL: true)
-    
+
     private init(rawSQL: Bool) {
         self.arguments = []
         self.rawSQL = rawSQL
     }
-    
+
     /// A sink which turns all argument values into `?` SQL parameters.
     ///
     /// The `"WHERE name = \("O'Brien")"` SQL literal is turned into the
@@ -228,7 +228,7 @@ class StatementArgumentsSink {
     convenience init() {
         self.init(rawSQL: false)
     }
-    
+
     // fileprivate so that SQLGenerationContext.append(arguments:) is the only
     // available api.
     /// Returns false for StatementArgumentsSink.literalValues
@@ -256,14 +256,14 @@ extension [TableAliasBase] {
         //          .including(required: Book.author.aliased(alias)...)
         //          .including(required: Book.author.aliased(alias)...)
         GRDBPrecondition(count == Set(self).count, "A TableAlias must not be used to refer to multiple tables")
-        
+
         let groups = Dictionary(grouping: self) {
             $0.identityName.lowercased()
         }
-        
+
         var uniqueLowercaseNames: Set<String> = []
         var ambiguousGroups: [[TableAliasBase]] = []
-        
+
         for (lowercaseName, group) in groups {
             if group.count > 1 {
                 // It is a programmer error to reuse the same alias for multiple tables
@@ -275,7 +275,7 @@ extension [TableAliasBase] {
                 uniqueLowercaseNames.insert(lowercaseName)
             }
         }
-        
+
         var resolvedNames: [TableAliasBase: String] = [:]
         for group in ambiguousGroups {
             var index = 1

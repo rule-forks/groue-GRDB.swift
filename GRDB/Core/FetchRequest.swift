@@ -69,7 +69,7 @@
 public protocol FetchRequest<RowDecoder>: SQLSubqueryable, DatabaseRegionConvertible {
     /// The type that tells how fetched database rows should be interpreted.
     associatedtype RowDecoder
-    
+
     /// Returns a ``PreparedRequest``.
     ///
     /// The `singleResult` argument is a hint that a single result row will be
@@ -88,7 +88,7 @@ public protocol FetchRequest<RowDecoder>: SQLSubqueryable, DatabaseRegionConvert
     /// - parameter singleResult: A hint that a single result row will be
     ///   consumed.
     func makePreparedRequest(_ db: Database, forSingleResult singleResult: Bool) throws -> PreparedRequest
-    
+
     /// Returns the number of rows fetched by the request.
     ///
     /// - parameter db: A database connection.
@@ -133,14 +133,14 @@ throws -> Void
 public struct PreparedRequest {
     /// A prepared statement with bound parameters.
     public var statement: Statement
-    
+
     /// An optional adapter for rows fetched by the select statement.
     public var adapter: (any RowAdapter)?
-    
+
     /// A closure that performs supplementary fetches.
     /// Support for eager loading of hasMany associations.
     var supplementaryFetch: SupplementaryFetch?
-    
+
     init(
         statement: Statement,
         adapter: (any RowAdapter)?,
@@ -184,7 +184,7 @@ extension FetchRequest {
 public struct AdaptedFetchRequest<Base: FetchRequest> {
     let base: Base
     let adapter: @Sendable (Database) throws -> any RowAdapter
-    
+
     /// Creates an adapted request from a base request and a closure that builds
     /// a row adapter from a database connection.
     init(_ base: Base, _ adapter: @escaping @Sendable (Database) throws -> any RowAdapter) {
@@ -201,24 +201,24 @@ extension AdaptedFetchRequest: SQLSubqueryable {
 
 extension AdaptedFetchRequest: FetchRequest {
     public typealias RowDecoder = Base.RowDecoder
-    
+
     public func fetchCount(_ db: Database) throws -> Int {
         try base.fetchCount(db)
     }
-    
+
     public func makePreparedRequest(
         _ db: Database,
         forSingleResult singleResult: Bool = false)
     throws -> PreparedRequest
     {
         var preparedRequest = try base.makePreparedRequest(db, forSingleResult: singleResult)
-        
+
         if let baseAdapter = preparedRequest.adapter {
             preparedRequest.adapter = try ChainedAdapter(first: baseAdapter, second: adapter(db))
         } else {
             preparedRequest.adapter = try adapter(db)
         }
-        
+
         return preparedRequest
     }
 }
@@ -231,7 +231,7 @@ extension AdaptedFetchRequest: FetchRequest {
 /// hiding its specifics.
 public struct AnyFetchRequest<RowDecoder> {
     private let request: FetchRequestEraser
-    
+
     /// Returns a request that performs an identical database query, but decodes
     /// database rows with `type`.
     ///
@@ -265,7 +265,7 @@ extension AnyFetchRequest: FetchRequest {
     public func fetchCount(_ db: Database) throws -> Int {
         try request.fetchCount(db)
     }
-    
+
     public func makePreparedRequest(
         _ db: Database,
         forSingleResult singleResult: Bool = false)
@@ -278,15 +278,15 @@ extension AnyFetchRequest: FetchRequest {
 // Class-based type erasure, so that we preserve full type information.
 private class FetchRequestEraser: FetchRequest, @unchecked Sendable {
     typealias RowDecoder = Void
-    
+
     var sqlSubquery: SQLSubquery {
         fatalError("subclass must override")
     }
-    
+
     func makePreparedRequest(_ db: Database, forSingleResult singleResult: Bool) throws -> PreparedRequest {
         fatalError("subclass must override")
     }
-    
+
     func fetchCount(_ db: Database) throws -> Int {
         fatalError("subclass must override")
     }
@@ -294,19 +294,19 @@ private class FetchRequestEraser: FetchRequest, @unchecked Sendable {
 
 private final class ConcreteFetchRequestEraser<Request: FetchRequest>: FetchRequestEraser, @unchecked Sendable {
     let request: Request
-    
+
     init(request: Request) {
         self.request = request
     }
-    
+
     override var sqlSubquery: SQLSubquery {
         request.sqlSubquery
     }
-    
+
     override func fetchCount(_ db: Database) throws -> Int {
         try request.fetchCount(db)
     }
-    
+
     override func makePreparedRequest(_ db: Database, forSingleResult singleResult: Bool) throws -> PreparedRequest {
         try request.makePreparedRequest(db, forSingleResult: singleResult)
     }

@@ -65,23 +65,24 @@ public struct SQL: Sendable {
     enum Element {
         /// A raw SQL literal with optional arguments.
         case sql(String, StatementArguments = StatementArguments())
-        
+
         /// A subquery.
         case subquery(SQLSubquery)
-        
+
         /// An expression.
         case expression(SQLExpression)
-        
+
         /// A selection.
         case selection(SQLSelection)
-        
+
         /// An ordering.
         case ordering(SQLOrdering)
-        
+
         var isEmpty: Bool {
             switch self {
             case let .sql(sql, _):
                 return sql.isEmpty
+
             default:
                 // Subqueries, expressions, selections and orderings are
                 // assumed to be non-empty.
@@ -97,7 +98,7 @@ public struct SQL: Sendable {
                 return false
             }
         }
-        
+
         fileprivate func sql(_ context: SQLGenerationContext) throws -> String {
             switch self {
             case let .sql(sql, arguments):
@@ -117,13 +118,14 @@ public struct SQL: Sendable {
                 return try ordering.sql(context)
             }
         }
-        
+
         fileprivate func qualified(with alias: TableAliasBase) -> Element {
             switch self {
             case .sql:
                 // A raw SQL string can't be qualified with a table alias,
                 // because we can't parse it.
                 return self
+
             case .subquery:
                 // Subqueries don't need table alias
                 return self
@@ -136,13 +138,13 @@ public struct SQL: Sendable {
             }
         }
     }
-    
+
     private(set) var elements: [Element]
-    
+
     init(elements: [Element]) {
         self.elements = elements
     }
-    
+
     /// Creates an `SQL` literal from a plain SQL string, and
     /// optional arguments.
     ///
@@ -156,7 +158,7 @@ public struct SQL: Sendable {
     public init(sql: String, arguments: StatementArguments = StatementArguments()) {
         self.init(elements: [.sql(sql, arguments)])
     }
-    
+
     /// Creates an `SQL` literal from an SQL expression.
     ///
     /// For example:
@@ -171,12 +173,12 @@ public struct SQL: Sendable {
     public init(_ expression: some SQLSpecificExpressible) {
         self.init(elements: [.expression(expression.sqlExpression)])
     }
-    
+
     /// Returns true if this literal generates an empty SQL string
     public var isEmpty: Bool {
         elements.allSatisfy(\.isEmpty)
     }
-    
+
     /// Turn a `SQL` literal into raw SQL and arguments.
     ///
     /// - parameter db: A database connection.
@@ -186,12 +188,12 @@ public struct SQL: Sendable {
         let sql = try self.sql(context)
         return (sql: sql, arguments: context.arguments)
     }
-    
+
     /// Returns the literal SQL string given an SQL generation context.
     func sql(_ context: SQLGenerationContext) throws -> String {
         try elements.map { try $0.sql(context) }.joined()
     }
-    
+
     func qualified(with alias: TableAliasBase) -> SQL {
         SQL(elements: elements.map { $0.qualified(with: alias) })
     }
@@ -213,7 +215,7 @@ extension SQL {
         result += rhs
         return result
     }
-    
+
     /// Appends an `SQL` literal to the receiver.
     ///
     /// For example:
@@ -226,7 +228,7 @@ extension SQL {
     public static func += (lhs: inout SQL, rhs: SQL) {
         lhs.elements += rhs.elements
     }
-    
+
     /// Appends an `SQL` literal to the receiver.
     ///
     /// For example:
@@ -239,7 +241,7 @@ extension SQL {
     public mutating func append(literal sqlLiteral: SQL) {
         self += sqlLiteral
     }
-    
+
     /// Appends a plain SQL string to the receiver, and optional arguments.
     ///
     /// For example:
@@ -371,7 +373,7 @@ extension SQL: ExpressibleByStringInterpolation {
     public init(unicodeScalarLiteral: String) {
         self.init(sql: unicodeScalarLiteral, arguments: [])
     }
-    
+
     public init(extendedGraphemeClusterLiteral: String) {
         self.init(sql: extendedGraphemeClusterLiteral, arguments: [])
     }
@@ -380,7 +382,7 @@ extension SQL: ExpressibleByStringInterpolation {
     public init(stringLiteral: String) {
         self.init(sql: stringLiteral, arguments: [])
     }
-    
+
     public init(stringInterpolation sqlInterpolation: SQLInterpolation) {
         self.init(elements: sqlInterpolation.elements)
     }

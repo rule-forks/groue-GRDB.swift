@@ -4,22 +4,22 @@ import Foundation
 final class SerializedDatabase {
     /// The database connection
     private let db: Database
-    
+
     /// The actor that performs asynchronous accesses
     private let actor: DispatchQueueActor
-    
+
     /// The database configuration
     var configuration: Configuration { db.configuration }
-    
+
     /// The path to the database file
     let path: String
-    
+
     /// The dispatch queue
     private let queue: DispatchQueue
-    
+
     /// If true, overrides `configuration.allowsUnsafeTransactions`.
     private var allowsUnsafeTransactions = false
-    
+
     init(
         path: String,
         configuration: Configuration = Configuration(),
@@ -46,7 +46,7 @@ final class SerializedDatabase {
         // queue, there is no purpose using the default serialized mode.
         var config = configuration
         config.threadingMode = .multiThread
-        
+
         self.path = path
         let identifier = configuration.identifier(defaultLabel: defaultLabel, purpose: purpose)
         self.db = try Database(
@@ -59,7 +59,7 @@ final class SerializedDatabase {
             self.queue = configuration.makeWriterDispatchQueue(label: identifier)
         }
         self.actor = DispatchQueueActor(queue: queue)
-        
+
         SchedulingWatchdog.allowDatabase(db, onQueue: queue)
         try queue.sync {
             do {
@@ -76,14 +76,14 @@ final class SerializedDatabase {
             }
         }
     }
-    
+
     deinit {
         // Database may be deallocated in its own queue: allow reentrancy
         reentrantSync { db in
             db.close_v2()
         }
     }
-    
+
     /// Executes database operations, returns their result after they have
     /// finished executing, and allows or forbids long-lived transactions.
     ///
@@ -98,7 +98,7 @@ final class SerializedDatabase {
             return try body(db)
         }
     }
-    
+
     /// Executes database operations, and returns their result after they
     /// have finished executing.
     ///
@@ -124,7 +124,7 @@ final class SerializedDatabase {
         //          serializedDatabase2.sync { db2 in // <-- we're here
         //          }
         //      }
-        
+
         guard let watchdog = SchedulingWatchdog.current else {
             // Case 1
             return try queue.sync {
@@ -132,10 +132,10 @@ final class SerializedDatabase {
                 return try block(db)
             }
         }
-        
+
         // Case 2 is forbidden.
         GRDBPrecondition(!watchdog.allows(db), "Database methods are not reentrant.")
-        
+
         // Case 3
         return try queue.sync {
             try SchedulingWatchdog.inheritingAllowedDatabases(watchdog.allowedDatabases) {
@@ -144,7 +144,7 @@ final class SerializedDatabase {
             }
         }
     }
-    
+
     /// Executes database operations, returns their result after they have
     /// finished executing, and allows or forbids long-lived transactions.
     ///
@@ -159,7 +159,7 @@ final class SerializedDatabase {
             return try body(db)
         }
     }
-    
+
     /// Executes database operations, and returns their result after they
     /// have finished executing.
     ///
@@ -185,7 +185,7 @@ final class SerializedDatabase {
         //          serializedDatabase2.reentrantSync { db2 in // <-- we're here
         //          }
         //      }
-        
+
         guard let watchdog = SchedulingWatchdog.current else {
             // Case 1
             return try queue.sync {
@@ -199,7 +199,7 @@ final class SerializedDatabase {
                 }
             }
         }
-        
+
         // Case 2
         if watchdog.allows(db) {
             // Since we are reentrant, a transaction may already be opened.
@@ -211,7 +211,7 @@ final class SerializedDatabase {
                 return try block(db)
             }
         }
-        
+
         // Case 3
         return try queue.sync {
             try SchedulingWatchdog.inheritingAllowedDatabases(watchdog.allowedDatabases) {
@@ -226,7 +226,7 @@ final class SerializedDatabase {
             }
         }
     }
-    
+
     /// Schedules database operations for execution, and returns immediately.
     func async(_ block: @escaping @Sendable (Database) -> Void) {
         queue.async {
@@ -234,12 +234,12 @@ final class SerializedDatabase {
             self.preconditionNoUnsafeTransactionLeft(self.db)
         }
     }
-    
+
     /// Returns true if and only if the current dispatch queue is valid.
     var onValidQueue: Bool {
         SchedulingWatchdog.current?.allows(db) ?? false
     }
-    
+
     /// Executes the block in the current queue.
     ///
     /// - precondition: the current dispatch queue is valid.
@@ -247,7 +247,7 @@ final class SerializedDatabase {
         preconditionValidQueue()
         return try block(db)
     }
-    
+
     /// Asynchronously executes the block.
     func execute<T: Sendable>(
         _ block: @Sendable (Database) throws -> T
@@ -268,22 +268,22 @@ final class SerializedDatabase {
             cancelMutex.withLock { $0?() }
         }
     }
-    
+
     func interrupt() {
         // Intentionally not scheduled in our serial queue
         db.interrupt()
     }
-    
+
     func suspend() {
         // Intentionally not scheduled in our serial queue
         db.suspend()
     }
-    
+
     func resume() {
         // Intentionally not scheduled in our serial queue
         db.resume()
     }
-    
+
     /// Fatal error if current dispatch queue is not valid.
     func preconditionValidQueue(
         _ message: @autoclosure() -> String = "Database was not used on the correct thread.",
@@ -292,7 +292,7 @@ final class SerializedDatabase {
     {
         SchedulingWatchdog.preconditionValidQueue(db, message(), file: file, line: line)
     }
-    
+
     /// Fatal error if a transaction has been left open.
     private func preconditionNoUnsafeTransactionLeft(
         _ db: Database,

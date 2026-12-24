@@ -12,7 +12,7 @@ public class TableAliasBase: @unchecked Sendable {
         ///     let alias = TableAlias()
         ///     let alias = TableAlias(name: "custom")
         case undefined(userName: String?)
-        
+
         /// A TableAlias is a table when explicitly specified:
         ///
         ///     let alias = TableAlias(tableName: "player")
@@ -24,7 +24,7 @@ public class TableAliasBase: @unchecked Sendable {
         ///     let alias = TableAlias(name: "custom")
         ///     let request = Player.all().aliased(alias)
         case table(tableName: String, userName: String?)
-        
+
         /// A TableAlias can be a proxy for another table alias. Two different
         /// instances for the same table identifier:
         ///
@@ -52,9 +52,9 @@ public class TableAliasBase: @unchecked Sendable {
         ///         .aliased(customAlias)
         case proxy(TableAliasBase)
     }
-    
+
     private var impl: Impl
-    
+
     /// Resolve all proxies
     private var root: TableAliasBase {
         if case .proxy(let base) = impl {
@@ -63,17 +63,17 @@ public class TableAliasBase: @unchecked Sendable {
             return self
         }
     }
-    
+
     // exposed to SQLGenerationContext
     var identityName: String {
         userName ?? tableName
     }
-    
+
     // exposed to SQLGenerationContext
     var hasUserName: Bool {
         userName != nil
     }
-    
+
     var tableName: String {
         switch impl {
         case .undefined:
@@ -81,22 +81,24 @@ public class TableAliasBase: @unchecked Sendable {
             fatalError("Undefined alias has no table name")
         case .table(tableName: let tableName, userName: _):
             return tableName
+
         case .proxy(let base):
             return base.tableName
         }
     }
-    
+
     private var userName: String? {
         switch impl {
         case .undefined(let userName):
             return userName
         case .table(tableName: _, userName: let userName):
             return userName
+
         case .proxy(let base):
             return base.userName
         }
     }
-    
+
     /// Creates a TableAlias.
     ///
     /// When the alias is given a name, this name is guaranteed to be used as
@@ -110,16 +112,16 @@ public class TableAliasBase: @unchecked Sendable {
     init(name: String? = nil) {
         self.impl = .undefined(userName: name)
     }
-    
+
     init(tableName: String, userName: String? = nil) {
         self.impl = .table(tableName: tableName, userName: userName)
     }
-    
+
     func becomeProxy(of base: TableAliasBase) {
         if self === base {
             return
         }
-        
+
         switch impl {
         case let .undefined(userName):
             if let userName {
@@ -140,13 +142,13 @@ public class TableAliasBase: @unchecked Sendable {
             selfBase.becomeProxy(of: base)
         }
     }
-    
+
     /// Returns nil if aliases can't be merged (conflict in tables, aliases...)
     func merged(with other: TableAliasBase) -> TableAliasBase? {
         if self === other {
             return self
         }
-        
+
         let root = self.root
         let otherRoot = other.root
         switch (root.impl, otherRoot.impl) {
@@ -162,27 +164,30 @@ public class TableAliasBase: @unchecked Sendable {
             }
             root.becomeProxy(of: otherRoot)
             return otherRoot
+
         default:
             // can't merge
             return nil
         }
     }
-    
+
     private func setUserName(_ userName: String) {
         switch impl {
         case .undefined:
             self.impl = .undefined(userName: userName)
         case .table(tableName: let tableName, userName: _):
             self.impl = .table(tableName: tableName, userName: userName)
+
         case .proxy(let base):
             base.setUserName(userName)
         }
     }
-    
+
     func setTableName(_ tableName: String) {
         switch impl {
         case .undefined(let userName):
             self.impl = .table(tableName: tableName, userName: userName)
+
         case .table(tableName: let initialTableName, userName: _):
             // It is a programmer error to reuse the same TableAlias for
             // multiple tables.
@@ -218,7 +223,7 @@ extension TableAliasBase {
         // TODO: test
         selectable.sqlSelection.qualified(with: self)
     }
-    
+
     /// Returns an SQL expression that refers to the aliased table.
     ///
     /// For example, let's sort books by author name first, and then by title:
@@ -259,11 +264,11 @@ extension TableAliasBase {
     {
         AnySQLJSONExpressible(sqlExpression: expression.sqlExpression.qualified(with: self))
     }
-    
+
     public subscript(_ ordering: some SQLOrderingTerm) -> SQLOrdering {
         ordering.sqlOrdering.qualified(with: self)
     }
-    
+
     /// Returns an SQL column that refers to the aliased table.
     ///
     /// For example, let's sort books by author name first, and then by title:
@@ -303,12 +308,12 @@ public final class TableAlias<RowDecoder>: TableAliasBase, @unchecked Sendable {
     {
         super.init(tableName: tableName, userName: userName)
     }
-    
+
     init(root: TableAliasBase) {
         super.init()
         becomeProxy(of: root)
     }
-    
+
     /// Creates an anonymous TableAlias.
     ///
     /// When the alias is given a name, this name is guaranteed to be used as
@@ -328,7 +333,7 @@ public final class TableAlias<RowDecoder>: TableAliasBase, @unchecked Sendable {
     {
         super.init(name: name)
     }
-    
+
     /// Creates a TableAlias for the specified record type.
     ///
     /// When the alias is given a name, this name is guaranteed to be used as
@@ -375,7 +380,7 @@ extension TableAlias {
 
 extension TableAlias where RowDecoder: TableRecord {
     public typealias DatabaseComponents = RowDecoder.DatabaseComponents
-    
+
     /// Returns a result column that refers to the aliased table.
     public subscript<T>(
         dynamicMember keyPath: KeyPath<DatabaseComponents, T>
@@ -384,7 +389,7 @@ extension TableAlias where RowDecoder: TableRecord {
     {
         self[RowDecoder.databaseComponents[keyPath: keyPath]]
     }
-    
+
     /// Returns an SQL expression that refers to the aliased table.
     ///
     /// For example, let's sort books by author name first, and then by title:
@@ -422,7 +427,7 @@ extension TableAlias where RowDecoder: TableRecord {
     {
         self[RowDecoder.databaseComponents[keyPath: keyPath]]
     }
-    
+
     public subscript<T>(
         dynamicMember keyPath: KeyPath<DatabaseComponents, T>
     ) -> AnySQLJSONExpressible
@@ -433,7 +438,7 @@ extension TableAlias where RowDecoder: TableRecord {
     {
         self[RowDecoder.databaseComponents[keyPath: keyPath]]
     }
-    
+
     public subscript<T>(
         dynamicMember keyPath: KeyPath<DatabaseComponents, T>
     ) -> SQLOrdering

@@ -43,11 +43,11 @@
 public struct DatabaseRegion: Sendable {
     /// Nil means that the region is the full database.
     private var tableRegions: [CaseInsensitiveIdentifier: TableRegion]?
-    
+
     private init(tableRegions: [CaseInsensitiveIdentifier: TableRegion]?) {
         self.tableRegions = tableRegions
     }
-    
+
     /// Returns whether the region is empty.
     public var isEmpty: Bool {
         guard let tableRegions else {
@@ -56,20 +56,20 @@ public struct DatabaseRegion: Sendable {
         }
         return tableRegions.isEmpty
     }
-    
+
     /// Returns whether the region covers the full database.
     public var isFullDatabase: Bool {
         tableRegions == nil
     }
-    
+
     /// The region that covers the full database.
     public static let fullDatabase = DatabaseRegion(tableRegions: nil)
-    
+
     /// The empty database region.
     public init() {
         self.init(tableRegions: [:])
     }
-    
+
     /// Creates a region that spans all rows and columns of a database table.
     ///
     /// - parameter table: A table name.
@@ -77,27 +77,27 @@ public struct DatabaseRegion: Sendable {
         let table = CaseInsensitiveIdentifier(rawValue: table)
         self.init(tableRegions: [table: TableRegion(columns: nil, rowIds: nil)])
     }
-    
+
     /// Some columns from all rows in a table.
     init(table: String, columns: Set<String>) {
         let table = CaseInsensitiveIdentifier(rawValue: table)
         let columns = Set(columns.map(CaseInsensitiveIdentifier.init))
         self.init(tableRegions: [table: TableRegion(columns: columns, rowIds: nil)])
     }
-    
+
     /// All columns from some rows in a table.
     init(table: String, rowIds: Set<Int64>) {
         let table = CaseInsensitiveIdentifier(rawValue: table)
         self.init(tableRegions: [table: TableRegion(columns: nil, rowIds: rowIds)])
     }
-    
+
     /// Some columns from some rows in a table.
     init(table: String, columns: Set<String>, rowIds: Set<Int64>) {
         let table = CaseInsensitiveIdentifier(rawValue: table)
         let columns = Set(columns.map(CaseInsensitiveIdentifier.init))
         self.init(tableRegions: [table: TableRegion(columns: columns, rowIds: rowIds)])
     }
-    
+
     /// Returns the intersection of this region and the given one.
     ///
     /// This method is not public because there is no known public use case for
@@ -106,7 +106,7 @@ public struct DatabaseRegion: Sendable {
     func intersection(_ other: DatabaseRegion) -> DatabaseRegion {
         guard let tableRegions else { return other }
         guard let otherTableRegions = other.tableRegions else { return self }
-        
+
         var tableRegionsIntersection: [CaseInsensitiveIdentifier: TableRegion] = [:]
         for (table, tableRegion) in tableRegions {
             guard let otherTableRegion = otherTableRegions
@@ -116,21 +116,21 @@ public struct DatabaseRegion: Sendable {
             guard !tableRegionIntersection.isEmpty else { continue }
             tableRegionsIntersection[table] = tableRegionIntersection
         }
-        
+
         return DatabaseRegion(tableRegions: tableRegionsIntersection)
     }
-    
+
     /// Only keeps those rowIds in the given table
     func tableIntersection(_ table: String, rowIds: Set<Int64>) -> DatabaseRegion {
         guard var tableRegions else {
             return DatabaseRegion(table: table, rowIds: rowIds)
         }
-        
+
         let table = CaseInsensitiveIdentifier(rawValue: table)
         guard let tableRegion = tableRegions[table] else {
             return self
         }
-        
+
         let intersection = tableRegion.intersection(TableRegion(columns: nil, rowIds: rowIds))
         if intersection.isEmpty {
             tableRegions.removeValue(forKey: table)
@@ -139,12 +139,12 @@ public struct DatabaseRegion: Sendable {
         }
         return DatabaseRegion(tableRegions: tableRegions)
     }
-    
+
     /// Returns the union of this region and the given one.
     public func union(_ other: DatabaseRegion) -> DatabaseRegion {
         guard let tableRegions else { return .fullDatabase }
         guard let otherTableRegions = other.tableRegions else { return .fullDatabase }
-        
+
         var tableRegionsUnion: [CaseInsensitiveIdentifier: TableRegion] = [:]
         let tableNames = Set(tableRegions.keys).union(Set(otherTableRegions.keys))
         for table in tableNames {
@@ -161,22 +161,22 @@ public struct DatabaseRegion: Sendable {
             }
             tableRegionsUnion[table] = tableRegionUnion
         }
-        
+
         return DatabaseRegion(tableRegions: tableRegionsUnion)
     }
-    
+
     /// Inserts the given region into this region
     public mutating func formUnion(_ other: DatabaseRegion) {
         self = union(other)
     }
-    
+
     /// Inserts all columns and rows from the given table.
     mutating func insert(table: String) {
         guard tableRegions != nil else { return }
         let table = CaseInsensitiveIdentifier(rawValue: table)
         tableRegions![table, default: TableRegion()].insertAllRowsAndColumns()
     }
-    
+
     /// Inserts the specified column and all rows from the given table.
     mutating func insert(table: String, column: String) {
         assert(!column.isEmpty)
@@ -185,7 +185,7 @@ public struct DatabaseRegion: Sendable {
         let column = CaseInsensitiveIdentifier(rawValue: column)
         tableRegions![table, default: TableRegion(columns: [column])].insertAllRowsAndColumn(column)
     }
-    
+
     /// Returns a region suitable for database observation
     func observableRegion(_ db: Database) throws -> DatabaseRegion {
         // SQLite does not expose schema changes to the
@@ -198,7 +198,7 @@ public struct DatabaseRegion: Sendable {
         // real tables names, instead?)
         try ignoringInternalSQLiteTables().canonicalTables(db)
     }
-    
+
     /// Returns a region only made of actual tables with their canonical names.
     ///
     /// This method removes views.
@@ -213,7 +213,7 @@ public struct DatabaseRegion: Sendable {
         }
         return region
     }
-    
+
     /// Returns a region which doesn't contain any SQLite internal table.
     private func ignoringInternalSQLiteTables() -> DatabaseRegion {
         guard let tableRegions else { return .fullDatabase }
@@ -225,15 +225,15 @@ public struct DatabaseRegion: Sendable {
 }
 
 extension DatabaseRegion {
-    
+
     // MARK: - Database Events
-    
+
     /// Returns whether the content in the region would be impacted if the
     /// database were modified by an event of this kind.
     public func isModified(byEventsOfKind eventKind: DatabaseEventKind) -> Bool {
         intersection(eventKind.modifiedRegion).isEmpty == false
     }
-    
+
     /// Returns whether the content in the region is impacted by this event.
     ///
     /// - precondition: event has been filtered by the same region
@@ -244,7 +244,7 @@ extension DatabaseRegion {
             // Full database: all changes are impactful
             return true
         }
-        
+
         guard let tableRegion = tableRegions[CaseInsensitiveIdentifier(rawValue: event.tableName)] else {
             // FTS4 (and maybe other virtual tables) perform unadvertised
             // changes. For example, an "INSERT INTO document ..." statement
@@ -257,7 +257,7 @@ extension DatabaseRegion {
         }
         return tableRegion.contains(rowID: event.rowID)
     }
-    
+
     /// Returns an array of all event kinds that can impact this region.
     ///
     /// - precondition: the region is canonical.
@@ -312,6 +312,7 @@ extension DatabaseRegion: Equatable {
                 return false
             }
             return true
+
         default:
             return false
         }
@@ -353,7 +354,7 @@ private struct TableRegion: Equatable {
         if let rowIds, rowIds.isEmpty { return true }
         return false
     }
-    
+
     func intersection(_ other: TableRegion) -> TableRegion {
         let columnsIntersection: Set<CaseInsensitiveIdentifier>?
         switch (self.columns, other.columns) {
@@ -362,7 +363,7 @@ private struct TableRegion: Equatable {
         case let (columns?, other?):
             columnsIntersection = columns.intersection(other)
         }
-        
+
         let rowIdsIntersection: Set<Int64>?
         switch (self.rowIds, other.rowIds) {
         case let (nil, rowIds), let (rowIds, nil):
@@ -370,10 +371,10 @@ private struct TableRegion: Equatable {
         case let (rowIds?, other?):
             rowIdsIntersection = rowIds.intersection(other)
         }
-        
+
         return TableRegion(columns: columnsIntersection, rowIds: rowIdsIntersection)
     }
-    
+
     func union(_ other: TableRegion) -> TableRegion {
         let columnsUnion: Set<CaseInsensitiveIdentifier>?
         switch (self.columns, other.columns) {
@@ -382,7 +383,7 @@ private struct TableRegion: Equatable {
         case let (columns?, other?):
             columnsUnion = columns.union(other)
         }
-        
+
         let rowIdsUnion: Set<Int64>?
         switch (self.rowIds, other.rowIds) {
         case (nil, _), (_, nil):
@@ -390,22 +391,22 @@ private struct TableRegion: Equatable {
         case let (rowIds?, other?):
             rowIdsUnion = rowIds.union(other)
         }
-        
+
         return TableRegion(columns: columnsUnion, rowIds: rowIdsUnion)
     }
-    
+
     mutating func insertAllRowsAndColumns() {
         rowIds = nil
         columns = nil
     }
-    
+
     mutating func insertAllRowsAndColumn(_ column: CaseInsensitiveIdentifier) {
         rowIds = nil
         if columns != nil {
             columns!.insert(column)
         }
     }
-    
+
     func contains(rowID: Int64) -> Bool {
         guard let rowIds else {
             return true
@@ -474,15 +475,15 @@ extension DatabaseRegion: DatabaseRegionConvertible {
 /// A type-erased DatabaseRegionConvertible
 public struct AnyDatabaseRegionConvertible: DatabaseRegionConvertible {
     let _region: @Sendable (Database) throws -> DatabaseRegion
-    
+
     public init(_ region: @escaping @Sendable (Database) throws -> DatabaseRegion) {
         _region = region
     }
-    
+
     public init(_ region: some DatabaseRegionConvertible) {
         _region = { try region.databaseRegion($0) }
     }
-    
+
     public func databaseRegion(_ db: Database) throws -> DatabaseRegion {
         try _region(db)
     }
@@ -496,7 +497,7 @@ extension DatabaseRegion {
             union.formUnion(region)
         }
     }
-    
+
     static func union(_ regions: [any DatabaseRegionConvertible]) -> @Sendable (Database) throws -> DatabaseRegion {
         return { db in
             try regions.reduce(into: DatabaseRegion()) { union, region in

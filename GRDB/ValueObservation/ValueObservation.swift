@@ -6,7 +6,7 @@ import Foundation
 
 public struct ValueObservation<Reducer: ValueReducer>: Sendable {
     var events = ValueObservationEvents()
-    
+
     /// A boolean value indicating whether the observation requires write access
     /// when it fetches fresh values.
     ///
@@ -25,13 +25,13 @@ public struct ValueObservation<Reducer: ValueReducer>: Sendable {
     /// Setting the `requiresWriteAccess` flag can disable scheduling
     /// optimizations when the observation is started in a ``DatabasePool``.
     public var requiresWriteAccess = false
-    
+
     var trackingMode: ValueObservationTrackingMode
-    
+
     /// The reducer is created when observation starts, and is triggered upon
     /// each database change.
     var makeReducer: @Sendable () -> Reducer
-    
+
     /// Returns a ValueObservation with a transformed reducer.
     func mapReducer<R>(_ transform: @escaping @Sendable (Reducer) -> R) -> ValueObservation<R> {
         let makeReducer = self.makeReducer
@@ -52,7 +52,7 @@ enum ValueObservationTrackingMode {
     ///     // Tracked Region is always the full player table
     ///     ValueObservation.tracking(region: Player.all()) { db in ... }
     case constantRegion([any DatabaseRegionConvertible])
-    
+
     /// The tracked region is constant and inferred from the fetched values.
     ///
     /// Use case:
@@ -60,7 +60,7 @@ enum ValueObservationTrackingMode {
     ///     // Tracked Region is always the full player table
     ///     ValueObservation.trackingConstantRegion { db in try Player.fetchAll(db) }
     case constantRegionRecordedFromSelection
-    
+
     /// The tracked region is not constant, and inferred from the fetched values.
     ///
     /// Use case:
@@ -87,9 +87,9 @@ typealias ValueObservationStart<T> = @Sendable (
 -> AnyDatabaseCancellable
 
 extension ValueObservation: Refinable {
-    
+
     // MARK: - Starting Observation
-    
+
     /// Starts observing the database.
     ///
     /// The observation lasts until the returned cancellable is cancelled
@@ -136,7 +136,7 @@ extension ValueObservation: Refinable {
             scheduling: scheduler,
             onChange: onChange)
     }
-    
+
     /// Starts observing the database and notifies fresh values on the
     /// main actor.
     ///
@@ -202,9 +202,9 @@ extension ValueObservation: Refinable {
                 }
             })
     }
-    
+
     // MARK: - Debugging
-    
+
     /// Performs the specified closures when observation events occur.
     ///
     /// All closures run on unspecified dispatch queues: don't make
@@ -253,7 +253,7 @@ extension ValueObservation: Refinable {
                 $0.events.didCancel = concat($0.events.didCancel, didCancel)
             }
     }
-    
+
     /// Prints log messages for all observation events.
     ///
     /// For example:
@@ -309,9 +309,9 @@ extension ValueObservation: Refinable {
                 streamMutex.withLock { $0.write("\(prefix)cancel") }
             })
     }
-    
+
     // MARK: - Fetching Values
-    
+
     /// Fetches the initial value.
     func fetchInitialValue(_ db: Database) throws -> Reducer.Value
     where Reducer: ValueReducer
@@ -382,12 +382,12 @@ extension ValueObservation {
 public struct AsyncValueObservation<Element: Sendable>: AsyncSequence, Sendable {
     public typealias BufferingPolicy = AsyncThrowingStream<Element, Error>.Continuation.BufferingPolicy
     public typealias AsyncIterator = Iterator
-    
+
     // AsyncThrowingStream.Continuation.BufferingPolicy is obviously
     // Sendable, but lacks Sendable conformance.
     nonisolated(unsafe) var bufferingPolicy: BufferingPolicy
     var start: ValueObservationStart<Element>
-    
+
     public func makeAsyncIterator() -> Iterator {
         // This cancellable will be retained by the Iterator, which itself will
         // be retained by the Swift async runtime.
@@ -413,7 +413,7 @@ public struct AsyncValueObservation<Element: Sendable>: AsyncSequence, Sendable 
                 cancellable?.cancel()
             }
         }
-        
+
         let iterator = stream.makeAsyncIterator()
         if let cancellable {
             return Iterator(
@@ -424,11 +424,11 @@ public struct AsyncValueObservation<Element: Sendable>: AsyncSequence, Sendable 
             fatalError("Expected AsyncThrowingStream to have started the observation already")
         }
     }
-    
+
     public struct Iterator: AsyncIteratorProtocol {
         var iterator: AsyncThrowingStream<Element, Error>.AsyncIterator
         let cancellable: AnyDatabaseCancellable
-        
+
         public mutating func next() async throws -> Element? {
             try await iterator.next()
         }
@@ -643,9 +643,9 @@ extension DatabasePublishers {
 #endif
 
 extension ValueObservation {
-    
+
     // MARK: - Creating ValueObservation
-    
+
     /// Creates an optimized `ValueObservation` that notifies the fetched value
     /// whenever it changes.
     ///
@@ -792,7 +792,7 @@ extension ValueObservation {
             trackingMode: .constantRegionRecordedFromSelection,
             makeReducer: { ValueReducers.Fetch(fetch: fetch) })
     }
-    
+
     /// Creates a `ValueObservation` that notifies the fetched value whenever
     /// the provided regions are modified.
     ///
@@ -864,7 +864,7 @@ extension ValueObservation {
     {
         tracking(regions: [region] + otherRegions, fetch: fetch)
     }
-    
+
     /// Creates a `ValueObservation` that notifies the fetched value whenever
     /// the provided regions are modified.
     ///
@@ -935,7 +935,7 @@ extension ValueObservation {
             trackingMode: .constantRegion(regions),
             makeReducer: { ValueReducers.Fetch(fetch: fetch) })
     }
-    
+
     /// Creates a `ValueObservation` that notifies the fetched value whenever
     /// it changes.
     ///

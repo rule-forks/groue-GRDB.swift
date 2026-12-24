@@ -1,27 +1,27 @@
 import Foundation
 
 #if os(iOS)
-import UIKit
+    import UIKit
 #endif
 
 public final class DatabaseQueue {
     private let writer: SerializedDatabase
-    
+
     /// If Database Suspension is enabled, this array contains the necessary `NotificationCenter` observers.
     private var suspensionObservers: [NSObjectProtocol] = []
-    
+
     // MARK: - Configuration
-    
+
     public var configuration: Configuration {
         writer.configuration
     }
-    
+
     public var path: String {
         writer.path
     }
-    
+
     // MARK: - Initializers
-    
+
     /// Opens or creates an SQLite database.
     ///
     /// For example:
@@ -41,7 +41,7 @@ public final class DatabaseQueue {
         // DatabaseQueue can't perform parallel reads
         var configuration = configuration
         configuration.maximumReaderCount = 1
-        
+
         writer = try SerializedDatabase(
             path: path,
             configuration: configuration,
@@ -52,24 +52,25 @@ public final class DatabaseQueue {
             switch configuration.journalMode {
             case .default:
                 break
+
             case .wal:
                 try writer.sync {
                     try $0.setUpWALMode()
                 }
             }
         }
-        
+
         setupSuspension()
-        
+
         // Be a nice iOS citizen, and don't consume too much memory
         // See https://github.com/groue/GRDB.swift/#memory-management
         #if os(iOS)
-        if configuration.automaticMemoryManagement {
-            setupMemoryManagement()
-        }
+            if configuration.automaticMemoryManagement {
+                setupMemoryManagement()
+            }
         #endif
     }
-    
+
     /// Opens an in-memory SQLite database.
     ///
     /// To create an independent in-memory database, don't pass any name. The
@@ -104,17 +105,17 @@ public final class DatabaseQueue {
         } else {
             path = ":memory:"
         }
-        
+
         writer = try SerializedDatabase(
             path: path,
             configuration: configuration,
             defaultLabel: "GRDB.DatabaseQueue")
     }
-    
+
     deinit {
         // Remove block-based Notification observers.
         suspensionObservers.forEach(NotificationCenter.default.removeObserver(_:))
-        
+
         // Undo job done in setupMemoryManagement()
         //
         // https://developer.apple.com/library/mac/releasenotes/Foundation/RN-Foundation/index.html#10_11Error
@@ -127,16 +128,16 @@ public final class DatabaseQueue {
 extension DatabaseQueue: @unchecked Sendable { }
 
 extension DatabaseQueue {
-    
+
     // MARK: - Memory management
-    
+
     /// Free as much memory as possible.
     ///
     /// This method blocks the current thread until all database accesses are completed.
     public func releaseMemory() {
         writer.sync { $0.releaseMemory() }
     }
-    
+
     #if os(iOS)
     /// Listens to UIApplicationDidEnterBackgroundNotification and
     /// UIApplicationDidReceiveMemoryWarningNotification in order to release
@@ -187,23 +188,23 @@ extension DatabaseQueue: DatabaseReader {
     public func close() throws {
         try writer.sync { try $0.close() }
     }
-    
+
     // MARK: - Interrupting Database Operations
-    
+
     public func interrupt() {
         writer.interrupt()
     }
-    
+
     // MARK: - Database Suspension
-    
+
     func suspend() {
         writer.suspend()
     }
-    
+
     func resume() {
         writer.resume()
     }
-    
+
     private func setupSuspension() {
         if configuration.observesSuspensionNotifications {
             let center = NotificationCenter.default
@@ -221,7 +222,7 @@ extension DatabaseQueue: DatabaseReader {
             ))
         }
     }
-    
+
     // MARK: - Reading from Database
     
     @_disfavoredOverload // SR-15150 Async overloading in protocol implementation fails
@@ -232,7 +233,7 @@ extension DatabaseQueue: DatabaseReader {
             }
         }
     }
-    
+
     public func read<T: Sendable>(
         _ value: @Sendable (Database) throws -> T
     ) async throws -> T {
@@ -242,7 +243,7 @@ extension DatabaseQueue: DatabaseReader {
             }
         }
     }
-    
+
     public func asyncRead(
         _ value: @escaping @Sendable (Result<Database, Error>) -> Void
     ) {
@@ -258,7 +259,7 @@ extension DatabaseQueue: DatabaseReader {
                 assert(!db.isInsideTransaction)
                 try? db.endReadOnly()
             }
-            
+
             do {
                 // Enter read-only mode before starting a transaction, so that the
                 // transaction commit does not trigger database observation.
@@ -276,23 +277,23 @@ extension DatabaseQueue: DatabaseReader {
     public func unsafeRead<T>(_ value: (Database) throws -> T) rethrows -> T {
         try writer.sync(value)
     }
-    
+
     public func unsafeRead<T: Sendable>(
         _ value: @Sendable (Database) throws -> T
     ) async throws -> T {
         try await writer.execute(value)
     }
-    
+
     public func asyncUnsafeRead(
         _ value: @escaping @Sendable (Result<Database, Error>) -> Void
     ) {
         writer.async { value(.success($0)) }
     }
-    
+
     public func unsafeReentrantRead<T>(_ value: (Database) throws -> T) rethrows -> T {
         try writer.reentrantSync(value)
     }
-    
+
     public func spawnConcurrentRead(
         _ value: @escaping @Sendable (Result<Database, Error>) -> Void
     ) {
@@ -312,7 +313,7 @@ extension DatabaseQueue: DatabaseReader {
                 assert(!db.isInsideTransaction)
                 try? db.endReadOnly()
             }
-            
+
             do {
                 // Enter read-only mode before starting a transaction, so that the
                 // transaction commit does not trigger database observation.
@@ -325,9 +326,9 @@ extension DatabaseQueue: DatabaseReader {
             }
         }
     }
-    
+
     // MARK: - Database Observation
-    
+
     public func _add<Reducer: ValueReducer>(
         observation: ValueObservation<Reducer>,
         scheduling scheduler: some ValueObservationScheduler,
@@ -351,12 +352,12 @@ extension DatabaseQueue: DatabaseReader {
 
 extension DatabaseQueue: DatabaseWriter {
     // MARK: - Writing in Database
-    
+
     /// Wraps database operations inside a database transaction.
     ///
     /// The `updates` function runs in the writer dispatch queue, serialized
     /// with all database updates.
-    /// 
+    ///
     /// If `updates` throws an error, the transaction is rolled back and the
     /// error is rethrown. If it returns
     /// ``Database/TransactionCompletion/rollback``, the transaction is also
@@ -395,7 +396,7 @@ extension DatabaseQueue: DatabaseWriter {
     public func writeWithoutTransaction<T>(_ updates: (Database) throws -> T) rethrows -> T {
         try writer.sync(updates)
     }
-    
+
     public func writeWithoutTransaction<T: Sendable>(
         _ updates: @Sendable (Database) throws -> T
     ) async throws -> T {
@@ -406,19 +407,19 @@ extension DatabaseQueue: DatabaseWriter {
     public func barrierWriteWithoutTransaction<T>(_ updates: (Database) throws -> T) throws -> T {
         try writer.sync(updates)
     }
-    
+
     public func barrierWriteWithoutTransaction<T: Sendable>(
         _ updates: @Sendable (Database) throws -> T
     ) async throws -> T {
         try await writer.execute(updates)
     }
-    
+
     public func asyncBarrierWriteWithoutTransaction(
         _ updates: @escaping @Sendable (Result<Database, Error>) -> Void
     ) {
         writer.async { updates(.success($0)) }
     }
-    
+
     /// Executes database operations, and returns their result after they have
     /// finished executing.
     ///
@@ -456,11 +457,11 @@ extension DatabaseQueue: DatabaseWriter {
     public func inDatabase<T>(_ updates: (Database) throws -> T) rethrows -> T {
         try writer.sync(updates)
     }
-    
+
     public func unsafeReentrantWrite<T>(_ updates: (Database) throws -> T) rethrows -> T {
         try writer.reentrantSync(updates)
     }
-    
+
     public func asyncWriteWithoutTransaction(
         _ updates: @escaping @Sendable (Database) -> Void
     ) {
@@ -493,13 +494,13 @@ extension DatabaseQueue {
         var sourceConfig = configuration
         sourceConfig.readonly = true
         let source = try DatabaseQueue(path: path, configuration: sourceConfig)
-        
+
         var copyConfig = configuration
         copyConfig.readonly = false
         let result = try DatabaseQueue(configuration: copyConfig)
-        
+
         try source.backup(to: result)
-        
+
         if configuration.readonly {
             // Result was not opened read-only so that we could perform the
             // copy. And SQLITE_OPEN_READONLY has no effect on in-memory
@@ -510,10 +511,10 @@ extension DatabaseQueue {
                 try db.beginReadOnly()
             }
         }
-        
+
         return result
     }
-    
+
     /// Returns a connection to a private, temporary, on-disk copy of the
     /// database at `path`.
     ///
@@ -537,7 +538,7 @@ extension DatabaseQueue {
         var sourceConfig = configuration
         sourceConfig.readonly = true
         let source = try DatabaseQueue(path: path, configuration: sourceConfig)
-        
+
         // <https://www.sqlite.org/c3ref/open.html>
         // > If the filename is an empty string, then a private, temporary
         // > on-disk database will be created. This private database will be
@@ -546,9 +547,9 @@ extension DatabaseQueue {
         var copyConfig = configuration
         copyConfig.readonly = false
         let result = try DatabaseQueue(path: "", configuration: copyConfig)
-        
+
         try source.backup(to: result)
-        
+
         if configuration.readonly {
             // Result was not opened read-only so that we could perform the
             // copy. So let's simulate read-only with PRAGMA query_only.
@@ -556,7 +557,7 @@ extension DatabaseQueue {
                 try db.beginReadOnly()
             }
         }
-        
+
         return result
     }
 }

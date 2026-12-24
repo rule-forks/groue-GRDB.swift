@@ -1,5 +1,5 @@
 #if canImport(Combine)
-import Combine
+    import Combine
 #endif
 import Dispatch
 
@@ -62,9 +62,9 @@ import Dispatch
 ///
 /// - ``AnyDatabaseWriter``
 public protocol DatabaseWriter: DatabaseReader {
-    
+
     // MARK: - Writing in Database
-    
+
     /// Executes database operations, and returns their result after they have
     /// finished executing.
     ///
@@ -99,7 +99,7 @@ public protocol DatabaseWriter: DatabaseReader {
     /// - throws: The error thrown by `updates`.
     @_disfavoredOverload // SR-15150 Async overloading in protocol implementation fails
     func writeWithoutTransaction<T>(_ updates: (Database) throws -> T) rethrows -> T
-    
+
     /// Executes database operations, and returns their result after they have
     /// finished executing.
     ///
@@ -132,7 +132,7 @@ public protocol DatabaseWriter: DatabaseReader {
     func writeWithoutTransaction<T: Sendable>(
         _ updates: @Sendable (Database) throws -> T
     ) async throws -> T
-    
+
     /// Executes database operations, and returns their result after they have
     /// finished executing.
     ///
@@ -172,7 +172,7 @@ public protocol DatabaseWriter: DatabaseReader {
     /// - throws: The error thrown by `updates`.
     @_disfavoredOverload // SR-15150 Async overloading in protocol implementation fails
     func barrierWriteWithoutTransaction<T>(_ updates: (Database) throws -> T) throws -> T
-    
+
     /// Executes database operations, and returns their result after they have
     /// finished executing.
     ///
@@ -215,7 +215,7 @@ public protocol DatabaseWriter: DatabaseReader {
     func barrierWriteWithoutTransaction<T: Sendable>(
         _ updates: @Sendable (Database) throws -> T
     ) async throws -> T
-    
+
     /// Schedules database operations for execution, and returns immediately.
     ///
     /// Database operations are not executed until all currently executing
@@ -258,7 +258,7 @@ public protocol DatabaseWriter: DatabaseReader {
     func asyncBarrierWriteWithoutTransaction(
         _ updates: @escaping @Sendable (Result<Database, Error>) -> Void
     )
-    
+
     /// Schedules database operations for execution, and returns immediately.
     ///
     /// For example:
@@ -292,14 +292,14 @@ public protocol DatabaseWriter: DatabaseReader {
     func asyncWriteWithoutTransaction(
         _ updates: @escaping @Sendable (Database) -> Void
     )
-    
+
     /// Executes database operations, and returns their result after they have
     /// finished executing.
     ///
     /// This method can be called from other database access methods. Reentrant
     /// database accesses are discouraged because they muddle transaction
     /// boundaries. See <doc:Concurrency#Rule-2:-Mind-your-transactions> for
-    /// more information. 
+    /// more information.
     ///
     /// For example:
     ///
@@ -326,9 +326,9 @@ public protocol DatabaseWriter: DatabaseReader {
     /// - parameter updates: A closure which accesses the database.
     /// - throws: The error thrown by `updates`.
     func unsafeReentrantWrite<T>(_ updates: (Database) throws -> T) rethrows -> T
-    
+
     // MARK: - Reading from Database
-    
+
     // Exposed for RxGRDB and GRBCombine. Naming is not stabilized.
     /// Schedules read-only database operations for execution.
     ///
@@ -423,7 +423,7 @@ extension DatabaseWriter {
             return result!
         }
     }
-    
+
     /// Schedules database operations for execution, and returns immediately.
     ///
     /// For example:
@@ -478,9 +478,9 @@ extension DatabaseWriter {
             }
         }
     }
-    
+
     // MARK: - Transaction Observers
-    
+
     /// Adds a transaction observer to the writer connection, so that it
     /// gets notified of database changes and transactions.
     ///
@@ -507,7 +507,7 @@ extension DatabaseWriter {
     {
         writeWithoutTransaction { $0.add(transactionObserver: transactionObserver, extent: extent) }
     }
-    
+
     /// Removes a transaction observer from the writer connection.
     ///
     /// This method waits until all currently executing database accesses
@@ -523,17 +523,17 @@ extension DatabaseWriter {
     public func remove(transactionObserver: some TransactionObserver) {
         writeWithoutTransaction { $0.remove(transactionObserver: transactionObserver) }
     }
-    
+
     // MARK: - Erasing the content of the database
-    
+
     /// Erase the database: delete all content, drop all tables, etc.
     @_disfavoredOverload // SR-15150 Async overloading in protocol implementation fails
     public func erase() throws {
         try barrierWriteWithoutTransaction { try $0.erase() }
     }
-    
+
     // MARK: - Claiming Disk Space
-    
+
     /// Rebuilds the database file, repacking it into a minimal amount of
     /// disk space.
     ///
@@ -542,7 +542,7 @@ extension DatabaseWriter {
     public func vacuum() throws {
         try writeWithoutTransaction { try $0.execute(sql: "VACUUM") }
     }
-    
+
     // VACUUM INTO was introduced in SQLite 3.27.0:
     // https://www.sqlite.org/releaselog/3_27_0.html
     //
@@ -586,7 +586,7 @@ extension DatabaseWriter {
 #endif
     
     // MARK: - Database Observation
-    
+
     /// Starts an observation that fetches fresh database values synchronously,
     /// from the writer database connection, right after the database
     /// was modified.
@@ -610,7 +610,7 @@ extension DatabaseWriter {
 
 extension DatabaseWriter {
     // MARK: - Asynchronous Database Access
-    
+
     /// Executes database operations, and returns their result after they have
     /// finished executing.
     ///
@@ -652,12 +652,12 @@ extension DatabaseWriter {
             return result!
         }
     }
-    
+
     /// Erase the database: delete all content, drop all tables, etc.
     public func erase() async throws {
         try await writeWithoutTransaction { try $0.erase() }
     }
-    
+
     /// Rebuilds the database file, repacking it into a minimal amount of
     /// disk space.
     ///
@@ -855,7 +855,7 @@ extension Publisher where Failure == Error {
 /// base database writer.
 public final class AnyDatabaseWriter {
     private let base: any DatabaseWriter
-    
+
     /// Creates a new database writer that wraps and forwards operations
     /// to `base`.
     public init(_ base: any DatabaseWriter) {
@@ -867,15 +867,15 @@ extension AnyDatabaseWriter: DatabaseReader {
     public var configuration: Configuration {
         base.configuration
     }
-    
+
     public var path: String {
         base.path
     }
-    
+
     public func close() throws {
         try base.close()
     }
-    
+
     public func interrupt() {
         base.interrupt()
     }
@@ -884,13 +884,13 @@ extension AnyDatabaseWriter: DatabaseReader {
     public func read<T>(_ value: (Database) throws -> T) throws -> T {
         try base.read(value)
     }
-    
+
     public func read<T: Sendable>(
         _ value: @Sendable (Database) throws -> T
     ) async throws -> T {
         try await base.read(value)
     }
-    
+
     public func asyncRead(
         _ value: @escaping @Sendable (Result<Database, Error>) -> Void
     ) {
@@ -901,23 +901,23 @@ extension AnyDatabaseWriter: DatabaseReader {
     public func unsafeRead<T>(_ value: (Database) throws -> T) throws -> T {
         try base.unsafeRead(value)
     }
-    
+
     public func unsafeRead<T: Sendable>(
         _ value: @Sendable (Database) throws -> T
     ) async throws -> T {
         try await base.unsafeRead(value)
     }
-    
+
     public func asyncUnsafeRead(
         _ value: @escaping @Sendable (Result<Database, Error>) -> Void
     ) {
         base.asyncUnsafeRead(value)
     }
-    
+
     public func unsafeReentrantRead<T>(_ value: (Database) throws -> T) throws -> T {
         try base.unsafeReentrantRead(value)
     }
-    
+
     public func _add<Reducer: ValueReducer>(
         observation: ValueObservation<Reducer>,
         scheduling scheduler: some ValueObservationScheduler,
@@ -935,7 +935,7 @@ extension AnyDatabaseWriter: DatabaseWriter {
     public func writeWithoutTransaction<T>(_ updates: (Database) throws -> T) rethrows -> T {
         try base.writeWithoutTransaction(updates)
     }
-    
+
     public func writeWithoutTransaction<T: Sendable>(
         _ updates: @Sendable (Database) throws -> T
     ) async throws -> T {
@@ -946,29 +946,29 @@ extension AnyDatabaseWriter: DatabaseWriter {
     public func barrierWriteWithoutTransaction<T>(_ updates: (Database) throws -> T) throws -> T {
         try base.barrierWriteWithoutTransaction(updates)
     }
-    
+
     public func barrierWriteWithoutTransaction<T: Sendable>(
         _ updates: @Sendable (Database) throws -> T
     ) async throws -> T {
         try await base.barrierWriteWithoutTransaction(updates)
     }
-    
+
     public func asyncBarrierWriteWithoutTransaction(
         _ updates: @escaping @Sendable (Result<Database, Error>) -> Void
     ) {
         base.asyncBarrierWriteWithoutTransaction(updates)
     }
-    
+
     public func asyncWriteWithoutTransaction(
         _ updates: @escaping @Sendable (Database) -> Void
     ) {
         base.asyncWriteWithoutTransaction(updates)
     }
-    
+
     public func unsafeReentrantWrite<T>(_ updates: (Database) throws -> T) rethrows -> T {
         try base.unsafeReentrantWrite(updates)
     }
-    
+
     public func spawnConcurrentRead(
         _ value: @escaping @Sendable (Result<Database, Error>) -> Void
     ) {

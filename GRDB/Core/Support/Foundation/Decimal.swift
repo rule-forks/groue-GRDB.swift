@@ -20,7 +20,7 @@ extension Decimal: DatabaseValueConvertible {
             .description(withLocale: Locale(identifier: "en_US_POSIX"))
             .databaseValue
     }
-    
+
     /// Creates a `Decimal` with the specified database value.
     ///
     /// If the database value contains an integer or a double, returns a
@@ -34,11 +34,13 @@ extension Decimal: DatabaseValueConvertible {
         switch dbValue.storage {
         case .int64(let int64):
             return self.init(int64)
+
         case .double(let double):
             return self.init(double)
         case let .string(string):
             // Must match NSNumber.fromDatabaseValue(_:)
             return self.init(string: string, locale: _posixLocale)
+
         default:
             return nil
         }
@@ -53,11 +55,14 @@ extension Decimal: StatementColumnConvertible {
         switch sqlite3_column_type(sqliteStatement, index) {
         case SQLITE_INTEGER:
             self.init(sqlite3_column_int64(sqliteStatement, index))
+
         case SQLITE_FLOAT:
             self.init(sqlite3_column_double(sqliteStatement, index))
+
         case SQLITE_TEXT:
             let string = String(sqliteStatement: sqliteStatement, index: index)
             self.init(string: string, locale: _posixLocale)
+
         default:
             return nil
         }

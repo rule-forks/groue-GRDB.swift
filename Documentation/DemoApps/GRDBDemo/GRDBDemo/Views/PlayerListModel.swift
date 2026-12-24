@@ -14,27 +14,27 @@ import GRDB
         case byName
         case byScore
     }
-    
+
     /// The player ordering
     var ordering = Ordering.byScore {
         didSet { observePlayers() }
     }
-    
+
     /// The players.
     ///
     /// The array remains empty until `observePlayers()` is called.
     var players: [Player] = []
-    
+
     private let appDatabase: AppDatabase
     @ObservationIgnored private var cancellable: AnyDatabaseCancellable?
-    
+
     // MARK: - Initialization
-    
+
     /// Creates a `PlayerListModel`.
     init(appDatabase: AppDatabase) {
         self.appDatabase = appDatabase
     }
-    
+
     /// Start observing the database.
     func observePlayers() {
         // We observe all players, sorted according to `ordering`.
@@ -44,6 +44,7 @@ import GRDB
                 try Player
                     .order { $0.name.collating(.localizedCaseInsensitiveCompare) }
                     .fetchAll(db)
+
             case .byScore:
                 try Player
                     .order { [
@@ -53,7 +54,7 @@ import GRDB
                     .fetchAll(db)
             }
         }
-        
+
         // Start observing the database.
         // Previous observation, if any, is cancelled.
         cancellable = observation.start(in: appDatabase.reader, scheduling: .immediate) { error in
@@ -62,25 +63,25 @@ import GRDB
             self.players = players
         }
     }
-    
+
     // MARK: - Actions
-    
+
     /// Delete players at the specified indexes in `self.players`.
     func deletePlayers(at offsets: IndexSet) throws {
         let playerIds = offsets.compactMap { players[$0].id }
         try appDatabase.deletePlayers(ids: playerIds)
     }
-    
+
     /// Delete all players.
     func deleteAllPlayers() throws {
         try appDatabase.deleteAllPlayers()
     }
-    
+
     /// Refresh all players (by performing some random changes, for demo purposes).
     func refreshPlayers() async throws  {
         try await appDatabase.refreshPlayers()
     }
-    
+
     /// Perform 50 refreshes in parallel, for demo purposes.
     func refreshPlayersManyTimes() async throws {
         try await withThrowingTaskGroup(of: Void.self) { group in

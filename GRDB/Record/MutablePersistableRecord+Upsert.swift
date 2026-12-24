@@ -400,7 +400,7 @@ extension MutablePersistableRecord {
     throws -> (InsertionSuccess, T)
     {
         try willInsert(db)
-        
+
         var success: (inserted: InsertionSuccess, returned: T)?
         try aroundInsert(db) {
             success = try upsertAndFetchWithoutCallbacks(
@@ -410,7 +410,7 @@ extension MutablePersistableRecord {
                 decode: decode)
             return success!.inserted
         }
-        
+
         guard let success else {
             try persistenceCallbackMisuse("aroundInsert")
         }
@@ -426,7 +426,7 @@ extension MutablePersistableRecord {
         doUpdate assignments: ((_ excluded: TableAlias<Self>) -> [ColumnAssignment])?
     ) throws -> InsertionSuccess {
         try willInsert(db)
-        
+
         var inserted: InsertionSuccess?
         try aroundInsert(db) {
             inserted = try upsertWithoutCallbacks(
@@ -434,14 +434,14 @@ extension MutablePersistableRecord {
                 updating: strategy, doUpdate: assignments)
             return inserted!
         }
-        
+
         guard let inserted else {
             try persistenceCallbackMisuse("aroundInsert")
         }
         didInsert(inserted)
         return inserted
     }
-    
+
     /// Executes an `INSERT` statement, and DOES NOT run
     /// insertion callbacks.
     @usableFromInline
@@ -506,7 +506,7 @@ extension MutablePersistableRecord {
                 updateCondition: nil,
                 returning: [])
             let cursor = try Row.fetchCursor(statement)
-            
+
             // Let's make sure we fully consume the cursor, until SQLITE_DONE.
             // This is necessary, for example, for upserts in tables that
             // are synchronized with an FTS5 table.
@@ -520,7 +520,7 @@ extension MutablePersistableRecord {
             return inserted
         }
     }
-    
+
     /// Executes an `INSERT RETURNING` statement, and DOES NOT run
     /// insertion callbacks.
     @usableFromInline
@@ -592,15 +592,15 @@ extension MutablePersistableRecord {
                 updateCondition: nil,
                 returning: selection)
             let cursor = try Row.fetchCursor(statement)
-            
+
             // Keep cursor alive until we can process the fetched row
             let returned: T = try withExtendedLifetime(cursor) { cursor in
                 guard let row = try cursor.next() else {
                     throw DatabaseError(message: "Insertion failed")
                 }
-                
+
                 let returned = try decode(row)
-                
+
                 // Now that we have fetched the values we need, we could stop
                 // there. But let's make sure we fully consume the cursor
                 // anyway, until SQLITE_DONE. This is necessary, for example,
@@ -611,7 +611,7 @@ extension MutablePersistableRecord {
                 
                 return returned
             }
-            
+
             let inserted = InsertionSuccess(
                 rowID: 0, // Meaningless in WITHOUT ROWID tables.
                 rowIDColumn: nil,

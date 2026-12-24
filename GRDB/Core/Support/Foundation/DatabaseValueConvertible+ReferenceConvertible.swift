@@ -14,11 +14,11 @@ import Foundation
 ///     // ... then the ReferenceConvertible type can freely adopt DatabaseValueConvertible:
 ///     extension Foo : DatabaseValueConvertible { /* empty */ }
 extension DatabaseValueConvertible where Self: ReferenceConvertible, Self.ReferenceType: DatabaseValueConvertible {
-    
+
     public var databaseValue: DatabaseValue {
         (self as! ReferenceType).databaseValue
     }
-    
+
     public static func fromDatabaseValue(_ dbValue: DatabaseValue) -> Self? {
         ReferenceType.fromDatabaseValue(dbValue).flatMap { cast($0) }
     }

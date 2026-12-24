@@ -10,7 +10,7 @@ public enum SharedValueObservationExtent: Sendable {
     /// database errors. To recover from database errors, you must create a new
     /// shared `SharedValueObservation` instance.
     case observationLifetime
-    
+
     /// The ``SharedValueObservation`` stops database observation when the
     /// number of subscriptions drops down to zero. Database observation
     /// restarts on the next subscription.
@@ -172,12 +172,12 @@ public final class SharedValueObservation<Element: Sendable>: @unchecked Sendabl
     // Clients are notified outside of the lock, so that a client can be
     // cancelled from any thread during a notification without deadlock.
     private let lock = NSLock()
-    
+
     // protected by lock
     private var clients: [Client]
     private var currentSubscription: ValueObservationSubscription? // nil when not observing
     private var lastResult: Result<Element, Error>?
-    
+
     /// A subscription to the upstream ValueObservation.
     ///
     /// Events and cancellables of a subscription that is no longer
@@ -187,12 +187,12 @@ public final class SharedValueObservation<Element: Sendable>: @unchecked Sendabl
         // the lock of SharedValueObservation.
         var cancellable: AnyDatabaseCancellable?
     }
-    
+
     private final class Client: Sendable {
         private let onError: @Sendable (Error) -> Void
         private let onChange: @Sendable (Element) -> Void
         private let stateMutex = Mutex(State())
-        
+
         private struct State {
             var isCancelled = false
             /// True when a ValueObservation event was notified, and we must
@@ -200,7 +200,7 @@ public final class SharedValueObservation<Element: Sendable>: @unchecked Sendabl
             /// initial event.
             var shouldDiscardInitialResult = false
         }
-        
+
         init(
             onError: @escaping @Sendable (Error) -> Void,
             onChange: @escaping @Sendable (Element) -> Void
@@ -208,7 +208,7 @@ public final class SharedValueObservation<Element: Sendable>: @unchecked Sendabl
             self.onError = onError
             self.onChange = onChange
         }
-        
+
         /// Notifies the last result of the shared observation as the initial
         /// value, unless a ValueObservation event was already notified.
         func notifyInitial(_ result: Result<Element, Error>) {
@@ -220,24 +220,24 @@ public final class SharedValueObservation<Element: Sendable>: @unchecked Sendabl
                 onChange(value)
             }
         }
-        
+
         /// Notifies a ValueObservation event.
         func notifyChange(_ value: Element) {
             guard shouldNotifyValueObservationEvent() else { return }
             onChange(value)
         }
-        
+
         /// Notifies a ValueObservation event.
         func notifyError(_ error: Error) {
             guard shouldNotifyValueObservationEvent() else { return }
             onError(error)
         }
-        
+
         /// After this method returns, no new notification starts.
         func cancel() {
             stateMutex.withLock { $0.isCancelled = true }
         }
-        
+
         /// Returns whether a ValueObservation event should be notified.
         private func shouldNotifyValueObservationEvent() -> Bool {
             stateMutex.withLock { state in
@@ -248,7 +248,7 @@ public final class SharedValueObservation<Element: Sendable>: @unchecked Sendabl
                 return true
             }
         }
-        
+
         /// Returns whether the initial result should be notified: the client
         /// is not cancelled, and the initial result should not be discarded.
         private func shouldNotifyInitialResult() -> Bool {
@@ -257,7 +257,7 @@ public final class SharedValueObservation<Element: Sendable>: @unchecked Sendabl
             }
         }
     }
-    
+
     fileprivate init(
         scheduling scheduler: some ValueObservationScheduler,
         extent: SharedValueObservationExtent,
@@ -268,7 +268,7 @@ public final class SharedValueObservation<Element: Sendable>: @unchecked Sendabl
         self.startObservation = startObservation
         self.clients = []
     }
-    
+
     /// Starts observing the database.
     ///
     /// The observation lasts until the returned cancellable is cancelled
@@ -301,7 +301,7 @@ public final class SharedValueObservation<Element: Sendable>: @unchecked Sendabl
         let (newSubscription, lastResult) = lock.withLock {
             // State change
             clients.append(client)
-            
+
             // Support for reentrancy: a shared immediate observation is
             // started from the first value notification of that same shared
             // immediate observation. Yeah, users are nasty.
@@ -315,7 +315,7 @@ public final class SharedValueObservation<Element: Sendable>: @unchecked Sendabl
             currentSubscription = newSubscription
             return (newSubscription, nil)
         }
-        
+
         // Side effect
         if let newSubscription {
             // Self retains the subscription and its cancellable, so don't have
@@ -351,7 +351,7 @@ public final class SharedValueObservation<Element: Sendable>: @unchecked Sendabl
                 client.notifyInitial(lastResult)
             }
         }
-        
+
         return AnyDatabaseCancellable {
             // Retain shared observation (self) until client cancels
             self.handleCancel(client)
@@ -388,7 +388,7 @@ public final class SharedValueObservation<Element: Sendable>: @unchecked Sendabl
             guard source === currentSubscription else {
                 return ([Client](), AnyDatabaseCancellable?.none)
             }
-            
+
             // State change
             let notifiedClients = clients
             var stoppedCancellable: AnyDatabaseCancellable?
@@ -398,39 +398,39 @@ public final class SharedValueObservation<Element: Sendable>: @unchecked Sendabl
             } else {
                 lastResult = .failure(error)
             }
-            
+
             return (notifiedClients, stoppedCancellable)
         }
-        
+
         // Side effects
         stoppedCancellable?.cancel()
         for client in notifiedClients {
             client.notifyError(error)
         }
     }
-    
+
     private func handleChange(_ value: Element, from source: ValueObservationSubscription) {
         let notifiedClients = lock.withLock {
             guard source === currentSubscription else {
                 return [Client]()
             }
-            
+
             // State change
             lastResult = .success(value)
             return clients
         }
-        
+
         // Side effect
         for client in notifiedClients {
             client.notifyChange(value)
         }
     }
-    
+
     private func handleCancel(_ client: Client) {
         // Prevent the client from being notified, even if a notification
         // is currently in progress.
         client.cancel()
-        
+
         let stoppedCancellable = lock.withLock {
             // State change
             clients.removeFirst(where: { $0 === client })
@@ -439,11 +439,11 @@ public final class SharedValueObservation<Element: Sendable>: @unchecked Sendabl
             }
             return nil
         }
-        
+
         // Side effect
         stoppedCancellable?.cancel()
     }
-    
+
     /// Stops the current upstream observation, and returns its cancellable,
     /// so that it can be cancelled outside of the lock.
     ///

@@ -66,7 +66,7 @@ extension DatabaseValueConvertible where Self: RawRepresentable, Self.RawValue: 
     public var databaseValue: DatabaseValue {
         rawValue.databaseValue
     }
-    
+
     public static func fromDatabaseValue(_ dbValue: DatabaseValue) -> Self? {
         RawValue.fromDatabaseValue(dbValue).flatMap { self.init(rawValue: $0) }
     }

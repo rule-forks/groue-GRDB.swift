@@ -1,7 +1,7 @@
 extension SQLInterpolation {
-    
+
     // MARK: - TableRecord
-    
+
     /// Appends the table name of the record type.
     ///
     ///     // SELECT * FROM player
@@ -9,7 +9,7 @@ extension SQLInterpolation {
     public mutating func appendInterpolation(_ table: (some TableRecord).Type) {
         appendLiteral(table.databaseTableName.quotedDatabaseIdentifier)
     }
-    
+
     /// Appends the table name of the record type.
     ///
     ///     // SELECT * FROM player
@@ -18,7 +18,7 @@ extension SQLInterpolation {
     public mutating func appendInterpolation(_ table: any TableRecord.Type) {
         appendLiteral(table.databaseTableName.quotedDatabaseIdentifier)
     }
-    
+
     /// Appends the table name.
     ///
     ///     // SELECT * FROM player
@@ -28,7 +28,7 @@ extension SQLInterpolation {
     public mutating func appendInterpolation<T>(_ table: Table<T>) {
         appendLiteral(table.tableName.quotedDatabaseIdentifier)
     }
-    
+
     /// Appends the table name of the record.
     ///
     ///     // INSERT INTO player ...
@@ -37,7 +37,7 @@ extension SQLInterpolation {
     public mutating func appendInterpolation(tableOf record: some TableRecord) {
         appendInterpolation(type(of: record))
     }
-    
+
     /// Appends a quoted identifier.
     ///
     ///     // INSERT INTO "group" ...
@@ -46,7 +46,7 @@ extension SQLInterpolation {
     public mutating func appendInterpolation(identifier: String) {
         appendLiteral(identifier.quotedDatabaseIdentifier)
     }
-    
+
     /// Appends the table name of the record.
     ///
     ///     // INSERT INTO player ...
@@ -56,7 +56,7 @@ extension SQLInterpolation {
     public mutating func appendInterpolation(tableOf record: any TableRecord) {
         appendInterpolation(type(of: record))
     }
-    
+
     /// Appends the selection of the record type.
     ///
     ///     // SELECT * FROM player
@@ -77,9 +77,9 @@ extension SQLInterpolation {
                             .map { CollectionOfOne(.selection($0.sqlSelection.qualified(with: alias))) }
                             .joined(separator: CollectionOfOne(.sql(", "))))
     }
-    
+
     // MARK: - SQLSelectable
-    
+
     /// Appends the selectable SQL.
     ///
     ///     // SELECT * FROM player
@@ -89,7 +89,7 @@ extension SQLInterpolation {
     public mutating func appendInterpolation(_ selection: some SQLSelectable) {
         elements.append(.selection(selection.sqlSelection))
     }
-    
+
     /// Appends the selectable SQL, or NULL if it is nil.
     ///
     ///     // SELECT * FROM player
@@ -104,9 +104,9 @@ extension SQLInterpolation {
             appendLiteral("NULL")
         }
     }
-    
+
     // MARK: - SQLOrderingTerm
-    
+
     /// Appends the ordering SQL.
     ///
     ///     // SELECT * FROM player ORDER BY name DESC
@@ -116,7 +116,7 @@ extension SQLInterpolation {
     public mutating func appendInterpolation(_ orderingTerm: some SQLOrderingTerm) {
         elements.append(.ordering(orderingTerm.sqlOrdering))
     }
-    
+
     /// Appends the ordering SQL.
     ///
     ///     // SELECT * FROM player ORDER BY name DESC
@@ -127,9 +127,9 @@ extension SQLInterpolation {
     public mutating func appendInterpolation(_ orderingTerm: any SQLOrderingTerm) {
         elements.append(.ordering(orderingTerm.sqlOrdering))
     }
-    
+
     // MARK: - SQLExpressible
-    
+
     /// Appends the expression SQL.
     ///
     ///     // SELECT name FROM player
@@ -142,7 +142,7 @@ extension SQLInterpolation {
     {
         elements.append(.expression(expressible.sqlExpression))
     }
-    
+
     /// Appends the expression SQL, or NULL if it is nil.
     ///
     ///     // SELECT name FROM player
@@ -157,9 +157,9 @@ extension SQLInterpolation {
             appendLiteral("NULL")
         }
     }
-    
+
     // MARK: - CodingKey
-    
+
     /// Appends the name of the coding key.
     ///
     ///     // SELECT name FROM player
@@ -169,7 +169,7 @@ extension SQLInterpolation {
     public mutating func appendInterpolation(_ key: some CodingKey) {
         appendInterpolation(Column(key.stringValue))
     }
-    
+
     /// Appends the name of the coding key.
     ///
     ///     // SELECT name FROM player
@@ -183,7 +183,7 @@ extension SQLInterpolation {
     {
         appendInterpolation(Column(key.stringValue))
     }
-    
+
     /// Appends the name of the coding key.
     ///
     ///     // SELECT name FROM player
@@ -194,9 +194,9 @@ extension SQLInterpolation {
     public mutating func appendInterpolation(_ key: any CodingKey) {
         appendInterpolation(Column(key.stringValue))
     }
-    
+
     // MARK: - FetchRequest
-    
+
     /// Appends the request SQL (not wrapped inside parentheses).
     ///
     ///     let subquery = Player.select { max($0.score) }
@@ -214,9 +214,9 @@ extension SQLInterpolation {
     {
         elements.append(.subquery(subquery.sqlSubquery))
     }
-    
+
     // MARK: - Sequence
-    
+
     /// Appends a sequence of expressions, wrapped in parentheses.
     ///
     ///     // SELECT * FROM player WHERE id IN (?,?,?)
@@ -244,7 +244,7 @@ extension SQLInterpolation {
             appendLiteral(")")
         }
     }
-    
+
     /// Appends a sequence of expressions, wrapped in parentheses.
     ///
     ///     // SELECT * FROM player WHERE a IN (b, c + 2)
@@ -265,7 +265,7 @@ extension SQLInterpolation {
     ) {
         appendInterpolation(sequence.lazy.map(\.sqlExpression))
     }
-    
+
     // When a value is both an expression and a sequence of expressions,
     // favor the expression side. Use case: Foundation.Data interpolation.
     public mutating func appendInterpolation<S>(_ expressible: S)
@@ -273,9 +273,9 @@ extension SQLInterpolation {
     {
         elements.append(.expression(expressible.sqlExpression))
     }
-    
+
     // MARK: - Common Table Expressions
-    
+
     /// Appends the table name of the common table expression.
     ///
     ///     // WITH "cte" AS (...) SELECT * FROM "cte"
@@ -286,7 +286,7 @@ extension SQLInterpolation {
     public mutating func appendInterpolation(_ cte: CommonTableExpression<some Any>) {
         elements.append(.sql(cte.tableName.quotedDatabaseIdentifier))
     }
-    
+
     /// Appends the definition of the common table expression.
     ///
     ///     // WITH "cte" AS (...) SELECT * FROM "cte"
@@ -296,21 +296,21 @@ extension SQLInterpolation {
     ///         """
     public mutating func appendInterpolation(definitionFor cte: CommonTableExpression<some Any>) {
         elements.append(.sql(cte.tableName.quotedDatabaseIdentifier))
-        
+
         if let columns = cte.cte.columns, !columns.isEmpty {
             let columnsSQL = "("
                 + columns.map(\.quotedDatabaseIdentifier).joined(separator: ", ")
                 + ")"
             elements.append(.sql(columnsSQL))
         }
-        
+
         elements.append(.sql(" AS ("))
         elements.append(.subquery(cte.cte.sqlSubquery))
         elements.append(.sql(")"))
     }
-    
+
     // MARK: - Collations
-    
+
     /// Appends the name of the collation.
     ///
     ///     let request: SQLRequest<Player> = """
@@ -320,7 +320,7 @@ extension SQLInterpolation {
     public mutating func appendInterpolation(_ collation: DatabaseCollation) {
         elements.append(.sql(collation.name))
     }
-    
+
     /// Appends the name of the collation.
     ///
     ///     let request: SQLRequest<Player> = """

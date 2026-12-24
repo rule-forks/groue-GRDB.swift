@@ -117,11 +117,11 @@ extension ColumnExpression where Self: SQLJSONExpressible {
 public struct AnySQLJSONExpressible: SQLJSONExpressible {
     /// An SQL expression that is interpreted as a JSON value.
     public let sqlExpression: SQLExpression
-    
+
     public init(_ base: some SQLJSONExpressible) {
         self.init(sqlExpression: base.sqlExpression)
     }
-    
+
     /// - Precondition: `sqlExpression` is a JSON value
     init(sqlExpression: SQLExpression) {
         assert(sqlExpression.preferredJSONInterpretation == .jsonValue)
@@ -428,7 +428,7 @@ extension SQLJSONExpressible {
 //     {
 //         .init(columnName: name, value: Database.jsonPatch(self, with: patch))
 //     }
-// 
+//
 //     /// Updates a columns with the `JSON_REMOVE` SQL function.
 //     ///
 //     /// For example:
@@ -448,7 +448,7 @@ extension SQLJSONExpressible {
 //     public func jsonRemove(atPath path: some SQLExpressible) -> ColumnAssignment {
 //         .init(columnName: name, value: Database.jsonRemove(self, atPath: path))
 //     }
-// 
+//
 //     /// Updates a columns with the `JSON_REMOVE` SQL function.
 //     ///
 //     /// For example:
@@ -470,6 +470,6 @@ extension SQLJSONExpressible {
 //     ) -> ColumnAssignment {
 //         .init(columnName: name, value: Database.jsonRemove(self, atPaths: paths))
 //     }
-// 
+//
 // }
 #endif

@@ -13,9 +13,9 @@ public struct CommonTableExpression<RowDecoder> {
     public var tableName: String {
         cte.tableName
     }
-    
+
     var cte: SQLCTE
-    
+
     /// Creates a common table expression from a request.
     ///
     /// For example:
@@ -87,7 +87,7 @@ extension CommonTableExpression {
             request: request,
             type: RowDecoder.self)
     }
-    
+
     /// Creates a common table expression from an SQL string and
     /// optional arguments.
     ///
@@ -120,7 +120,7 @@ extension CommonTableExpression {
             request: SQLRequest(sql: sql, arguments: arguments),
             type: RowDecoder.self)
     }
-    
+
     /// Creates a common table expression from an SQL *literal*.
     ///
     /// ``SQL`` literals allow you to safely embed raw values in your SQL,
@@ -187,7 +187,7 @@ extension CommonTableExpression<Row> {
             request: request,
             type: Row.self)
     }
-    
+
     /// Creates a common table expression from an SQL string and
     /// optional arguments.
     ///
@@ -220,7 +220,7 @@ extension CommonTableExpression<Row> {
             request: SQLRequest(sql: sql, arguments: arguments),
             type: Row.self)
     }
-    
+
     /// Creates a common table expression from an SQL *literal*.
     ///
     /// ``SQL`` literals allow you to safely embed raw values in your SQL,
@@ -257,7 +257,7 @@ extension CommonTableExpression {
     var relationForAll: SQLRelation {
         .all(fromTable: tableName)
     }
-    
+
     /// Creates a request for all rows of the common table expression.
     ///
     /// You can fetch from this request:
@@ -288,7 +288,7 @@ extension CommonTableExpression {
     public func all() -> QueryInterfaceRequest<RowDecoder> {
         QueryInterfaceRequest(relation: relationForAll)
     }
-    
+
     /// An SQL expression that checks the inclusion of an expression in a
     /// common table expression.
     ///
@@ -307,7 +307,7 @@ extension CommonTableExpression {
 struct SQLCTE {
     /// The table name of the common table expression.
     var tableName: String
-    
+
     /// The columns of the common table expression.
     ///
     /// When nil, the CTE selects the columns of the request:
@@ -321,24 +321,24 @@ struct SQLCTE {
     ///     WITH t(id) AS (SELECT 1) ...
     ///            ~~
     var columns: [String]?
-    
+
     /// The common table expression subquery.
     ///
     ///     WITH t AS (SELECT ...)
     ///                ~~~~~~~~~~
     var sqlSubquery: SQLSubquery
-    
+
     /// Whether this common table expression needs a `WITH RECURSIVE`
     /// sql clause.
     var isRecursive: Bool
-    
+
     /// The number of columns in the common table expression.
     func columnCount(_ db: Database) throws -> Int {
         if let columns {
             // No need to hit the database
             return columns.count
         }
-        
+
         do {
             return try sqlSubquery.columnCount(db)
         } catch let error as DatabaseError where error.resultCode == .SQLITE_ERROR {
@@ -390,7 +390,7 @@ extension CommonTableExpression {
             _ right: TableAlias<Destination>
         ) -> any SQLExpressible
     )
-    -> JoinAssociation<RowDecoder, Destination>
+        -> JoinAssociation<RowDecoder, Destination>
     {
         JoinAssociation(
             to: cte.relationForAll,
@@ -398,7 +398,7 @@ extension CommonTableExpression {
                 condition(TableAlias(root: left), TableAlias(root: right)).sqlExpression
             })
     }
-    
+
     /// Creates an association to a common table expression that you can join
     /// or include in another request.
     ///
@@ -413,7 +413,7 @@ extension CommonTableExpression {
     {
         JoinAssociation(to: cte.relationForAll, condition: .none)
     }
-    
+
     /// Creates an association to a table record that you can join
     /// or include in another request.
     ///
@@ -440,7 +440,7 @@ extension CommonTableExpression {
                 condition(TableAlias(root: left), TableAlias(root: right)).sqlExpression
             })
     }
-    
+
     /// Creates an association to a table record that you can join
     /// or include in another request.
     ///
@@ -456,7 +456,7 @@ extension CommonTableExpression {
     {
         JoinAssociation(to: Destination.relationForAll, condition: .none)
     }
-    
+
     /// Creates an association to a table that you can join
     /// or include in another request.
     ///
@@ -481,7 +481,7 @@ extension CommonTableExpression {
                 condition(TableAlias(root: left), TableAlias(root: right)).sqlExpression
             })
     }
-    
+
     /// Creates an association to a table that you can join
     /// or include in another request.
     ///

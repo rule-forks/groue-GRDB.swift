@@ -44,17 +44,17 @@ public func average(
         filter: filter.sqlExpression)
 }
 
-/// The `AVG` SQL aggregate function.
-///
-/// For example:
-///
-/// ```swift
-/// // AVG(length)
-/// average(Column("length"))
-/// ```
-public func average(_ value: some SQLSpecificExpressible) -> SQLExpression {
-    .aggregateFunction("AVG", [value.sqlExpression])
-}
+    /// The `AVG` SQL aggregate function.
+    ///
+    /// For example:
+    ///
+    /// ```swift
+    /// // AVG(length)
+    /// average(Column("length"))
+    /// ```
+    public func average(_ value: some SQLSpecificExpressible) -> SQLExpression {
+        .aggregateFunction("AVG", [value.sqlExpression])
+    }
 #endif
 
 /// The `CAST` SQL function.
@@ -195,17 +195,17 @@ public func max(
     .aggregateFunction("MAX", [value.sqlExpression], filter: filter.sqlExpression)
 }
 
-/// The `MAX` SQL aggregate function.
-///
-/// For example:
-///
-/// ```swift
-/// // MAX(score)
-/// max(Column("score"))
-/// ```
-public func max(_ value: some SQLSpecificExpressible) -> SQLExpression {
-    .aggregateFunction("MAX", [value.sqlExpression])
-}
+    /// The `MAX` SQL aggregate function.
+    ///
+    /// For example:
+    ///
+    /// ```swift
+    /// // MAX(score)
+    /// max(Column("score"))
+    /// ```
+    public func max(_ value: some SQLSpecificExpressible) -> SQLExpression {
+        .aggregateFunction("MAX", [value.sqlExpression])
+    }
 #endif
 
 /// The `MIN` SQL multi-argument function.
@@ -256,17 +256,17 @@ public func min(
     .aggregateFunction("MIN", [value.sqlExpression], filter: filter.sqlExpression)
 }
 
-/// The `MIN` SQL aggregate function.
-///
-/// For example:
-///
-/// ```swift
-/// // MIN(score)
-/// min(Column("score"))
-/// ```
-public func min(_ value: some SQLSpecificExpressible) -> SQLExpression {
-    .aggregateFunction("MIN", [value.sqlExpression])
-}
+    /// The `MIN` SQL aggregate function.
+    ///
+    /// For example:
+    ///
+    /// ```swift
+    /// // MIN(score)
+    /// min(Column("score"))
+    /// ```
+    public func min(_ value: some SQLSpecificExpressible) -> SQLExpression {
+        .aggregateFunction("MIN", [value.sqlExpression])
+    }
 #endif
 
 #if GRDBCUSTOMSQLITE || SQLITE_HAS_CODEC
@@ -316,21 +316,21 @@ public func sum(
         filter: filter.sqlExpression)
 }
 
-/// The `SUM` SQL aggregate function.
-///
-/// For example:
-///
-/// ```swift
-/// // SUM(amount)
-/// sum(Column("amount"))
-/// ```
-///
-/// See also ``total(_:)``.
-///
-/// Related SQLite documentation: <https://www.sqlite.org/lang_aggfunc.html#sumunc>.
-public func sum(_ value: some SQLSpecificExpressible) -> SQLExpression {
-    .aggregateFunction("SUM", [value.sqlExpression])
-}
+    /// The `SUM` SQL aggregate function.
+    ///
+    /// For example:
+    ///
+    /// ```swift
+    /// // SUM(amount)
+    /// sum(Column("amount"))
+    /// ```
+    ///
+    /// See also ``total(_:)``.
+    ///
+    /// Related SQLite documentation: <https://www.sqlite.org/lang_aggfunc.html#sumunc>.
+    public func sum(_ value: some SQLSpecificExpressible) -> SQLExpression {
+        .aggregateFunction("SUM", [value.sqlExpression])
+    }
 #endif
 
 #if GRDBCUSTOMSQLITE || SQLITE_HAS_CODEC
@@ -380,21 +380,21 @@ public func total(
         filter: filter.sqlExpression)
 }
 
-/// The `TOTAL` SQL aggregate function.
-///
-/// For example:
-///
-/// ```swift
-/// // TOTAL(amount)
-/// total(Column("amount"))
-/// ```
-///
-/// See also ``sum(_:)``.
-///
-/// Related SQLite documentation: <https://www.sqlite.org/lang_aggfunc.html#sumunc>.
-public func total(_ value: some SQLSpecificExpressible) -> SQLExpression {
-    .aggregateFunction("TOTAL", [value.sqlExpression])
-}
+    /// The `TOTAL` SQL aggregate function.
+    ///
+    /// For example:
+    ///
+    /// ```swift
+    /// // TOTAL(amount)
+    /// total(Column("amount"))
+    /// ```
+    ///
+    /// See also ``sum(_:)``.
+    ///
+    /// Related SQLite documentation: <https://www.sqlite.org/lang_aggfunc.html#sumunc>.
+    public func total(_ value: some SQLSpecificExpressible) -> SQLExpression {
+        .aggregateFunction("TOTAL", [value.sqlExpression])
+    }
 #endif
 
 // MARK: - String functions
@@ -411,7 +411,7 @@ extension SQLSpecificExpressible {
     public var capitalized: SQLExpression {
         DatabaseFunction.capitalize(sqlExpression)
     }
-    
+
     /// An SQL expression that calls the Swift
     /// `String.lowercased()` method.
     ///
@@ -423,7 +423,7 @@ extension SQLSpecificExpressible {
     public var lowercased: SQLExpression {
         DatabaseFunction.lowercase(sqlExpression)
     }
-    
+
     /// An SQL expression that calls the Swift
     /// `String.uppercased()` method.
     ///
@@ -449,7 +449,7 @@ extension SQLSpecificExpressible {
     public var localizedCapitalized: SQLExpression {
         DatabaseFunction.localizedCapitalize(sqlExpression)
     }
-    
+
     /// An SQL expression that calls the Foundation
     /// `String.localizedLowercase` property.
     ///
@@ -461,7 +461,7 @@ extension SQLSpecificExpressible {
     public var localizedLowercased: SQLExpression {
         DatabaseFunction.localizedLowercase(sqlExpression)
     }
-    
+
     /// An SQL expression that calls the Foundation
     /// `String.localizedUppercase` property.
     ///
@@ -483,47 +483,47 @@ extension SQLSpecificExpressible {
 public enum SQLDateModifier: SQLSpecificExpressible, Sendable {
     /// Adds the specified amount of seconds
     case second(Double)
-    
+
     /// Adds the specified amount of minutes
     case minute(Int)
-    
+
     /// Adds the specified amount of hours
     case hour(Int)
-    
+
     /// Adds the specified amount of days
     case day(Int)
-    
+
     /// Adds the specified amount of months
     case month(Int)
-    
+
     /// Adds the specified amount of years
     case year(Int)
-    
+
     /// Shifts the date backwards to the beginning of the current day
     case startOfDay
-    
+
     /// Shifts the date backwards to the beginning of the current month
     case startOfMonth
-    
+
     /// Shifts the date backwards to the beginning of the current year
     case startOfYear
-    
+
     /// See <https://www.sqlite.org/lang_datefunc.html>
     case weekday(Int)
-    
+
     /// See <https://www.sqlite.org/lang_datefunc.html>
     case unixEpoch
-    
+
     /// See <https://www.sqlite.org/lang_datefunc.html>
     case localTime
-    
+
     /// See <https://www.sqlite.org/lang_datefunc.html>
     case utc
-    
+
     public var sqlExpression: SQLExpression {
         rawValue.sqlExpression
     }
-    
+
     var rawValue: String {
         switch self {
         case let .day(value):
@@ -538,18 +538,24 @@ public enum SQLDateModifier: SQLSpecificExpressible, Sendable {
             return "\(value) months"
         case let .year(value):
             return "\(value) years"
+
         case .startOfMonth:
             return "start of month"
+
         case .startOfYear:
             return "start of year"
+
         case .startOfDay:
             return "start of day"
         case let .weekday(value):
             return "weekday \(value)"
+
         case .unixEpoch:
             return "unixepoch"
+
         case .localTime:
             return "localtime"
+
         case .utc:
             return "utc"
         }

@@ -5,19 +5,19 @@ import Dispatch
 final class ReadWriteLock<T> {
     private var _value: T
     private var queue: DispatchQueue
-    
+
     init(_ value: T) {
         _value = value
         queue = DispatchQueue(label: "GRDB.ReadWriteLock", attributes: [.concurrent])
     }
-    
+
     /// Reads the value.
     func read<U>(_ body: (T) throws -> U) rethrows -> U {
         try queue.sync {
             try body(_value)
         }
     }
-    
+
     /// Runs the provided closure while holding a lock on the value.
     ///
     /// - parameter body: A closure that can modify the value.

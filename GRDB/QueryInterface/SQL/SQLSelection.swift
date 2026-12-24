@@ -17,46 +17,46 @@
 /// Related SQLite documentation: <https://www.sqlite.org/syntax/result-column.html>
 public struct SQLSelection: Sendable {
     private var impl: Impl
-    
+
     /// The private implementation of the public `SQLSelection`.
     private enum Impl {
         /// All columns: `*`
         case allColumns
-        
+
         /// All columns, qualified: `player.*`
         case qualifiedAllColumns(TableAliasBase)
-        
+
         /// All columns but the specified ones
         case allColumnsExcluding(Set<CaseInsensitiveIdentifier>)
-        
+
         /// All columns but the specified ones, qualified.
         case qualifiedAllColumnsExcluding(TableAliasBase, Set<CaseInsensitiveIdentifier>)
 
         /// An expression
         case expression(SQLExpression)
-        
+
         /// An aliased expression
         ///
         ///     <expression> AS name
         case aliasedExpression(SQLExpression, String)
-        
+
         /// A literal SQL selection
         case literal(SQL)
     }
-    
+
     /// All columns: `*`
     static let allColumns = SQLSelection(impl: .allColumns)
-    
+
     /// All columns but the specified ones.
     static func allColumnsExcluding(_ excludedColumns: Set<CaseInsensitiveIdentifier>) -> Self {
         SQLSelection(impl: .allColumnsExcluding(excludedColumns))
     }
-    
+
     /// All columns, qualified: `player.*`
     static func qualifiedAllColumns(_ alias: TableAliasBase) -> Self {
         self.init(impl: .qualifiedAllColumns(alias))
     }
-    
+
     /// All columns but the specified ones, qualified.
     static func qualifiedAllColumnsExcluding(
         _ alias: TableAliasBase,
@@ -64,19 +64,19 @@ public struct SQLSelection: Sendable {
     ) -> Self {
         self.init(impl: .qualifiedAllColumnsExcluding(alias, excludedColumns))
     }
-    
+
     /// An expression
     static func expression(_ expression: SQLExpression) -> Self {
         self.init(impl: .expression(expression))
     }
-    
+
     /// An aliased expression
     ///
     ///     <expression> AS name
     static func aliasedExpression(_ expression: SQLExpression, _ name: String) -> Self {
         self.init(impl: .aliasedExpression(expression, name))
     }
-    
+
     /// A literal SQL selection
     static func literal(_ sqlLiteral: SQL) -> Self {
         self.init(impl: .literal(sqlLiteral))
@@ -99,18 +99,18 @@ extension SQLSelection {
             
         case let .qualifiedAllColumnsExcluding(alias, excludedColumns):
             return try context.columnCount(in: alias.tableName, excluding: excludedColumns)
-            
+
         case .expression,
-             .aliasedExpression:
+            .aliasedExpression:
             return 1
-            
+
         case .literal:
             // We do not embed any SQL parser: we can't count the number of
             // columns in a literal selection.
             return nil
         }
     }
-    
+
     /// If the selection can be counted, return how to count it.
     func count(distinct: Bool) -> SQLCount? {
         switch impl {
@@ -120,12 +120,12 @@ extension SQLSelection {
                 // Can't count
                 return nil
             }
-            
+
             // SELECT * FROM tableName ...
             // ->
             // SELECT COUNT(*) FROM tableName ...
             return .all
-            
+
         case .allColumnsExcluding:
             // SELECT DISTINCT a, b, c FROM tableName ...
             if distinct {
@@ -141,12 +141,12 @@ extension SQLSelection {
                 // Can't count
                 return nil
             }
-            
+
             // SELECT a, b, c FROM tableName ...
             // ->
             // SELECT COUNT(*) FROM tableName ...
             return .all
-            
+
         case .qualifiedAllColumns, .qualifiedAllColumnsExcluding:
             return nil
             
@@ -168,7 +168,7 @@ extension SQLSelection {
             return nil
         }
     }
-    
+
     /// Returns the SQL that feeds the selection of a `SELECT` statement.
     ///
     /// For example:
@@ -186,7 +186,7 @@ extension SQLSelection {
         switch impl {
         case .allColumns:
             return "*"
-            
+
         case .allColumnsExcluding:
             // Likely a GRDB bug: we don't know the table name so we can't
             // load remaining columns. This selection should have been
@@ -230,7 +230,7 @@ extension SQLSelection {
             return try sqlLiteral.sql(context)
         }
     }
-    
+
     /// Returns true if the selection is an aggregate.
     ///
     /// When in doubt, returns false.
@@ -254,18 +254,18 @@ extension SQLSelection {
         case let .expression(expression),
              let .aliasedExpression(expression, _):
             return expression.isAggregate
-            
+
         default:
             return false
         }
     }
-    
+
     /// Returns a qualified selection
     func qualified(with alias: TableAliasBase) -> SQLSelection {
         switch impl {
         case .qualifiedAllColumns, .qualifiedAllColumnsExcluding:
             return self
-            
+
         case .allColumns:
             return .qualifiedAllColumns(alias)
             
@@ -282,7 +282,7 @@ extension SQLSelection {
             return .literal(sqlLiteral.qualified(with: alias))
         }
     }
-    
+
     /// Returns whether this selection MUST be counted with a "trivial"
     /// count: `SELECT COUNT(*) FROM (SELECT ...)`.
     ///
@@ -298,10 +298,13 @@ extension SQLSelection {
             // column to be preserved in the counting request:
             // SELECT *, column AS alt FROM player WHERE alt
             return true
+
         case .allColumns, .qualifiedAllColumns:
             return false
+
         case .allColumnsExcluding, .qualifiedAllColumnsExcluding:
             return false
+
         case .expression:
             return false
         }
@@ -325,7 +328,7 @@ extension [SQLSelection] {
                     To resolve this error, select one or several expressions instead.
                     """)
             }
-            
+
             return acc + count
         }
     }
@@ -334,7 +337,7 @@ extension [SQLSelection] {
 enum SQLCount {
     /// Represents `COUNT(*)`
     case all
-    
+
     /// Represents `COUNT(DISTINCT expression)`
     case distinct(SQLExpression)
 }
@@ -452,7 +455,7 @@ extension SQLSelectable where Self == AllColumns {
 /// ```
 public struct AllColumnsExcluding: Sendable {
     var excludedColumns: Set<CaseInsensitiveIdentifier>
-    
+
     public init(_ excludedColumns: some Collection<String>) {
         self.excludedColumns = Set(excludedColumns.lazy.map {
             CaseInsensitiveIdentifier(rawValue: $0)
@@ -484,7 +487,7 @@ extension SQLSelectable where Self == AllColumnsExcluding {
     public static func allColumns(excluding excludedColumns: some Collection<String>) -> Self {
         AllColumnsExcluding(excludedColumns)
     }
-    
+
     /// All columns of the requested table, excluding the provided columns.
     ///
     /// For example:

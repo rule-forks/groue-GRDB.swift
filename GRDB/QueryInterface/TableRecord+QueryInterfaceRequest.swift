@@ -1,11 +1,11 @@
 extension TableRecord {
-    
+
     // MARK: Request Derivation
-    
+
     static var relationForAll: SQLRelation {
         .all(fromTable: databaseTableName, selection: { _ in databaseSelection.map(\.sqlSelection) })
     }
-    
+
     /// Returns a request for all records in the table.
     ///
     /// The record selection is determined by
@@ -23,7 +23,7 @@ extension TableRecord {
     public static func all() -> QueryInterfaceRequest<Self> {
         QueryInterfaceRequest(relation: relationForAll)
     }
-    
+
     /// Returns an empty request that fetches no record.
     ///
     /// For example:
@@ -38,7 +38,7 @@ extension TableRecord {
     public static func none() -> QueryInterfaceRequest<Self> {
         all().none() // don't laugh
     }
-    
+
     /// Returns a request that selects the provided result columns.
     ///
     /// For example:
@@ -52,7 +52,7 @@ extension TableRecord {
     public static func select(_ selection: any SQLSelectable...) -> QueryInterfaceRequest<Self> {
         all().select(selection)
     }
-    
+
     /// Returns a request that selects the provided result columns.
     ///
     /// For example:
@@ -66,7 +66,7 @@ extension TableRecord {
     public static func select(_ selection: [any SQLSelectable]) -> QueryInterfaceRequest<Self> {
         all().select(selection)
     }
-    
+
     /// Returns a request that selects the provided result columns.
     ///
     /// For example:
@@ -82,7 +82,7 @@ extension TableRecord {
     ) rethrows -> QueryInterfaceRequest<Self> {
         try all().select(selection)
     }
-    
+
     /// Returns a request that selects the provided result columns.
     ///
     /// For example:
@@ -98,7 +98,7 @@ extension TableRecord {
     ) rethrows -> QueryInterfaceRequest<Self> {
         try all().select(selection)
     }
-    
+
     /// Returns a request that selects the provided SQL string.
     ///
     /// For example:
@@ -120,7 +120,7 @@ extension TableRecord {
     {
         all().select(SQL(sql: sql, arguments: arguments))
     }
-    
+
     /// Returns a request that selects the provided ``SQL`` literal.
     ///
     /// ``SQL`` literals allow you to safely embed raw values in your SQL,
@@ -136,7 +136,7 @@ extension TableRecord {
     public static func select(literal sqlLiteral: SQL) -> QueryInterfaceRequest<Self> {
         all().select(sqlLiteral)
     }
-    
+
     /// Returns a request that selects the provided result columns, and defines
     /// the type of decoded rows.
     ///
@@ -165,7 +165,7 @@ extension TableRecord {
     {
         all().select(selection, as: type)
     }
-    
+
     /// Returns a request that selects the provided result columns, and defines
     /// the type of decoded rows.
     ///
@@ -194,7 +194,7 @@ extension TableRecord {
     {
         all().select(selection, as: type)
     }
-    
+
     /// Returns a request that selects the provided result columns, and defines
     /// the type of decoded rows.
     ///
@@ -223,7 +223,7 @@ extension TableRecord {
     {
         try all().select(selection, as: type)
     }
-    
+
     /// Returns a request that selects the provided SQL string, and defines the
     /// type of decoded rows.
     ///
@@ -249,7 +249,7 @@ extension TableRecord {
     {
         all().select(SQL(sql: sql, arguments: arguments), as: type)
     }
-    
+
     /// Returns a request that selects the provided ``SQL`` literal, and defines
     /// the type of decoded rows.
     ///
@@ -271,7 +271,7 @@ extension TableRecord {
     {
         all().select(sqlLiteral, as: type)
     }
-    
+
     /// Returns a request that selects the primary key.
     ///
     /// All primary keys are supported:
@@ -311,7 +311,7 @@ extension TableRecord {
     {
         all().selectPrimaryKey(as: type)
     }
-    
+
     /// Returns a request that selects the primary key.
     ///
     /// For example:
@@ -341,7 +341,7 @@ extension TableRecord {
     {
         all().selectID()
     }
-    
+
     /// Returns a request with the provided result columns appended to the
     /// record selection.
     ///
@@ -360,7 +360,7 @@ extension TableRecord {
     public static func annotated(with selection: [any SQLSelectable]) -> QueryInterfaceRequest<Self> {
         all().annotated(with: selection)
     }
-    
+
     /// Returns a request with the provided result columns appended to the
     /// record selection.
     ///
@@ -379,7 +379,7 @@ extension TableRecord {
     public static func annotated(with selection: any SQLSelectable...) -> QueryInterfaceRequest<Self> {
         all().annotated(with: selection)
     }
-    
+
     /// Returns a request with the provided result columns appended to the
     /// record selection.
     ///
@@ -399,7 +399,7 @@ extension TableRecord {
     ) rethrows -> QueryInterfaceRequest<Self> {
         try all().annotated(with: selection)
     }
-    
+
     /// Returns a request with the provided result columns appended to the
     /// record selection.
     ///
@@ -419,7 +419,7 @@ extension TableRecord {
     ) rethrows -> QueryInterfaceRequest<Self> {
         try all().annotated(with: selection)
     }
-    
+
     // Accept SQLSpecificExpressible instead of SQLExpressible, so that we
     // prevent the `Player.filter(42)` misuse.
     // See https://github.com/groue/GRDB.swift/pull/864
@@ -437,7 +437,7 @@ extension TableRecord {
     public static func filter(_ predicate: some SQLSpecificExpressible) -> QueryInterfaceRequest<Self> {
         all().filter(predicate)
     }
-    
+
     // Accept SQLSpecificExpressible instead of SQLExpressible, so that we
     // prevent the `Player.filter(42)` misuse.
     // See https://github.com/groue/GRDB.swift/pull/864
@@ -457,7 +457,7 @@ extension TableRecord {
     ) rethrows -> QueryInterfaceRequest<Self> {
         try all().filter(predicate)
     }
-    
+
     /// Returns a request filtered by primary key.
     ///
     /// All single-column primary keys are supported:
@@ -477,7 +477,7 @@ extension TableRecord {
     public static func filter(key: some DatabaseValueConvertible) -> QueryInterfaceRequest<Self> {
         all().filter(key: key)
     }
-    
+
     /// Returns a request filtered by primary key.
     ///
     /// All single-column primary keys are supported:
@@ -499,7 +499,7 @@ extension TableRecord {
     ) -> QueryInterfaceRequest<Self> {
         all().filter(keys: keys)
     }
-    
+
     /// Returns a request filtered by primary or unique key.
     ///
     /// For example:
@@ -528,7 +528,7 @@ extension TableRecord {
     public static func filter(key: [String: (any DatabaseValueConvertible)?]?) -> QueryInterfaceRequest<Self> {
         all().filter(key: key)
     }
-    
+
     /// Returns a request filtered by primary or unique key.
     ///
     /// For example:
@@ -556,7 +556,7 @@ extension TableRecord {
     public static func filter(keys: [[String: (any DatabaseValueConvertible)?]]) -> QueryInterfaceRequest<Self> {
         all().filter(keys: keys)
     }
-    
+
     /// Returns a request filtered with an SQL string.
     ///
     /// For example:
@@ -575,7 +575,7 @@ extension TableRecord {
     {
         filter(SQL(sql: sql, arguments: arguments))
     }
-    
+
     /// Returns a request filtered with an ``SQL`` literal.
     ///
     /// ``SQL`` literals allow you to safely embed raw values in your SQL,
@@ -592,7 +592,7 @@ extension TableRecord {
         // NOT TESTED
         all().filter(sqlLiteral)
     }
-    
+
     /// Returns a request sorted according to the given SQL ordering terms.
     ///
     /// For example:
@@ -606,7 +606,7 @@ extension TableRecord {
     public static func order(_ orderings: any SQLOrderingTerm...) -> QueryInterfaceRequest<Self> {
         all().order(orderings)
     }
-    
+
     /// Returns a request sorted according to the given SQL ordering terms.
     ///
     /// For example:
@@ -620,7 +620,7 @@ extension TableRecord {
     public static func order(_ orderings: [any SQLOrderingTerm]) -> QueryInterfaceRequest<Self> {
         all().order(orderings)
     }
-    
+
     /// Returns a request sorted according to the given SQL ordering term.
     ///
     /// For example:
@@ -636,7 +636,7 @@ extension TableRecord {
     ) rethrows -> QueryInterfaceRequest<Self> {
         try all().order(orderings)
     }
-    
+
     /// Returns a request sorted according to the given SQL ordering terms.
     ///
     /// For example:
@@ -652,7 +652,7 @@ extension TableRecord {
     ) rethrows -> QueryInterfaceRequest<Self> {
         try all().order(orderings)
     }
-    
+
     /// Returns a request sorted by primary key.
     ///
     /// All primary keys are supported:
@@ -674,14 +674,14 @@ extension TableRecord {
     public static func orderByPrimaryKey() -> QueryInterfaceRequest<Self> {
         all().orderByPrimaryKey()
     }
-    
+
     /// Returns a request sorted according to the given SQL string.
     ///
     /// For example:
     ///
     /// ```swift
     /// struct Player: TableRecord { }
-    /// 
+    ///
     /// // SELECT * FROM player ORDER BY score DESC, name
     /// let request = Player.order(sql: "score DESC, name")
     /// ```
@@ -692,7 +692,7 @@ extension TableRecord {
     {
         all().order(SQL(sql: sql, arguments: arguments))
     }
-    
+
     /// Returns a request sorted according to the given ``SQL`` literal.
     ///
     /// For example:
@@ -706,7 +706,7 @@ extension TableRecord {
     public static func order(literal sqlLiteral: SQL) -> QueryInterfaceRequest<Self> {
         all().order(sqlLiteral)
     }
-    
+
     /// Returns a limited request.
     ///
     /// The returned request fetches `limit` rows, starting at `offset`. For
@@ -724,7 +724,7 @@ extension TableRecord {
     public static func limit(_ limit: Int, offset: Int? = nil) -> QueryInterfaceRequest<Self> {
         all().limit(limit, offset: offset)
     }
-    
+
     /// Returns a request that can be referred to with the provided alias.
     ///
     /// Use this method when you need to refer to this table from
@@ -752,7 +752,7 @@ extension TableRecord {
     public static func aliased(_ alias: TableAlias<Void>) -> QueryInterfaceRequest<Self> {
         all().aliased(alias)
     }
-    
+
     /// Returns a request that can be referred to with the provided alias.
     ///
     /// Use this method when you need to refer to this table from
@@ -789,7 +789,7 @@ extension TableRecord {
     public static func aliased(_ alias: TableAlias<Self>) -> QueryInterfaceRequest<Self> {
         all().aliased(alias)
     }
-    
+
     /// Returns a request that embeds a common table expression.
     ///
     /// For example, you can build a request that fetches all chats with their
@@ -861,7 +861,7 @@ extension TableRecord where Self: Identifiable, ID: DatabaseValueConvertible {
     public static func filter(id: ID) -> QueryInterfaceRequest<Self> {
         all().filter(id: id)
     }
-    
+
     /// Returns a request filtered by primary key.
     ///
     /// All single-column primary keys are supported:

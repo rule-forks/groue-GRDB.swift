@@ -57,7 +57,7 @@ extension Inflections {
         //
         // https://github.com/rails/rails/blob/b2eb1d1c55a59fee1e6c4cba7030d8ceb524267c/activesupport/lib/active_support/inflections.rb
         var inflections = Inflections()
-        
+
         inflections.plural("$", "s")
         inflections.plural("s$", "s")
         inflections.plural("^(ax|test)is$", "$1es")
@@ -80,7 +80,7 @@ extension Inflections {
         inflections.plural("^(oxen)$", "$1")
         inflections.plural("(quiz)$", "$1zes")
         inflections.plural("(canva)s$", "$1ses")
-        
+
         inflections.singular("s$", "")
         inflections.singular("(ss)$", "$1")
         inflections.singular("(n)ews$", "$1ews")
@@ -108,7 +108,7 @@ extension Inflections {
         inflections.singular("(matr)ices$", "$1ix")
         inflections.singular("(quiz)zes$", "$1")
         inflections.singular("(database)s$", "$1")
-        
+
         inflections.uncountableWords([
             "advice",
             "corps",
@@ -125,7 +125,7 @@ extension Inflections {
             "sheep",
             "species",
         ])
-        
+
         inflections.irregularSuffix("child", "children")
         inflections.irregularSuffix("foot", "feet")
         inflections.irregularSuffix("leaf", "leaves")
@@ -135,7 +135,7 @@ extension Inflections {
         inflections.irregularSuffix("sex", "sexes")
         inflections.irregularSuffix("specimen", "specimens")
         inflections.irregularSuffix("zombie", "zombies")
-        
+
         return inflections
     }()
 }

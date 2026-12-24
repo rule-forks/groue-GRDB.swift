@@ -14,15 +14,15 @@
 public protocol _ValueReducer: GRDBSendableMetatype {
     /// The Sendable type that fetches database values
     associatedtype Fetcher: _ValueReducerFetcher
-    
+
     /// The type of observed values
     associatedtype Value: Sendable
-    
+
     /// Returns a value that fetches database values upon changes in an
     /// observed database region. The `fetch` method of the returned value
     /// must not depend on the state of the reducer.
     func _makeFetcher() -> Fetcher
-    
+
     /// Transforms a fetched value into an optional observed value. Returns nil
     /// when observer should not be notified.
     ///
@@ -41,7 +41,7 @@ public protocol _ValueReducer: GRDBSendableMetatype {
 public protocol _ValueReducerFetcher: Sendable {
     /// The type of fetched database values
     associatedtype Value
-    
+
     func fetch(_ db: Database) throws -> Value
 }
 

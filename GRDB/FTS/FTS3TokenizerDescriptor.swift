@@ -23,12 +23,12 @@
 public struct FTS3TokenizerDescriptor: Sendable {
     let name: String
     let arguments: [String]
-    
+
     init(_ name: String, arguments: [String] = []) {
         self.name = name
         self.arguments = arguments
     }
-    
+
     /// The simple tokenizer.
     ///
     /// For example:
@@ -41,7 +41,7 @@ public struct FTS3TokenizerDescriptor: Sendable {
     ///
     /// Related SQLite documentation: <https://www.sqlite.org/fts3.html#tokenizer>
     public static let simple = FTS3TokenizerDescriptor("simple")
-    
+
     /// The porter tokenizer.
     ///
     /// For example:
@@ -54,7 +54,7 @@ public struct FTS3TokenizerDescriptor: Sendable {
     ///
     /// Related SQLite documentation: <https://www.sqlite.org/fts3.html#tokenizer>
     public static let porter = FTS3TokenizerDescriptor("porter")
-    
+
     /// The unicode61 tokenizer.
     ///
     /// For example:
@@ -82,7 +82,7 @@ public struct FTS3TokenizerDescriptor: Sendable {
     {
         _unicode61(diacritics: diacritics, separators: separators, tokenCharacters: tokenCharacters)
     }
-    
+
     private static func _unicode61(
         diacritics: FTS3.Diacritics,
         separators: Set<Character> = [],
@@ -93,14 +93,16 @@ public struct FTS3TokenizerDescriptor: Sendable {
         switch diacritics {
         case .removeLegacy:
             break
+
         case .keep:
             arguments.append("remove_diacritics=0")
+
         #if GRDBCUSTOMSQLITE || SQLITE_HAS_CODEC
-        case .remove:
-            arguments.append("remove_diacritics=2")
+            case .remove:
+                arguments.append("remove_diacritics=2")
         #else
-        case .remove:
-            arguments.append("remove_diacritics=2")
+            case .remove:
+                arguments.append("remove_diacritics=2")
         #endif
         }
         if !separators.isEmpty {

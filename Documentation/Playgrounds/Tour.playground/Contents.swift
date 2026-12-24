@@ -24,7 +24,6 @@ configuration.prepareDatabase { db in
 }
 let dbQueue = try DatabaseQueue(configuration: configuration)
 
-
 //: Execute SQL queries
 
 try dbQueue.inDatabase { db in
@@ -44,7 +43,6 @@ try dbQueue.inDatabase { db in
         """, arguments: ["Paris", true, 48.85341, 2.3488])
     let parisId = db.lastInsertedRowID
 }
-
 
 //: Fetch database rows and values
 
@@ -88,7 +86,7 @@ extension Place : FetchableRecord {
 // Adopt TableRecord
 extension Place : TableRecord {
     static let databaseTableName = "place"
-    
+
     enum Columns {
         static let id = Column("id")
         static let title = Column("title")
@@ -107,7 +105,7 @@ extension Place : MutablePersistableRecord {
         container[Columns.latitude] = coordinate.latitude
         container[Columns.longitude] = coordinate.longitude
     }
-    
+
     mutating func didInsert(_ inserted: InsertionSuccess) {
         id = inserted.rowID
     }
@@ -125,7 +123,7 @@ try dbQueue.inDatabase { db in
     
     berlin.isFavorite = true
     try berlin.update(db)
-    
+
     // Fetch from SQL
     let places = try Place.fetchAll(db, sql: "SELECT * FROM place") // [Place]
     

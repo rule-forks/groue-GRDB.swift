@@ -6,19 +6,19 @@ public struct DatabaseBackupProgress: Sendable {
     ///
     /// It is the result of the `sqlite3_backup_remaining` function.
     public let remainingPageCount: Int
-    
+
     /// The number of pages in the source database.
     ///
     /// It is the result of the `sqlite3_backup_pagecount` function.
     public let totalPageCount: Int
-    
+
     /// The number of backed up pages.
     ///
     /// It is equal to `totalPageCount - remainingPageCount`.
     public var completedPageCount: Int {
         totalPageCount - remainingPageCount
     }
-    
+
     /// A boolean value indicating whether the backup is complete.
     ///
     /// It is true if and only if the last call to `sqlite3_backup_step` has

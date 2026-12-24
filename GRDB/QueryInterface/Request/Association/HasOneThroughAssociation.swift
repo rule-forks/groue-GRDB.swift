@@ -27,7 +27,7 @@
 /// declares a to-one connection (``AssociationToOne``).
 public struct HasOneThroughAssociation<Origin, Destination> {
     public var _sqlAssociation: _SQLAssociation
-    
+
     init<Pivot, Target>(
         through pivot: Pivot,
         using target: Target)

@@ -5,7 +5,7 @@ struct PlayerCreationSheet: View {
     @Environment(\.appDatabase) var appDatabase
     @Environment(\.dismiss) var dismiss
     @State var form = PlayerForm(name: "", score: nil)
-    
+
     var body: some View {
         NavigationStack {
             Form {
@@ -24,7 +24,7 @@ struct PlayerCreationSheet: View {
             }
         }
     }
-    
+
     private func save() {
         var player = Player(name: form.name, score: form.score ?? 0)
         try? appDatabase.savePlayer(&player)

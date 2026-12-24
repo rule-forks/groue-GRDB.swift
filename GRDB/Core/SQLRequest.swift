@@ -52,17 +52,17 @@ public struct SQLRequest<RowDecoder> {
     enum Cache {
         /// The public cache, for library user
         case `public`
-        
+
         /// The internal cache, for GRDB
         case `internal`
     }
-    
+
     /// The row adapter.
     public var adapter: (any RowAdapter)?
-    
+
     private(set) var sqlLiteral: SQL
     let cache: Cache?
-    
+
     private init(
         literal sqlLiteral: SQL,
         adapter: (any RowAdapter)?,
@@ -105,7 +105,7 @@ extension SQLRequest {
             fromCache: cached ? .public : nil,
             type: RowDecoder.self)
     }
-    
+
     /// Creates a request from an ``SQL`` literal.
     ///
     /// ``SQL`` literals allow you to safely embed raw values in your SQL,
@@ -159,7 +159,7 @@ extension SQLRequest<Row> {
             fromCache: cached ? .public : nil,
             type: Row.self)
     }
-    
+
     /// Creates a request of database rows, from an ``SQL`` literal.
     ///
     /// ``SQL`` literals allow you to safely embed raw values in your SQL,
@@ -190,11 +190,11 @@ extension SQLRequest: FetchRequest {
     public var sqlSubquery: SQLSubquery {
         .literal(sqlLiteral)
     }
-    
+
     public func fetchCount(_ db: Database) throws -> Int {
         try SQLRequest<Int>("SELECT COUNT(*) FROM (\(self))").fetchOne(db)!
     }
-    
+
     public func makePreparedRequest(
         _ db: Database,
         forSingleResult singleResult: Bool = false)
@@ -206,8 +206,10 @@ extension SQLRequest: FetchRequest {
         switch cache {
         case .none:
             statement = try db.makeStatement(sql: sql)
+
         case .public:
             statement = try db.cachedStatement(sql: sql)
+
         case .internal:
             statement = try db.internalCachedStatement(sql: sql)
         }
@@ -220,16 +222,16 @@ extension SQLRequest: ExpressibleByStringInterpolation {
     public init(unicodeScalarLiteral: String) {
         self.init(sql: unicodeScalarLiteral)
     }
-    
+
     public init(extendedGraphemeClusterLiteral: String) {
         self.init(sql: extendedGraphemeClusterLiteral)
     }
-    
+
     /// Creates an `SQLRequest` from the given literal SQL string.
     public init(stringLiteral: String) {
         self.init(sql: stringLiteral)
     }
-    
+
     public init(stringInterpolation sqlInterpolation: SQLInterpolation) {
         self.init(literal: SQL(stringInterpolation: sqlInterpolation))
     }

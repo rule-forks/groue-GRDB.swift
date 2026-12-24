@@ -69,11 +69,11 @@ struct StandardOutputStream: TextOutputStream {
 public struct DumpStream {
     var base: any TextOutputStream
     var needsMarginLine = false
-    
+
     init(_ base: (any TextOutputStream)?) {
         self.base = base ?? StandardOutputStream()
     }
-    
+
     /// Will write `"\n"` before the next non-empty string.
     public mutating func margin() {
         needsMarginLine = true

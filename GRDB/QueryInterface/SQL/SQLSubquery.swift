@@ -3,19 +3,19 @@
 /// `SQLSubquery` is an opaque representation of an SQL subquery.
 public struct SQLSubquery: Sendable {
     private var impl: Impl
-    
+
     private enum Impl {
         /// A literal SQL query
         case literal(SQL)
-        
+
         /// A query interface relation
         case relation(SQLRelation)
     }
-    
+
     static func literal(_ sqlLiteral: SQL) -> Self {
         self.init(impl: .literal(sqlLiteral))
     }
-    
+
     static func relation(_ relation: SQLRelation) -> Self {
         self.init(impl: .relation(relation))
     }
@@ -123,7 +123,7 @@ extension SQLSubqueryable {
     public func contains(_ element: some SQLExpressible) -> SQLExpression {
         SQLCollection.subquery(sqlSubquery).contains(element.sqlExpression)
     }
-    
+
     /// Returns an expression that is true if and only if the subquery would
     /// return one or more rows.
     ///

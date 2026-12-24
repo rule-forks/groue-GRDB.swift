@@ -54,11 +54,11 @@ public struct DefaultTransactionClock: TransactionClock {
 /// A custom transaction clock.
 public struct CustomTransactionClock: TransactionClock {
     let _now: @Sendable (Database) throws -> Date
-    
+
     public init(_ now: @escaping @Sendable (Database) throws -> Date) {
         self._now = now
     }
-    
+
     public func now(_ db: Database) throws -> Date {
         try _now(db)
     }

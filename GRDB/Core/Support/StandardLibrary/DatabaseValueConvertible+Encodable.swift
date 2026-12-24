@@ -3,15 +3,15 @@ import Foundation
 private struct DatabaseValueEncodingContainer: SingleValueEncodingContainer {
     let encode: (DatabaseValue) -> Void
     let jsonEncoder: JSONEncoder
-    
+
     var codingPath: [any CodingKey] { [] }
-    
+
     /// Encodes a null value.
     ///
     /// - throws: `EncodingError.invalidValue` if a null value is invalid in the current context for this format.
     /// - precondition: May not be called after a previous `self.encode(_:)` call.
     mutating func encodeNil() throws { encode(.null) }
-    
+
     /// Encodes a single value of the given type.
     ///
     /// - parameter value: The value to encode.
@@ -31,7 +31,7 @@ private struct DatabaseValueEncodingContainer: SingleValueEncodingContainer {
     mutating func encode(_ value: Float) throws { encode(value.databaseValue) }
     mutating func encode(_ value: Double) throws { encode(value.databaseValue) }
     mutating func encode(_ value: String) throws { encode(value.databaseValue) }
-    
+
     /// Encodes a single value of the given type.
     ///
     /// - parameter value: The value to encode.
@@ -52,7 +52,7 @@ private class DatabaseValueEncoder: Encoder {
     let encode: (DatabaseValue) -> Void
     let jsonEncoder: JSONEncoder
     var requiresJSON = false
-    
+
     init(
         jsonEncoder: JSONEncoder,
         encode: @escaping (DatabaseValue) -> Void
@@ -60,14 +60,14 @@ private class DatabaseValueEncoder: Encoder {
         self.jsonEncoder = jsonEncoder
         self.encode = encode
     }
-    
+
     /// The path of coding keys taken to get to this point in encoding.
     /// A `nil` value indicates an unkeyed container.
     var codingPath: [any CodingKey] { [] }
-    
+
     /// Any contextual information set by the user for encoding.
     var userInfo: [CodingUserInfoKey: Any] = [:]
-    
+
     /// Returns an encoding container appropriate for holding multiple values keyed by the given key type.
     ///
     /// - parameter type: The key type to use for the container.
@@ -85,7 +85,7 @@ private class DatabaseValueEncoder: Encoder {
         let container = JSONRequiredEncoder.KeyedContainer<Key>(codingPath: codingPath)
         return KeyedEncodingContainer(container)
     }
-    
+
     /// Returns an encoding container appropriate for holding multiple unkeyed values.
     ///
     /// - returns: A new empty unkeyed container.
@@ -101,7 +101,7 @@ private class DatabaseValueEncoder: Encoder {
         requiresJSON = true
         return JSONRequiredEncoder(codingPath: codingPath)
     }
-    
+
     /// Returns an encoding container appropriate for holding a single primitive value.
     ///
     /// - returns: A new empty single value container.
@@ -112,7 +112,7 @@ private class DatabaseValueEncoder: Encoder {
     func singleValueContainer() -> SingleValueEncodingContainer {
         DatabaseValueEncodingContainer(encode: encode, jsonEncoder: jsonEncoder)
     }
-    
+
     func encode<T: Encodable>(_ value: T) throws {
         do {
             try value.encode(to: self)
@@ -122,7 +122,7 @@ private class DatabaseValueEncoder: Encoder {
             }
         } catch is JSONRequiredError {
             let jsonData = try jsonEncoder.encode(value)
-            
+
             // Store JSON String in the database for easier debugging and
             // database inspection. Thanks to SQLite weak typing, we won't
             // have any trouble decoding this string into data when we

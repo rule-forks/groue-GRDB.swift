@@ -12,20 +12,20 @@
 /// Related SQLite documentation: <https://www.sqlite.org/lang_altertable.html>
 public final class TableAlteration {
     let name: String
-    
+
     enum TableAlterationKind {
         case add(ColumnDefinition)
         case addColumnLiteral(SQL)
         case rename(old: String, new: String)
         case drop(String)
     }
-    
+
     var alterations: [TableAlterationKind] = []
-    
+
     init(name: String) {
         self.name = name
     }
-    
+
     /// Appends a column.
     ///
     /// For example:
@@ -49,7 +49,7 @@ public final class TableAlteration {
         alterations.append(.add(column))
         return column
     }
-    
+
     /// Appends a column.
     ///
     /// For example:
@@ -63,7 +63,7 @@ public final class TableAlteration {
     public func addColumn(sql: String) {
         alterations.append(.addColumnLiteral(SQL(sql: sql)))
     }
-    
+
     /// Appends a column.
     ///
     /// ``SQL`` literals allow you to safely embed raw values in your SQL,
@@ -177,7 +177,7 @@ public final class TableAlteration {
     private func _rename(column name: String, to newName: String) {
         alterations.append(.rename(old: name, new: newName))
     }
-    
+
     private func _drop(column name: String) {
         alterations.append(.drop(name))
     }

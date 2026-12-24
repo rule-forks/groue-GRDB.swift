@@ -21,7 +21,7 @@ public struct FTS3Pattern: Sendable {
     ///
     /// It is guaranteed to be a valid FTS3/4 pattern.
     public let rawPattern: String
-    
+
     /// Creates a pattern from a raw pattern string.
     ///
     /// The pattern syntax is documented at <https://www.sqlite.org/fts3.html#full_text_index_queries>
@@ -54,11 +54,11 @@ public struct FTS3Pattern: Sendable {
             // Remove private SQL & arguments from the thrown error
             throw DatabaseError(resultCode: error.extendedResultCode, message: error.message)
         }
-        
+
         // Pattern is valid
         self.rawPattern = rawPattern
     }
-    
+
     /// Creates a pattern that matches any token found in the input string.
     ///
     /// The result is nil if no pattern could be built.
@@ -73,11 +73,11 @@ public struct FTS3Pattern: Sendable {
     /// - parameter string: The string to turn into an FTS3 pattern.
     public init?(matchingAnyTokenIn string: String) {
         guard let tokens = try? FTS3.tokenize(string, withTokenizer: .simple),
-              !tokens.isEmpty
+            !tokens.isEmpty
         else { return nil }
         try? self.init(rawPattern: tokens.joined(separator: " OR "))
     }
-    
+
     /// Creates a pattern that matches all tokens found in the input string.
     ///
     /// The result is nil if no pattern could be built.
@@ -92,11 +92,11 @@ public struct FTS3Pattern: Sendable {
     /// - parameter string: The string to turn into an FTS3 pattern.
     public init?(matchingAllTokensIn string: String) {
         guard let tokens = try? FTS3.tokenize(string, withTokenizer: .simple),
-              !tokens.isEmpty
+            !tokens.isEmpty
         else { return nil }
         try? self.init(rawPattern: tokens.joined(separator: " "))
     }
-    
+
     /// Creates a pattern that matches all token prefixes found in the input
     /// string.
     ///
@@ -112,11 +112,11 @@ public struct FTS3Pattern: Sendable {
     /// - parameter string: The string to turn into an FTS3 pattern.
     public init?(matchingAllPrefixesIn string: String) {
         guard let tokens = try? FTS3.tokenize(string, withTokenizer: .simple),
-              !tokens.isEmpty
+            !tokens.isEmpty
         else { return nil }
         try? self.init(rawPattern: tokens.map { "\($0)*" }.joined(separator: " "))
     }
-    
+
     /// Creates a pattern that matches a contiguous string.
     ///
     /// The result is nil if no pattern could be built.
@@ -131,7 +131,7 @@ public struct FTS3Pattern: Sendable {
     /// - parameter string: The string to turn into an FTS3 pattern.
     public init?(matchingPhrase string: String) {
         guard let tokens = try? FTS3.tokenize(string, withTokenizer: .simple),
-              !tokens.isEmpty
+            !tokens.isEmpty
         else { return nil }
         try? self.init(rawPattern: "\"" + tokens.joined(separator: " ") + "\"")
     }
@@ -141,7 +141,7 @@ extension FTS3Pattern: DatabaseValueConvertible {
     public var databaseValue: DatabaseValue {
         rawPattern.databaseValue
     }
-    
+
     public static func fromDatabaseValue(_ dbValue: DatabaseValue) -> FTS3Pattern? {
         String
             .fromDatabaseValue(dbValue)

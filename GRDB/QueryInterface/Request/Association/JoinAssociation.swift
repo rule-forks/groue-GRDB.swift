@@ -2,7 +2,7 @@
 /// tables or other common table expressions.
 public struct JoinAssociation<Origin, Destination> {
     public var _sqlAssociation: _SQLAssociation
-    
+
     /// Creates a `JoinAssociation` whose key is the table name of the relation.
     init(
         to relation: SQLRelation,

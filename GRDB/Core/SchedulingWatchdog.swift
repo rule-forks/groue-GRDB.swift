@@ -27,26 +27,26 @@ import Dispatch
 final class SchedulingWatchdog: @unchecked Sendable {
     // @unchecked Sendable because mutable `allowedDatabases` is only
     // accessed from the serial dispatch queue the instance is attached to.
-    
+
     private static let watchDogKey = DispatchSpecificKey<SchedulingWatchdog>()
-    
+
     /// The databases allowed in the current dispatch queue.
     ///
     /// MUST be accessed from the serial dispatch queue the instance is attached to.
     private(set) var allowedDatabases: [Database]
-    
+
     var databaseObservationBroker: DatabaseObservationBroker?
-    
+
     private init(allowedDatabase database: Database) {
         allowedDatabases = [database]
     }
-    
+
     static func allowDatabase(_ database: Database, onQueue queue: DispatchQueue) {
         precondition(queue.getSpecific(key: watchDogKey) == nil)
         let watchdog = SchedulingWatchdog(allowedDatabase: database)
         queue.setSpecific(key: watchDogKey, value: watchdog)
     }
-    
+
     /// Must be called from a DispatchQueue with an attached SchedulingWatchdog.
     static func inheritingAllowedDatabases<T>(
         _ allowedDatabases: [Database], execute body: () throws -> T
@@ -57,7 +57,7 @@ final class SchedulingWatchdog: @unchecked Sendable {
         defer { watchdog.allowedDatabases = backup }
         return try body()
     }
-    
+
     static func preconditionValidQueue(
         _ db: Database,
         _ message: @autoclosure() -> String = "Database was not used on the correct thread.",
@@ -66,17 +66,17 @@ final class SchedulingWatchdog: @unchecked Sendable {
     {
         GRDBPrecondition(allows(db), message(), file: file, line: line)
     }
-    
+
     /// Returns whether the database argument can be used in the current
     /// dispatch queue.
     static func allows(_ db: Database) -> Bool {
         current?.allows(db) ?? false
     }
-    
+
     func allows(_ db: Database) -> Bool {
         allowedDatabases.contains { $0 === db }
     }
-    
+
     /// When nil, no database is allowed in the current execution context.
     static var current: SchedulingWatchdog? {
         DispatchQueue.getSpecific(key: watchDogKey)

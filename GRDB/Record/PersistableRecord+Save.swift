@@ -21,13 +21,13 @@ extension PersistableRecord {
     throws
     {
         try willSave(db)
-        
+
         var saved: PersistenceSuccess?
         try aroundSave(db) {
             saved = try updateOrInsertWithCallbacks(db, onConflict: conflictResolution)
             return saved!
         }
-        
+
         guard let saved else {
             try persistenceCallbackMisuse("aroundSave")
         }
@@ -247,7 +247,7 @@ extension PersistableRecord {
             })
         return saved
     }
-    
+
     /// Executes an `UPDATE` or `INSERT` statement, with `RETURNING` clause
     /// if `selection` is not empty, and runs insertion or update callbacks.
     @inlinable // allow specialization so that empty callbacks are removed
@@ -272,7 +272,7 @@ extension PersistableRecord {
                 // No row was updated: fallback on insert.
             }
         }
-        
+
         // Insert
         let (inserted, returned) = try insertAndFetchWithCallbacks(
             db, onConflict: conflictResolution,

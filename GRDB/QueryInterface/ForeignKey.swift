@@ -75,7 +75,7 @@
 public struct ForeignKey: Equatable, Sendable {
     var originColumns: [String]
     var destinationColumns: [String]?
-    
+
     /// - parameter originColumns: The columns at the origin of the foreign key.
     /// - parameter destinationColumns: The columns at the destination of the
     /// foreign key. Use nil for the columns of the primary key.
@@ -83,7 +83,7 @@ public struct ForeignKey: Equatable, Sendable {
         self.originColumns = originColumns
         self.destinationColumns = destinationColumns
     }
-    
+
     /// - parameter originColumns: The columns at the origin of the foreign key.
     /// - parameter destinationColumns: The columns at the destination of the
     /// foreign key. Use nil for the columns of the primary key.

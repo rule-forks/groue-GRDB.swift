@@ -3,7 +3,7 @@ import SwiftUI
 /// The main navigation view.
 struct PlayersNavigationView: View {
     @Environment(\.appDatabase) var appDatabase
-    
+
     var body: some View {
         // This technique makes it possible to create an observable object
         // (PlayerListModel) from the SwiftUI environment.
@@ -14,17 +14,17 @@ struct PlayersNavigationView: View {
 private struct ContentView: View {
     /// The model for the player list.
     @State var model: PlayerListModel
-    
+
     /// Tracks the edit mode of the player list.
     @State var editMode = EditMode.inactive
-    
+
     /// Tracks the presentation of the player creation sheet.
     @State var presentsCreationSheet = false
-    
+
     init(appDatabase: AppDatabase) {
         _model = State(initialValue: PlayerListModel(appDatabase: appDatabase))
     }
-    
+
     var body: some View {
         NavigationStack {
             contentView
@@ -48,7 +48,7 @@ private struct ContentView: View {
             PlayerCreationSheet()
         }
     }
-    
+
     @ViewBuilder
     private var contentView: some View {
         if model.players.isEmpty {
@@ -66,7 +66,7 @@ private struct ContentView: View {
                 }
         }
     }
-    
+
     private var emptyPlayersView: some View {
         ContentUnavailableView {
             Label("The team is empty!", systemImage: "person.slash")
@@ -81,7 +81,7 @@ private struct ContentView: View {
         // the tornado.
         .navigationTitle("")
     }
-    
+
     @ToolbarContentBuilder
     private var bottomBarContent: some ToolbarContent {
         ToolbarItemGroup(placement: .bottomBar) {
@@ -92,7 +92,7 @@ private struct ContentView: View {
             tornadoButton
         }
     }
-    
+
     private var presentCreationSheetButton: some View {
         Button {
             stopEditing()
@@ -101,7 +101,7 @@ private struct ContentView: View {
             Image(systemName: "plus")
         }
     }
-    
+
     private var deleteAllButton: some View {
         Button {
             try? model.deleteAllPlayers()
@@ -109,7 +109,7 @@ private struct ContentView: View {
             Image(systemName: "trash")
         }
     }
-    
+
     private var refreshButton: some View {
         Button {
             Task {
@@ -120,7 +120,7 @@ private struct ContentView: View {
             Image(systemName: "arrow.clockwise")
         }
     }
-    
+
     private var tornadoButton: some View {
         Button {
             Task {
@@ -131,7 +131,7 @@ private struct ContentView: View {
             Image(systemName: "tornado")
         }
     }
-    
+
     private func stopEditing() {
         withAnimation {
             editMode = .inactive
@@ -141,7 +141,7 @@ private struct ContentView: View {
 
 private struct ToggleOrderingButton: View {
     @Binding var ordering: PlayerListModel.Ordering
-    
+
     var body: some View {
         switch ordering {
         case .byName:
@@ -150,6 +150,7 @@ private struct ToggleOrderingButton: View {
             } label: {
                 buttonLabel("Name", systemImage: "arrowtriangle.up.fill")
             }
+
         case .byScore:
             Button {
                 ordering = .byName
@@ -158,7 +159,7 @@ private struct ToggleOrderingButton: View {
             }
         }
     }
-    
+
     private func buttonLabel(_ title: LocalizedStringKey, systemImage: String) -> some View {
         HStack {
             Text(title)

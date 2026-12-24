@@ -14,15 +14,15 @@ struct SQLTableGenerator {
     var checkConstraints: [SQLExpression]
     var literalConstraints: [SQL]
     var indexGenerators: [SQLIndexGenerator]
-    
+
     struct KeyConstraint {
         var columns: [String]
         var conflictResolution: Database.ConflictResolution?
     }
-    
+
     func sql(_ db: Database) throws -> String {
         var statements: [String] = []
-        
+
         do {
             var chunks: [String] = []
             chunks.append("CREATE")
@@ -34,7 +34,7 @@ struct SQLTableGenerator {
                 chunks.append("IF NOT EXISTS")
             }
             chunks.append(name.quotedDatabaseIdentifier)
-            
+
             do {
                 var items: [String] = []
                 try items.append(contentsOf: columnGenerators.map {
@@ -51,7 +51,7 @@ struct SQLTableGenerator {
                     }
                     items.append(chunks.joined(separator: " "))
                 }
-                
+
                 for constraint in uniqueKeyConstraints {
                     var chunks: [String] = []
                     chunks.append("UNIQUE")
@@ -62,7 +62,7 @@ struct SQLTableGenerator {
                     }
                     items.append(chunks.joined(separator: " "))
                 }
-                
+
                 for constraint in foreignKeyConstraints {
                     var chunks: [String] = []
                     chunks.append("FOREIGN KEY")
@@ -103,21 +103,21 @@ struct SQLTableGenerator {
                     }
                     items.append(chunks.joined(separator: " "))
                 }
-                
+
                 for checkExpression in checkConstraints {
                     var chunks: [String] = []
                     try chunks.append("CHECK (\(checkExpression.quotedSQL(db)))")
                     items.append(chunks.joined(separator: " "))
                 }
-                
+
                 for literal in literalConstraints {
                     let context = SQLGenerationContext(db, argumentsSink: .literalValues)
                     try items.append(literal.sql(context))
                 }
-                
+
                 chunks.append("(\(items.joined(separator: ", ")))")
             }
-            
+
             var tableOptions: [String] = []
             
 #if GRDBCUSTOMSQLITE || SQLITE_HAS_CODEC
@@ -134,19 +134,19 @@ struct SQLTableGenerator {
             if options.contains(.withoutRowID) {
                 tableOptions.append("WITHOUT ROWID")
             }
-            
+
             if !tableOptions.isEmpty {
                 chunks.append(tableOptions.joined(separator: ", "))
             }
-            
+
             statements.append(chunks.joined(separator: " "))
         }
-        
+
         let indexStatements = try indexGenerators.map { try $0.sql(db) }
         statements.append(contentsOf: indexStatements)
         return statements.joined(separator: "; ")
     }
-    
+
     private struct ForeignKeyGenerator {
         var columnNames: [String]
         var columnGenerators: [SQLColumnGenerator]
@@ -159,7 +159,7 @@ extension SQLTableGenerator {
     init(_ db: Database, table: TableDefinition) throws {
         var indexOptions: IndexOptions = []
         if table.options.contains(.ifNotExists) { indexOptions.insert(.ifNotExists) }
-        
+
         func makeKeyConstraint(
             _ db: Database,
             constraint: TableDefinition.KeyConstraint,
@@ -183,7 +183,7 @@ extension SQLTableGenerator {
                 },
                 conflictResolution: constraint.conflictResolution)
         }
-        
+
         var forwardPrimaryKeyColumns: [SQLColumnDescriptor]?
         if let primaryKeyConstraint = table.primaryKeyConstraint {
             forwardPrimaryKeyColumns = try Self.forwardPrimaryKeyColumns(
@@ -204,7 +204,7 @@ extension SQLTableGenerator {
         var columnGenerators: [SQLColumnGenerator] = []
         var foreignKeyConstraints: [SQLForeignKeyConstraint] = []
         var indexGenerators: [SQLIndexGenerator] = []
-        
+
         for component in table.columnComponents {
             switch component {
             case let .columnDefinition(column):
@@ -231,7 +231,7 @@ extension SQLTableGenerator {
                 foreignKeyConstraints.append(constraint)
             }
         }
-        
+
         for columnGenerator in columnGenerators {
             if case let .columnDefinition(column) = columnGenerator,
                let index = column.indexDefinition(in: table.name, options: indexOptions)
@@ -239,7 +239,7 @@ extension SQLTableGenerator {
                 indexGenerators.append(SQLIndexGenerator(index: index))
             }
         }
-        
+
         try self.init(
             name: table.name,
             options: table.options,
@@ -256,7 +256,7 @@ extension SQLTableGenerator {
             literalConstraints: table.literalConstraints,
             indexGenerators: indexGenerators)
     }
-    
+
     private static func forwardPrimaryKeyColumns(
         _ db: Database,
         primaryKeyConstraint: TableDefinition.KeyConstraint,
@@ -278,6 +278,7 @@ extension SQLTableGenerator {
                     switch columnGenerator {
                     case let .columnDefinition(column):
                         forwardPrimaryKeyColumns.append(SQLColumnDescriptor(column))
+
                     case .columnLiteral:
                         // Unknown column name
                         return nil
@@ -289,7 +290,7 @@ extension SQLTableGenerator {
         }
         return forwardPrimaryKeyColumns
     }
-    
+
     private static func makeForeignKeyGenerator(
         _ db: Database,
         foreignKey: ForeignKeyDefinition,
@@ -299,10 +300,10 @@ extension SQLTableGenerator {
     throws -> ForeignKeyGenerator
     {
         let destinationPrimaryKey: SQLPrimaryKeyDescriptor
-        
+
         if let table = foreignKey.table {
             if let forwardPrimaryKey,
-               originTable.lowercased() == table.lowercased()
+                originTable.lowercased() == table.lowercased()
             {
                 // autoreference
                 destinationPrimaryKey = forwardPrimaryKey
@@ -311,7 +312,7 @@ extension SQLTableGenerator {
             }
         } else {
             if let forwardPrimaryKey,
-               originTable.singularized.lowercased() == foreignKey.name.singularized.lowercased()
+                originTable.singularized.lowercased() == foreignKey.name.singularized.lowercased()
             {
                 // autoreference
                 destinationPrimaryKey = forwardPrimaryKey
@@ -319,7 +320,7 @@ extension SQLTableGenerator {
                 destinationPrimaryKey = try foreignKey.primaryKey(db)
             }
         }
-        
+
         guard let primaryKeyColumns = destinationPrimaryKey.primaryKeyColumns else {
             // Destination table has an hidden rowID primary key
             let columnName = foreignKey.name + "Id"
@@ -334,8 +335,10 @@ extension SQLTableGenerator {
             switch foreignKey.indexing {
             case nil:
                 break
+
             case .index:
                 column.indexed()
+
             case .unique:
                 column.unique()
             }
@@ -345,7 +348,7 @@ extension SQLTableGenerator {
                 foreignKeyConstraint: nil,
                 indexGenerator: nil)
         }
-        
+
         assert(!primaryKeyColumns.isEmpty)
         let columnNames = primaryKeyColumns.map {
             foreignKey.name + $0.name.uppercasingFirstCharacter
@@ -389,7 +392,7 @@ extension SQLTableGenerator {
                 }
                 return SQLColumnGenerator.columnDefinition(column)
             }
-            
+
             let foreignKeyConstraint = SQLForeignKeyConstraint(
                 columns: columnNames,
                 destinationTable: destinationPrimaryKey.tableName,
@@ -402,6 +405,7 @@ extension SQLTableGenerator {
             switch foreignKey.indexing {
             case nil:
                 indexGenerator = nil
+
             case .index:
                 indexGenerator = SQLIndexGenerator(
                     name: Database.defaultIndexName(on: originTable, columns: columnNames),
@@ -417,7 +421,7 @@ extension SQLTableGenerator {
                     options: indexOptions.union([.unique]),
                     condition: nil)
             }
-            
+
             return ForeignKeyGenerator(
                 columnNames: columnNames,
                 columnGenerators: columnGenerators,
@@ -429,7 +433,7 @@ extension SQLTableGenerator {
 
 struct SQLColumnDescriptor {
     static let rowID = SQLColumnDescriptor(name: Column.rowID.name, type: .integer)
-    
+
     var name: String
     var type: Database.ColumnType?
 }
@@ -440,7 +444,7 @@ extension SQLColumnDescriptor {
             name: column.name,
             type: column.columnType)
     }
-    
+
     init(_ column: ColumnDefinition) {
         self.init(name: column.name, type: column.type)
     }
@@ -458,7 +462,7 @@ struct SQLForeignKeyConstraint {
 struct SQLPrimaryKeyDescriptor {
     /// The name of the forward-declared table
     var tableName: String
-    
+
     /// If nil, the primary key is the hidden rowID.
     var primaryKeyColumns: [SQLColumnDescriptor]?
 }

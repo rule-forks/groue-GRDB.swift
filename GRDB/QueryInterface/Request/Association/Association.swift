@@ -39,7 +39,7 @@ public protocol Association: DerivableRequest, Sendable {
     //
     //      Book.including(required: Book.author)  // compiles
     //      Fruit.including(required: Book.author) // does not compile
-    
+
     /// The record type at the origin of the association.
     ///
     /// In the ``BelongsToAssociation`` association below, it is `Book`:
@@ -51,9 +51,9 @@ public protocol Association: DerivableRequest, Sendable {
     /// }
     /// ```
     associatedtype OriginRowDecoder
-    
+
     var _sqlAssociation: _SQLAssociation { get set }
-    
+
     /// Returns an association with the given key.
     ///
     /// For example:
@@ -88,7 +88,7 @@ extension Association {
         try update(&result)
         return result
     }
-    
+
     /// Returns self with destination relation modified with the *update* function.
     fileprivate func withDestinationRelation(_ update: (inout SQLRelation) throws -> Void) rethrows -> Self {
         var result = self
@@ -103,25 +103,25 @@ extension Association {
             relation = relation._including(all: association)
         }
     }
-    
+
     public func _including(optional association: _SQLAssociation) -> Self {
         withDestinationRelation { relation in
             relation = relation._including(optional: association)
         }
     }
-    
+
     public func _including(required association: _SQLAssociation) -> Self {
         withDestinationRelation { relation in
             relation = relation._including(required: association)
         }
     }
-    
+
     public func _joining(optional association: _SQLAssociation) -> Self {
         withDestinationRelation { relation in
             relation = relation._joining(optional: association)
         }
     }
-    
+
     public func _joining(required association: _SQLAssociation) -> Self {
         withDestinationRelation { relation in
             relation = relation._joining(required: association)
@@ -155,7 +155,7 @@ extension Association {
     ///         let team: Team = row["custom"]
     ///     }
     var key: SQLAssociationKey { _sqlAssociation.destination.key }
-    
+
     /// Returns an association with the given key.
     public func forKey(_ codingKey: some CodingKey) -> Self {
         forKey(codingKey.stringValue)
@@ -182,7 +182,7 @@ extension Association {
             }
         }
     }
-    
+
     public func annotatedWhenConnected(
         with selection: @escaping @Sendable (Database) throws -> [any SQLSelectable]
     ) -> Self {
@@ -218,19 +218,19 @@ extension Association {
             }
         }
     }
-    
+
     public func reversed() -> Self {
         withDestinationRelation { relation in
             relation = relation.reversed()
         }
     }
-    
+
     public func unordered() -> Self {
         withDestinationRelation { relation in
             relation = relation.unordered()
         }
     }
-    
+
     public func withStableOrder() -> Self {
         withDestinationRelation { relation in
             relation = relation.withStableOrder()
@@ -256,7 +256,7 @@ extension Association {
             }
         }
     }
-    
+
     public func havingWhenConnected(
         _ predicate: @escaping @Sendable (Database) throws -> any SQLExpressible
     ) -> Self {
@@ -275,7 +275,7 @@ extension Association {
             relation.isDistinct = true
         }
     }
-    
+
     public func with<RowDecoder>(_ cte: CommonTableExpression<RowDecoder>) -> Self {
         withDestinationRelation { relation in
             relation.ctes[cte.tableName] = cte.cte

@@ -70,7 +70,7 @@ public protocol SelectionRequest {
     func selectWhenConnected(
         _ selection: @escaping @Sendable (Database) throws -> [any SQLSelectable]
     ) -> Self
-    
+
     /// Appends result columns to the selected columns.
     ///
     /// The `selection` parameter is a closure that accepts a database
@@ -116,7 +116,7 @@ extension SelectionRequest {
         let selection = selection.map(\.sqlSelection)
         return selectWhenConnected { _ in selection }
     }
-    
+
     /// Defines the result columns.
     ///
     /// For example:
@@ -137,7 +137,7 @@ extension SelectionRequest {
     public func select(_ selection: any SQLSelectable...) -> Self {
         select(selection)
     }
-    
+
     /// Defines the result columns with an SQL string.
     ///
     /// For example:
@@ -164,7 +164,7 @@ extension SelectionRequest {
     public func select(sql: String, arguments: StatementArguments = StatementArguments()) -> Self {
         select(SQL(sql: sql, arguments: arguments))
     }
-    
+
     /// Defines the result columns with an ``SQL`` literal.
     ///
     /// ``SQL`` literals allow you to safely embed raw values in your SQL,
@@ -189,7 +189,7 @@ extension SelectionRequest {
         // NOT TESTED
         select(sqlLiteral)
     }
-    
+
     /// Appends result columns to the selected columns.
     ///
     /// For example:
@@ -203,7 +203,7 @@ extension SelectionRequest {
         let selection = selection.map(\.sqlSelection)
         return annotatedWhenConnected(with: { _ in selection })
     }
-    
+
     /// Appends result columns to the selected columns.
     ///
     /// For example:
@@ -220,7 +220,7 @@ extension SelectionRequest {
 
 extension SelectionRequest where Self: TypedRequest, Self.RowDecoder: TableRecord {
     public typealias DatabaseComponents = RowDecoder.DatabaseComponents
-    
+
     /// Defines the result column.
     ///
     /// For example:
@@ -280,7 +280,7 @@ extension SelectionRequest where Self: TypedRequest, Self.RowDecoder: TableRecor
     ) rethrows -> Self {
         try select(selection(Self.RowDecoder.databaseComponents))
     }
-    
+
     /// Appends a result column to the selected columns.
     ///
     /// For example:
@@ -399,7 +399,7 @@ extension FilteredRequest {
         let predicate = predicate.sqlExpression
         return filterWhenConnected { _ in predicate }
     }
-    
+
     /// Filters the fetched rows with an SQL string.
     ///
     /// For example:
@@ -412,7 +412,7 @@ extension FilteredRequest {
     public func filter(sql: String, arguments: StatementArguments = StatementArguments()) -> Self {
         filter(SQL(sql: sql, arguments: arguments))
     }
-    
+
     /// Filters the fetched rows with an ``SQL`` literal.
     ///
     /// ``SQL`` literals allow you to safely embed raw values in your SQL,
@@ -427,23 +427,23 @@ extension FilteredRequest {
         // NOT TESTED
         filter(sqlLiteral)
     }
-    
+
     /// Returns an empty request that fetches no row.
     public func none() -> Self {
         filterWhenConnected { _ in false }
     }
-  
-  /// Returns `self`: a request that fetches all rows from this request.
-  ///
-  /// This method, which does nothing, exists in order to match ``none()``.
-  public func all() -> Self {
-      self
-  }
+
+    /// Returns `self`: a request that fetches all rows from this request.
+    ///
+    /// This method, which does nothing, exists in order to match ``none()``.
+    public func all() -> Self {
+        self
+    }
 }
 
 extension FilteredRequest where Self: TypedRequest, Self.RowDecoder: TableRecord {
     public typealias DatabaseComponents = RowDecoder.DatabaseComponents
-    
+
     // Accept SQLSpecificExpressible instead of SQLExpressible, so that we
     // prevent the `Player.filter { 42 }` misuse.
     // See https://github.com/groue/GRDB.swift/pull/864
@@ -485,7 +485,7 @@ extension FilteredRequest where Self: TypedRequest, Self.RowDecoder: TableRecord
 /// - ``TableAlias``
 ///
 /// ### The WHERE Clause
-/// 
+///
 /// - ``filter(id:)``
 /// - ``filter(ids:)``
 /// - ``filter(key:)-1p9sq``
@@ -511,7 +511,7 @@ extension FilteredRequest where Self: TypedRequest, Self.RowDecoder: TableRecord
 public protocol TableRequest {
     /// The name of the database table
     var databaseTableName: String { get }
-    
+
     /// Returns a request that can be referred to with the provided alias.
     func _aliased(_ alias: TableAliasBase) -> Self
 }
@@ -576,7 +576,7 @@ extension TableRequest where Self: TypedRequest {
     public func aliased(_ alias: TableAlias<Void>) -> Self {
         self._aliased(alias)
     }
-    
+
     /// Returns a request that can be referred to with the provided
     /// record alias.
     ///
@@ -647,7 +647,7 @@ extension TableRequest where Self: TypedRequest {
 }
 
 extension TableRequest where Self: FilteredRequest, Self: TypedRequest {
-    
+
     /// Filters by primary key.
     ///
     /// All single-column primary keys are supported:
@@ -667,7 +667,7 @@ extension TableRequest where Self: FilteredRequest, Self: TypedRequest {
         }
         return filter(keys: [key])
     }
-    
+
     /// Filters by primary key.
     ///
     /// All single-column primary keys are supported:
@@ -697,7 +697,7 @@ extension TableRequest where Self: FilteredRequest, Self: TypedRequest {
                     // Don't hit the database
                     return none()
                 }
-                
+
                 return filterWhenConnected(keys: { [databaseTableName] db in
                     let column = try db.filteringPrimaryKeyColumn(databaseTableName)
                     let strategy = recordType.databaseDataEncodingStrategy(for: column)
@@ -710,7 +710,7 @@ extension TableRequest where Self: FilteredRequest, Self: TypedRequest {
                     // Don't hit the database
                     return none()
                 }
-                
+
                 return filterWhenConnected(keys: { [databaseTableName] db in
                     let column = try db.filteringPrimaryKeyColumn(databaseTableName)
                     let strategy = recordType.databaseDateEncodingStrategy(for: column)
@@ -723,7 +723,7 @@ extension TableRequest where Self: FilteredRequest, Self: TypedRequest {
                     // Don't hit the database
                     return none()
                 }
-                
+
                 return filterWhenConnected(keys: { [databaseTableName] db in
                     let column = try db.filteringPrimaryKeyColumn(databaseTableName)
                     let strategy = recordType.databaseUUIDEncodingStrategy(for: column)
@@ -732,7 +732,7 @@ extension TableRequest where Self: FilteredRequest, Self: TypedRequest {
                 })
             }
         }
-        
+
         let expressions = keys.map { $0.sqlExpression }
         if expressions.isEmpty {
             // Don't hit the database
@@ -740,7 +740,7 @@ extension TableRequest where Self: FilteredRequest, Self: TypedRequest {
         }
         return filterWhenConnected(keys: { _ in expressions })
     }
-    
+
     /// Creates a request filtered by primary key.
     ///
     ///     // SELECT * FROM player WHERE ... id IN (1, 2, 3)
@@ -757,7 +757,7 @@ extension TableRequest where Self: FilteredRequest, Self: TypedRequest {
             return SQLCollection.array(expressions).contains(Column(column).sqlExpression)
         }
     }
-    
+
     /// Filters by primary or unique key.
     ///
     /// For example:
@@ -786,7 +786,7 @@ extension TableRequest where Self: FilteredRequest, Self: TypedRequest {
         }
         return filter(keys: [key])
     }
-    
+
     /// Filters by primary or unique key.
     ///
     /// For example:
@@ -812,12 +812,12 @@ extension TableRequest where Self: FilteredRequest, Self: TypedRequest {
         if keys.isEmpty {
             return none()
         }
-        
+
         // Turn key values into sendable DatabaseValue
         let keys = keys.map { key in
             key.mapValues { $0?.databaseValue ?? .null }
         }
-        
+
         let databaseTableName = self.databaseTableName
         return filterWhenConnected { db in
             try keys
@@ -838,7 +838,7 @@ extension TableRequest where Self: FilteredRequest, Self: TypedRequest {
                                 """)
                         }
                     }
-                    
+
                     let lowercaseColumns = columns.map { $0.lowercased() }
                     return key
                         // Preserve ordering of columns in the unique index
@@ -885,7 +885,7 @@ where Self: FilteredRequest,
     public func filter(id: RowDecoder.ID) -> Self {
         filter(key: id)
     }
-    
+
     /// Filters by primary key.
     ///
     /// All single-column primary keys are supported:
@@ -1017,7 +1017,7 @@ public protocol AggregatingRequest {
     func groupWhenConnected(
         _ expressions: @escaping @Sendable (Database) throws -> [any SQLExpressible]
     ) -> Self
-    
+
     /// Filters the aggregated groups with a boolean SQL expression.
     ///
     /// The `predicate` parameter is a closure that accepts a database
@@ -1066,7 +1066,7 @@ extension AggregatingRequest {
         let expressions = expressions.map(\.sqlExpression)
         return groupWhenConnected { _ in expressions }
     }
-    
+
     /// Returns an aggregate request grouped on the given SQL expressions.
     ///
     /// For example:
@@ -1086,7 +1086,7 @@ extension AggregatingRequest {
     public func group(_ expressions: any SQLExpressible...) -> Self {
         group(expressions)
     }
-    
+
     /// Returns an aggregate request grouped on an SQL string.
     ///
     /// For example:
@@ -1104,7 +1104,7 @@ extension AggregatingRequest {
     public func group(sql: String, arguments: StatementArguments = StatementArguments()) -> Self {
         group(SQL(sql: sql, arguments: arguments))
     }
-    
+
     /// Returns an aggregate request grouped on an ``SQL`` literal.
     ///
     /// For example:
@@ -1123,7 +1123,7 @@ extension AggregatingRequest {
         // NOT TESTED
         group(sqlLiteral)
     }
-    
+
     /// Filters the aggregated groups with a boolean SQL expression.
     ///
     /// For example:
@@ -1142,7 +1142,7 @@ extension AggregatingRequest {
         let predicate = predicate.sqlExpression
         return havingWhenConnected { _ in predicate }
     }
-    
+
     /// Filters the aggregated groups with an SQL string.
     ///
     /// For example:
@@ -1160,7 +1160,7 @@ extension AggregatingRequest {
     public func having(sql: String, arguments: StatementArguments = StatementArguments()) -> Self {
         having(SQL(sql: sql, arguments: arguments))
     }
-    
+
     /// Filters the aggregated groups with an ``SQL`` literal.
     ///
     /// For example:
@@ -1183,7 +1183,7 @@ extension AggregatingRequest {
 
 extension AggregatingRequest where Self: TypedRequest, Self.RowDecoder: TableRecord {
     public typealias DatabaseComponents = RowDecoder.DatabaseComponents
-    
+
     /// Returns an aggregate request grouped on the given SQL expression.
     ///
     /// For example:
@@ -1210,14 +1210,14 @@ extension AggregatingRequest where Self: TypedRequest, Self.RowDecoder: TableRec
     ) rethrows -> Self {
         try group(expression(Self.RowDecoder.databaseComponents))
     }
-    
+
     /// Returns an aggregate request grouped on the given SQL expressions.
     public func group(
         _ expressions: (DatabaseComponents) throws -> [any SQLExpressible]
     ) rethrows -> Self {
         try group(expressions(Self.RowDecoder.databaseComponents))
     }
-    
+
     /// Filters the aggregated groups with a boolean SQL expression.
     ///
     /// For example:
@@ -1300,7 +1300,7 @@ public protocol OrderedRequest {
     func orderWhenConnected(
         _ orderings: @escaping @Sendable (Database) throws -> [any SQLOrderingTerm]
     ) -> Self
-    
+
     /// Returns a request with reversed ordering.
     ///
     /// For example:
@@ -1325,7 +1325,7 @@ public protocol OrderedRequest {
     /// let request = Player.all().reversed()
     /// ```
     func reversed() -> Self
-    
+
     /// Returns a request without any ordering.
     ///
     /// ```swift
@@ -1341,7 +1341,7 @@ public protocol OrderedRequest {
     ///     .unordered()
     /// ```
     func unordered() -> Self
-    
+
     /// Returns a request with a stable order.
     ///
     /// The returned request resolves ordering ambiguities and always returns
@@ -1374,7 +1374,7 @@ extension OrderedRequest {
         let orderings = orderings.map(\.sqlOrdering)
         return orderWhenConnected { _ in orderings }
     }
-    
+
     /// Sorts the fetched rows according to the given SQL ordering terms.
     ///
     /// For example:
@@ -1397,7 +1397,7 @@ extension OrderedRequest {
         let orderings = orderings.map(\.sqlOrdering)
         return orderWhenConnected { _ in orderings }
     }
-    
+
     /// Sorts the fetched rows according to the given SQL string.
     ///
     /// For example:
@@ -1412,7 +1412,7 @@ extension OrderedRequest {
     public func order(sql: String, arguments: StatementArguments = StatementArguments()) -> Self {
         order(SQL(sql: sql, arguments: arguments))
     }
-    
+
     /// Sorts the fetched rows according to the given ``SQL`` literal.
     ///
     /// For example:
@@ -1432,7 +1432,7 @@ extension OrderedRequest {
 
 extension OrderedRequest where Self: TypedRequest, Self.RowDecoder: TableRecord {
     public typealias DatabaseComponents = RowDecoder.DatabaseComponents
-    
+
     /// Sorts the fetched rows according to the given SQL ordering term.
     ///
     /// For example:
@@ -1465,7 +1465,7 @@ extension OrderedRequest where Self: TypedRequest, Self.RowDecoder: TableRecord 
     ) rethrows -> Self {
         try order(ordering(Self.RowDecoder.databaseComponents))
     }
-    
+
     /// Sorts the fetched rows according to the given SQL ordering terms.
     ///
     /// For example:
@@ -1528,22 +1528,22 @@ extension OrderedRequest where Self: TypedRequest, Self.RowDecoder: TableRecord 
 public protocol JoinableRequest<RowDecoder>: TypedRequest {
     /// Creates a request that prefetches an association.
     func _including(all association: _SQLAssociation) -> Self
-    
+
     /// Creates a request that includes an association. The columns of the
     /// associated record are selected. The returned request does not
     /// require that the associated database table contains a matching row.
     func _including(optional association: _SQLAssociation) -> Self
-    
+
     /// Creates a request that includes an association. The columns of the
     /// associated record are selected. The returned request requires
     /// that the associated database table contains a matching row.
     func _including(required association: _SQLAssociation) -> Self
-    
+
     /// Creates a request that joins an association. The columns of the
     /// associated record are not selected. The returned request does not
     /// require that the associated database table contains a matching row.
     func _joining(optional association: _SQLAssociation) -> Self
-    
+
     /// Creates a request that joins an association. The columns of the
     /// associated record are not selected. The returned request requires
     /// that the associated database table contains a matching row.
@@ -1575,7 +1575,7 @@ extension JoinableRequest {
     public func including<A: AssociationToMany>(all association: A) -> Self where A.OriginRowDecoder == RowDecoder {
         _including(all: association._sqlAssociation)
     }
-    
+
     /// Returns a request that fetches the optional record associated with each
     /// record of this request.
     ///
@@ -1600,7 +1600,7 @@ extension JoinableRequest {
     public func including<A: Association>(optional association: A) -> Self where A.OriginRowDecoder == RowDecoder {
         _including(optional: association._sqlAssociation)
     }
-    
+
     /// Returns a request that fetches the record associated with each record in
     /// this request. Records that do not have an associated record
     /// are discarded.
@@ -1626,13 +1626,13 @@ extension JoinableRequest {
     public func including<A: Association>(required association: A) -> Self where A.OriginRowDecoder == RowDecoder {
         _including(required: association._sqlAssociation)
     }
-    
+
     /// Returns a request that joins each record of this request to its
     /// optional associated record.
     public func joining<A: Association>(optional association: A) -> Self where A.OriginRowDecoder == RowDecoder {
         _joining(optional: association._sqlAssociation)
     }
-    
+
     /// Returns a request that joins each record of this request to its
     /// associated record. Records that do not have an associated record
     /// are discarded.
@@ -1722,7 +1722,7 @@ extension JoinableRequest where Self: SelectionRequest {
                 }
             })
     }
-    
+
     /// Appends the columns of the associated record to the selected columns.
     /// Records that do not have an associated record are discarded.
     ///
@@ -1899,8 +1899,8 @@ extension JoinableRequest where Self: SelectionRequest {
 /// - ``SelectionRequest/select(_:)-30yzl``
 /// - ``SelectionRequest/select(_:)-7e2y5``
 public protocol DerivableRequest<RowDecoder>: AggregatingRequest, FilteredRequest,
-                                              JoinableRequest, OrderedRequest,
-                                              SelectionRequest, TableRequest
+    JoinableRequest, OrderedRequest,
+    SelectionRequest, TableRequest
 {
     /// Returns a request which returns distinct rows.
     ///
@@ -1920,7 +1920,7 @@ public protocol DerivableRequest<RowDecoder>: AggregatingRequest, FilteredReques
     /// let request = Player.select(\.name).distinct()
     /// ```
     func distinct() -> Self
-    
+
     /// Embeds a common table expression.
     ///
     /// If a common table expression with the same table name had already been
@@ -1990,7 +1990,7 @@ extension DerivableRequest {
             return request.annotated(with: expression)
         }
     }
-    
+
     /// Appends association aggregates to the selected columns.
     ///
     /// For example:
@@ -2018,7 +2018,7 @@ extension DerivableRequest {
     public func annotated(with aggregates: AssociationAggregate<RowDecoder>...) -> Self {
         annotated(with: aggregates)
     }
-    
+
     /// Appends association aggregates to the selected columns.
     ///
     /// For example:
@@ -2048,7 +2048,7 @@ extension DerivableRequest {
             request.annotated(with: aggregate)
         }
     }
-    
+
     /// Filters the fetched records with an association aggregate.
     ///
     /// For example:

@@ -53,22 +53,22 @@ public struct _SQLAssociation: Sendable {
     // All steps, from pivot to destination. Never empty.
     private(set) var steps: [SQLAssociationStep]
     var keyPath: [String] { steps.map(\.keyName) }
-    
+
     var destination: SQLAssociationStep {
         get { steps[steps.count - 1] }
         set { steps[steps.count - 1] = newValue }
     }
-    
+
     var pivot: SQLAssociationStep {
         get { steps[0] }
         set { steps[0] = newValue }
     }
-    
+
     init(steps: [SQLAssociationStep]) {
         assert(!steps.isEmpty)
         self.steps = steps
     }
-    
+
     init(
         key: SQLAssociationKey,
         condition: SQLAssociationCondition,
@@ -82,19 +82,19 @@ public struct _SQLAssociation: Sendable {
             cardinality: cardinality)
         self.init(steps: [step])
     }
-    
+
     /// Changes the destination key
     func forDestinationKey(_ key: SQLAssociationKey) -> Self {
         with {
             $0.destination.key = key
         }
     }
-    
+
     /// Returns a new association
     func through(_ other: _SQLAssociation) -> Self {
         _SQLAssociation(steps: other.steps + steps)
     }
-    
+
     /// Returns the destination of the association, reversing the association
     /// up to the pivot.
     ///
@@ -104,7 +104,7 @@ public struct _SQLAssociation: Sendable {
         if steps.count == 1 {
             return destination.relation
         }
-        
+
         // This is an indirect join from origin to destination, through
         // some intermediate steps:
         //
@@ -124,12 +124,12 @@ public struct _SQLAssociation: Sendable {
                 let relation = step.relation
                     .selectOnly([])
                     .removingPrefetchedAssociations()
-                
+
                 // Don't interfere with user-defined keys that could be added later
                 let key = step.key.with {
                     $0.baseName = "grdb_\($0.baseName)"
                 }
-                
+
                 return SQLAssociationStep(
                     key: key,
                     condition: nextStep.condition.reversed(to: step.relation.source.tableName),
@@ -149,18 +149,19 @@ struct SQLAssociationStep: Refinable {
     var condition: SQLAssociationCondition
     var relation: SQLRelation
     var cardinality: SQLAssociationCardinality
-    
+
     var keyName: String { key.name(singular: cardinality.isSingular) }
 }
 
 enum SQLAssociationCardinality {
     case toOne
     case toMany
-    
+
     var isSingular: Bool {
         switch self {
         case .toOne:
             return true
+
         case .toMany:
             return false
         }
@@ -228,7 +229,7 @@ enum SQLAssociationKey: Refinable {
     ///     let row = try Row.fetchOne(db, request)!
     ///     row.scopes["author"]  // singularized "authors" table name
     case inflected(String)
-    
+
     /// A key that is inflected in plural contexts, but strictly honors
     /// the user-provided name in singular contexts.
     ///
@@ -242,15 +243,15 @@ enum SQLAssociationKey: Refinable {
     ///     let row = try Row.fetchOne(db, request)!
     ///     row.scopes["demographics"]  // not singularized
     case fixedSingular(String)
-    
+
     /// A key that is inflected in singular contexts, but strictly honors
     /// the user-provided name in plural contexts.
     /// See .inflected and .fixedSingular for some context.
     case fixedPlural(String)
-    
+
     /// A key that is never inflected.
     case fixed(String)
-    
+
     var baseName: String {
         get {
             switch self {
@@ -265,16 +266,19 @@ enum SQLAssociationKey: Refinable {
             switch self {
             case .inflected:
                 self = .inflected(newValue)
+
             case .fixedSingular:
                 self = .fixedSingular(newValue)
+
             case .fixedPlural:
                 self = .fixedPlural(newValue)
+
             case .fixed:
                 self = .fixed(newValue)
             }
         }
     }
-    
+
     func name(singular: Bool) -> String {
         if singular {
             return singularizedName
@@ -282,28 +286,34 @@ enum SQLAssociationKey: Refinable {
             return pluralizedName
         }
     }
-    
+
     var pluralizedName: String {
         switch self {
         case .inflected(let name):
             return name.pluralized
+
         case .fixedSingular(let name):
             return name.pluralized
+
         case .fixedPlural(let name):
             return name
+
         case .fixed(let name):
             return name
         }
     }
-    
+
     var singularizedName: String {
         switch self {
         case .inflected(let name):
             return name.singularized
+
         case .fixedSingular(let name):
             return name
+
         case .fixedPlural(let name):
             return name.singularized
+
         case .fixed(let name):
             return name
         }

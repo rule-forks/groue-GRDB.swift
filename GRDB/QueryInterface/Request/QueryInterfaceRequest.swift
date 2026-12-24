@@ -105,11 +105,11 @@ extension QueryInterfaceRequest: FetchRequest {
     public var sqlSubquery: SQLSubquery {
         .relation(relation)
     }
-    
+
     public func fetchCount(_ db: Database) throws -> Int {
         try relation.fetchCount(db)
     }
-    
+
     public func makePreparedRequest(
         _ db: Database,
         forSingleResult singleResult: Bool = false)
@@ -146,7 +146,7 @@ extension QueryInterfaceRequest: SelectionRequest {
             }
         }
     }
-    
+
     /// Defines the result columns, and defines the type of decoded rows.
     ///
     /// For example:
@@ -175,7 +175,7 @@ extension QueryInterfaceRequest: SelectionRequest {
     {
         select(selection).asRequest(of: T.self)
     }
-    
+
     /// Defines the result columns, and defines the type of decoded rows.
     ///
     /// For example:
@@ -204,7 +204,7 @@ extension QueryInterfaceRequest: SelectionRequest {
     {
         select(selection, as: type)
     }
-    
+
     /// Defines the result columns, and defines the type of decoded rows.
     ///
     /// For example:
@@ -235,7 +235,7 @@ extension QueryInterfaceRequest: SelectionRequest {
     {
         try select(selection).asRequest(of: T.self)
     }
-    
+
     /// Defines the result columns with an SQL string, and defines the type of
     /// decoded rows.
     ///
@@ -263,7 +263,7 @@ extension QueryInterfaceRequest: SelectionRequest {
     {
         select(SQL(sql: sql, arguments: arguments), as: type)
     }
-    
+
     /// Defines the result columns with an ``SQL`` literal, and defines the type
     /// of decoded rows.
     ///
@@ -286,7 +286,7 @@ extension QueryInterfaceRequest: SelectionRequest {
     {
         select(sqlLiteral, as: type)
     }
-    
+
     /// Returns a request that selects the primary key.
     ///
     /// All primary keys are supported:
@@ -330,7 +330,7 @@ extension QueryInterfaceRequest: SelectionRequest {
         }
         .asRequest(of: PrimaryKey.self)
     }
-    
+
     /// Returns a request that selects the primary key.
     ///
     /// For example:
@@ -363,7 +363,7 @@ extension QueryInterfaceRequest: SelectionRequest {
     where RowDecoder: Identifiable
     {
         let databaseTableName = self.databaseTableName
-        
+
         return selectWhenConnected { db in
             let primaryKey = try db.primaryKey(databaseTableName)
             GRDBPrecondition(
@@ -372,7 +372,7 @@ extension QueryInterfaceRequest: SelectionRequest {
             return [Column(primaryKey.columns[0])]
         }.asRequest(of: RowDecoder.ID.self)
     }
-    
+
     public func annotatedWhenConnected(
         with selection: @escaping @Sendable (Database) throws -> [any SQLSelectable])
     -> Self
@@ -409,7 +409,7 @@ extension QueryInterfaceRequest: OrderedRequest {
             }
         }
     }
-    
+
     /// Creates a request that reverses applied orderings.
     ///
     /// For example:
@@ -438,7 +438,7 @@ extension QueryInterfaceRequest: OrderedRequest {
             $0.relation = $0.relation.reversed()
         }
     }
-    
+
     /// Creates a request without any ordering.
     ///
     /// ```swift
@@ -458,7 +458,7 @@ extension QueryInterfaceRequest: OrderedRequest {
             $0.relation = $0.relation.unordered()
         }
     }
-    
+
     public func withStableOrder() -> QueryInterfaceRequest<RowDecoder> {
         with {
             $0.relation = $0.relation.withStableOrder()
@@ -477,7 +477,7 @@ extension QueryInterfaceRequest: AggregatingRequest {
             }
         }
     }
-    
+
     public func havingWhenConnected(
         _ predicate: @escaping @Sendable (Database) throws -> any SQLExpressible)
     -> Self
@@ -496,25 +496,25 @@ extension QueryInterfaceRequest: JoinableRequest {
             $0.relation = $0.relation._including(all: association)
         }
     }
-    
+
     public func _including(optional association: _SQLAssociation) -> Self {
         with {
             $0.relation = $0.relation._including(optional: association)
         }
     }
-    
+
     public func _including(required association: _SQLAssociation) -> Self {
         with {
             $0.relation = $0.relation._including(required: association)
         }
     }
-    
+
     public func _joining(optional association: _SQLAssociation) -> Self {
         with {
             $0.relation = $0.relation._joining(optional: association)
         }
     }
-    
+
     public func _joining(required association: _SQLAssociation) -> Self {
         with {
             $0.relation = $0.relation._joining(required: association)
@@ -526,7 +526,7 @@ extension QueryInterfaceRequest: TableRequest {
     public var databaseTableName: String {
         relation.source.tableName
     }
-    
+
     public func _aliased(_ alias: TableAliasBase) -> Self {
         with {
             $0.relation = $0.relation.aliased(alias)
@@ -540,7 +540,7 @@ extension QueryInterfaceRequest: DerivableRequest {
             $0.relation.isDistinct = true
         }
     }
-    
+
     /// Returns a limited request.
     ///
     /// The returned request fetches `limit` rows, starting at `offset`. For
@@ -560,7 +560,7 @@ extension QueryInterfaceRequest: DerivableRequest {
             $0.relation.limit = SQLLimit(limit: limit, offset: offset)
         }
     }
-    
+
     public func with<T>(_ cte: CommonTableExpression<T>) -> Self {
         with {
             $0.relation.ctes[cte.tableName] = cte.cte
@@ -1036,7 +1036,7 @@ extension QueryInterfaceRequest {
             return .abort
         }
     }
-    
+
     /// Updates matching rows, and returns the number of updated rows.
     ///
     /// For example:
@@ -1070,7 +1070,7 @@ extension QueryInterfaceRequest {
     {
         try updateAll(db, onConflict: conflictResolution, [assignment(RowDecoder.databaseComponents)])
     }
-    
+
     /// Updates matching rows, and returns the number of updated rows.
     ///
     /// For example:
@@ -1105,7 +1105,7 @@ extension QueryInterfaceRequest {
     {
         try updateAll(db, onConflict: conflictResolution, assignments(RowDecoder.databaseComponents))
     }
-    
+
     /// Updates matching rows, and returns the number of updated rows.
     ///
     /// For example:
@@ -1144,7 +1144,7 @@ extension QueryInterfaceRequest {
         }
         return changesCount
     }
-    
+
     /// Updates matching rows, and returns the number of updated rows.
     ///
     /// For example:
@@ -1856,15 +1856,15 @@ extension QueryInterfaceRequest {
 /// ```
 public struct ColumnAssignment {
     var columnName: String
-    
+
     /// If nil, this is a "don't assign" assignment.
     var value: SQLExpression?
-    
+
     init(columnName: String, value: SQLExpression? = nil) {
         self.columnName = columnName
         self.value = value
     }
-    
+
     /// If nil, there's nothing to assign to.
     func sql(_ context: SQLGenerationContext) throws -> String? {
         guard let value else { return nil }
@@ -1876,10 +1876,10 @@ public struct ColumnAssignment {
 public struct UpsertUpdateStrategy: OptionSet, Sendable {
     public let rawValue: Int
     public init(rawValue: Int) { self.rawValue = rawValue }
-    
+
     /// Only the specified columns are updated in the existing row.
     public static let noColumnUnlessSpecified = Self([])
-    
+
     /// All columns are updated in the existing row, unless specified otherwise.
     public static let allColumns = Self(rawValue: 1 << 0)
 }
@@ -1919,7 +1919,7 @@ extension ColumnExpression {
     public func set(to value: (any SQLExpressible)?) -> ColumnAssignment {
         ColumnAssignment(columnName: name, value: value?.sqlExpression ?? .null)
     }
-    
+
     /// An assignment that does not modify this column.
     public var noOverwrite: ColumnAssignment {
         ColumnAssignment(columnName: name, value: nil)
@@ -1953,7 +1953,7 @@ extension ColumnExpression {
     public static func += (column: Self, value: some SQLExpressible) -> ColumnAssignment {
         column.set(to: column + value)
     }
-    
+
     /// Creates an assignment that subtracts an SQL expression.
     ///
     /// For example:
@@ -1980,7 +1980,7 @@ extension ColumnExpression {
     public static func -= (column: Self, value: some SQLExpressible) -> ColumnAssignment {
         column.set(to: column - value)
     }
-    
+
     /// Creates an assignment that multiplies by an SQL expression.
     ///
     /// For example:
@@ -2007,7 +2007,7 @@ extension ColumnExpression {
     public static func *= (column: Self, value: some SQLExpressible) -> ColumnAssignment {
         column.set(to: column * value)
     }
-    
+
     /// Creates an assignment that divides by an SQL expression.
     ///
     /// For example:
@@ -2034,7 +2034,7 @@ extension ColumnExpression {
     public static func /= (column: Self, value: some SQLExpressible) -> ColumnAssignment {
         column.set(to: column / value)
     }
-    
+
     /// Creates an assignment that applies a bitwise and.
     ///
     /// For example:
@@ -2061,7 +2061,7 @@ extension ColumnExpression {
     public static func &= (column: Self, value: some SQLExpressible) -> ColumnAssignment {
         column.set(to: column & value)
     }
-    
+
     /// Creates an assignment that applies a bitwise or.
     ///
     /// For example:
@@ -2088,7 +2088,7 @@ extension ColumnExpression {
     public static func |= (column: Self, value: some SQLExpressible) -> ColumnAssignment {
         column.set(to: column | value)
     }
-    
+
     /// Creates an assignment that applies a bitwise left shift.
     ///
     /// For example:
@@ -2115,7 +2115,7 @@ extension ColumnExpression {
     public static func <<= (column: Self, value: some SQLExpressible) -> ColumnAssignment {
         column.set(to: column << value)
     }
-    
+
     /// Creates an assignment that applies a bitwise right shift.
     ///
     /// For example:
@@ -2166,7 +2166,7 @@ private func prefetch(
         // No rows -> no prefetch
         return
     }
-    
+
     for association in associations {
         switch association.pivot.condition {
         case .expression:
@@ -2179,7 +2179,7 @@ private func prefetch(
             let pivotMapping = try pivotForeignKey.joinMapping(db, from: originTable)
             let pivotColumns = pivotMapping.map(\.right)
             let leftColumns = pivotMapping.map(\.left)
-            
+
             // We want to avoid the "Expression tree is too large" SQLite error
             // when the foreign key contains several columns, and there are many
             // base rows that overflow SQLITE_LIMIT_EXPR_DEPTH:
@@ -2199,7 +2199,7 @@ private func prefetch(
             //      SELECT * FROM child
             //      WHERE (a, b) IN grdb_base
             let usesCommonTableExpression = pivotMapping.count > 1
-            
+
             let prefetchRequest: QueryInterfaceRequest<Row>
             if usesCommonTableExpression {
                 // HasMany: Author.including(all: Author.books)
@@ -2228,7 +2228,7 @@ private func prefetch(
                     request: SQLSubquery.relation(originRelation))
                 let pivotRowValue = SQLExpression.rowValue(pivotColumns.map(SQLExpression.column))!
                 let pivotFilter = originCTE.contains(pivotRowValue)
-                
+
                 prefetchRequest = makePrefetchRequest(
                     for: association,
                     filteringPivotWith: pivotFilter,
@@ -2248,13 +2248,13 @@ private func prefetch(
                 //      JOIN passport ON passport.countryCode = country.code
                 //                    AND passport.citizenId IN (1, 2, 3)
                 let pivotFilter = pivotMapping.joinExpression(leftRows: originRows)
-                
+
                 prefetchRequest = makePrefetchRequest(
                     for: association,
                     filteringPivotWith: pivotFilter,
                     annotatedWith: pivotColumns)
             }
-            
+
             if let willExecuteSupplementaryRequest {
                 // Support for `Database.dumpRequest`
                 try willExecuteSupplementaryRequest(.init(prefetchRequest), association.keyPath)
@@ -2262,7 +2262,7 @@ private func prefetch(
             let prefetchedRows = try prefetchRequest.fetchAll(db)
             let prefetchedGroups = prefetchedRows.grouped(byDatabaseValuesOnColumns: pivotColumns.map { "grdb_\($0)" })
             let groupingIndexes = firstOriginRow.indexes(forColumns: leftColumns)
-            
+
             for row in originRows {
                 let groupingKey = groupingIndexes.map { row.impl.databaseValue(atUncheckedIndex: $0) }
                 let prefetchedRows = prefetchedGroups[groupingKey, default: []]
@@ -2316,7 +2316,7 @@ func makePrefetchRequest(
         }
         .destinationRelation()
         .annotated(with: pivotColumns.map { pivotAlias[$0].forKey("grdb_\($0)") })
-    
+
     return QueryInterfaceRequest<Row>(relation: prefetchRelation)
 }
 
@@ -2362,7 +2362,7 @@ throws -> DatabaseRegion
             $0.pivot.relation = $0.pivot.relation.filter(pivotFilter)
         }
         .destinationRelation()
-    
+
     return try SQLQueryGenerator(relation: prefetchRelation)
         .makeStatement(db)
         .databaseRegion // contains region of nested associations

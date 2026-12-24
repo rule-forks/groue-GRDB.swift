@@ -169,7 +169,7 @@ public protocol TableRecord: GRDBSendableMetatype {
     /// }
     /// ```
     associatedtype Columns = Never
-    
+
     /// A type that provides database components to the query interface.
     ///
     /// By default, it is `Columns.Type`. This default definition might
@@ -196,7 +196,7 @@ public protocol TableRecord: GRDBSendableMetatype {
     /// let request = Player.order(\.score.desc)
     /// ```
     associatedtype DatabaseComponents = Columns.Type
-    
+
     /// The name of the database table used to build SQL queries.
     ///
     /// For example:
@@ -214,7 +214,7 @@ public protocol TableRecord: GRDBSendableMetatype {
     /// database view. When you target a database view, some extra
     /// configuration might be needed. Please check <doc:ViewRecords>.
     static var databaseTableName: String { get }
-    
+
     /// The columns selected by the record.
     ///
     /// For example:
@@ -273,7 +273,7 @@ public protocol TableRecord: GRDBSendableMetatype {
     /// > static let databaseSelection: [any SQLSelectable] = [.allColumns]
     /// > ```
     static var databaseSelection: [any SQLSelectable] { get }
-    
+
     /// The value that provides database components to the query interface.
     ///
     /// By default, it is `Columns.self`. This default definition might
@@ -301,7 +301,7 @@ public protocol TableRecord: GRDBSendableMetatype {
 }
 
 extension TableRecord {
-    
+
     /// The default name of the database table used to build requests.
     ///
     /// - Player -> "player"
@@ -319,17 +319,20 @@ extension TableRecord {
         switch initial.count {
         case typeName.count:
             tableName = initial.lowercased()
+
         case 0:
             tableName = typeName
+
         case 1:
             tableName = initial.lowercased() + typeName.dropFirst()
+
         default:
             tableName = initial.dropLast().lowercased() + typeName.dropFirst(initial.count - 1)
         }
         defaultDatabaseTableNameCache.setObject(tableName as NSString, forKey: "\(Self.self)" as NSString)
         return tableName
     }
-    
+
     /// The default name of the database table is derived from the name of
     /// the type.
     ///
@@ -341,7 +344,7 @@ extension TableRecord {
     public static var databaseTableName: String {
         defaultDatabaseTableName
     }
-    
+
     /// The default selection is all columns: `[.allColumns]`.
     public static var databaseSelection: [any SQLSelectable] {
         [.allColumns]
@@ -355,9 +358,9 @@ extension TableRecord where DatabaseComponents == Columns.Type {
 }
 
 extension TableRecord {
-    
+
     // MARK: - Counting All
-    
+
     /// Returns the number of records in the database table.
     ///
     /// For example:
@@ -378,9 +381,9 @@ extension TableRecord {
 }
 
 extension TableRecord {
-    
+
     // MARK: - SQL Generation
-    
+
     /// Returns the number of selected columns.
     ///
     /// For example:
@@ -574,7 +577,7 @@ extension TableRecord {
         }
         return try filter(keys: keys).deleteAll(db)
     }
-    
+
     /// Deletes the record identified by its primary key, and returns whether a
     /// record was deleted.
     ///
@@ -645,7 +648,7 @@ extension TableRecord where Self: Identifiable, ID: DatabaseValueConvertible {
         }
         return try filter(ids: ids).deleteAll(db)
     }
-    
+
     /// Deletes the record identified by its primary key, and returns whether a
     /// record was deleted.
     ///
@@ -693,7 +696,7 @@ extension TableRecord {
     /// try dbQueue.write { db in
     ///     // DELETE FROM player WHERE id = 1
     ///     try Player.deleteAll(db, keys: [["id": 1]])
-    ///     
+    ///
     ///     // DELETE FROM player WHERE email = 'arthur@example.com'
     ///     try Player.deleteAll(db, keys: [["email": "arthur@example.com"]])
     ///
@@ -719,7 +722,7 @@ extension TableRecord {
         }
         return try filter(keys: keys).deleteAll(db)
     }
-    
+
     /// Deletes the record identified by its primary or unique key, and returns
     /// whether a record was deleted.
     ///
@@ -823,7 +826,7 @@ extension TableRecord {
     ) throws -> Int {
         try updateAll(db, onConflict: conflictResolution, [assignment(databaseComponents)])
     }
-    
+
     /// Updates all records, and returns the number of updated records.
     ///
     /// For example:
@@ -852,14 +855,14 @@ extension TableRecord {
     {
         try all().updateAll(db, onConflict: conflictResolution, assignments)
     }
-    
+
     /// Updates all records, and returns the number of updated records.
     ///
     /// For example:
     ///
     /// ```swift
     /// struct Player: TableRecord { }
-    /// 
+    ///
     /// try dbQueue.write { db in
     ///     // UPDATE player SET score = 0
     ///     try Player.updateAll(db, Column("score").set(to: 0))
@@ -954,7 +957,7 @@ extension TableRecord {
             return error
         }
     }
-    
+
     /// Returns an error for a record that does not exist in the database.
     public static func recordNotFound(key: [String: (any DatabaseValueConvertible)?]) -> RecordError {
         RecordError.recordNotFound(
@@ -973,7 +976,7 @@ extension TableRecord where Self: EncodableRecord {
         do {
             let databaseTableName = type(of: self).databaseTableName
             let primaryKey = try db.primaryKey(databaseTableName)
-            
+
             let container = try PersistenceContainer(db, self)
             let key = Dictionary(uniqueKeysWithValues: primaryKey.columns.map {
                 ($0, container.databaseValue(at: $0))

@@ -10,7 +10,7 @@ extension MutablePersistableRecord {
     public func aroundDelete(_ db: Database, delete: () throws -> Bool) throws {
         _ = try delete()
     }
-    
+
     @inline(__always)
     @inlinable
     public func didDelete(deleted: Bool) { }
@@ -28,13 +28,13 @@ extension MutablePersistableRecord {
     @inlinable // allow specialization so that empty callbacks are removed
     public func delete(_ db: Database) throws -> Bool {
         try willDelete(db)
-        
+
         var deleted: Bool?
         try aroundDelete(db) {
             deleted = try deleteWithoutCallbacks(db)
             return deleted!
         }
-        
+
         guard let deleted else {
             try persistenceCallbackMisuse("aroundDelete")
         }

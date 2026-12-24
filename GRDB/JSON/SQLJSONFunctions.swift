@@ -1,5 +1,5 @@
 #if GRDBCUSTOMSQLITE || SQLITE_HAS_CODEC
-// MARK: - JSON
+    // MARK: - JSON
 
 extension Database {
     /// Validates and minifies a JSON string, with the `JSON` SQL function.
@@ -789,7 +789,7 @@ extension Database {
     }
 }
 #else
-// MARK: - JSON
+    // MARK: - JSON
 
 extension Database {
     /// Validates and minifies a JSON string, with the `JSON` SQL function.

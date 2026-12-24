@@ -134,16 +134,16 @@ public protocol MutablePersistableRecord: EncodableRecord, TableRecord {
     ///
     /// See <https://www.sqlite.org/lang_conflict.html>
     static var persistenceConflictPolicy: PersistenceConflictPolicy { get }
-    
+
     // MARK: Insertion Callbacks
-    
+
     /// Persistence callback called before the record is inserted.
     ///
     /// Default implementation does nothing.
     ///
     /// - parameter db: A database connection.
     mutating func willInsert(_ db: Database) throws
-    
+
     /// Persistence callback called around the record insertion.
     ///
     /// If you provide a custom implementation of this method, you must call
@@ -166,7 +166,7 @@ public protocol MutablePersistableRecord: EncodableRecord, TableRecord {
     /// - parameter insert: A function that inserts the record, and returns
     ///   information about the inserted row.
     func aroundInsert(_ db: Database, insert: () throws -> InsertionSuccess) throws
-    
+
     /// Persistence callback called upon successful insertion.
     ///
     /// The default implementation does nothing.
@@ -192,9 +192,9 @@ public protocol MutablePersistableRecord: EncodableRecord, TableRecord {
     ///
     /// - parameter inserted: Information about the inserted row.
     mutating func didInsert(_ inserted: InsertionSuccess)
-    
+
     // MARK: Update Callbacks
-    
+
     /// Persistence callback called before the record is updated.
     ///
     /// Default implementation does nothing.
@@ -202,7 +202,7 @@ public protocol MutablePersistableRecord: EncodableRecord, TableRecord {
     /// - parameter db: A database connection.
     /// - parameter columns: The updated columns.
     func willUpdate(_ db: Database, columns: Set<String>) throws
-    
+
     /// Persistence callback called around the record update.
     ///
     /// If you provide a custom implementation of this method, you must call
@@ -225,23 +225,23 @@ public protocol MutablePersistableRecord: EncodableRecord, TableRecord {
     /// - parameter update: A function that updates the record. Its result is
     ///   reserved for GRDB usage.
     func aroundUpdate(_ db: Database, columns: Set<String>, update: () throws -> PersistenceSuccess) throws
-    
+
     /// Persistence callback called upon successful update.
     ///
     /// Default implementation does nothing.
     ///
     /// - parameter updated: Reserved for GRDB usage.
     func didUpdate(_ updated: PersistenceSuccess)
-    
+
     // MARK: Save Callbacks
-    
+
     /// Persistence callback called before the record is updated or inserted.
     ///
     /// Default implementation does nothing.
     ///
     /// - parameter db: A database connection.
     func willSave(_ db: Database) throws
-    
+
     /// Persistence callback called around the record update or insertion.
     ///
     /// If you provide a custom implementation of this method, you must call
@@ -264,23 +264,23 @@ public protocol MutablePersistableRecord: EncodableRecord, TableRecord {
     /// - parameter save: A function that saves the record. Its result is
     ///   reserved for GRDB usage.
     func aroundSave(_ db: Database, save: () throws -> PersistenceSuccess) throws
-    
+
     /// Persistence callback called upon successful update or insertion.
     ///
     /// Default implementation does nothing.
     ///
     /// - parameter saved: Reserved for GRDB usage.
     func didSave(_ saved: PersistenceSuccess)
-    
+
     // MARK: Deletion Callbacks
-    
+
     /// Persistence callback called before the record is deleted.
     ///
     /// Default implementation does nothing.
     ///
     /// - parameter db: A database connection.
     func willDelete(_ db: Database) throws
-    
+
     /// Persistence callback called around the destruction of the record.
     ///
     /// If you provide a custom implementation of this method, you must call
@@ -303,7 +303,7 @@ public protocol MutablePersistableRecord: EncodableRecord, TableRecord {
     /// - parameter delete: A function that deletes the record and returns
     ///   whether a row was deleted in the database.
     func aroundDelete(_ db: Database, delete: () throws -> Bool) throws
-    
+
     /// Persistence callback called upon successful deletion.
     ///
     /// Default implementation does nothing.
@@ -316,7 +316,7 @@ extension MutablePersistableRecord {
     public static var persistenceConflictPolicy: PersistenceConflictPolicy {
         PersistenceConflictPolicy(insert: .abort, update: .abort)
     }
-    
+
     /// Call for programmer errors from the `aroundXxx` callbacks.
     @usableFromInline
     func persistenceCallbackMisuse(_ callbackName: String) throws -> Never {
@@ -359,10 +359,10 @@ extension MutablePersistableRecord {
 public struct PersistenceConflictPolicy: Sendable {
     /// The conflict resolution algorithm for insertions
     public let conflictResolutionForInsert: Database.ConflictResolution
-    
+
     /// The conflict resolution algorithm for updates
     public let conflictResolutionForUpdate: Database.ConflictResolution
-    
+
     /// Creates a policy
     public init(insert: Database.ConflictResolution = .abort, update: Database.ConflictResolution = .abort) {
         self.conflictResolutionForInsert = insert
@@ -409,10 +409,10 @@ public struct InsertionSuccess {
     ///
     /// To learn about rowids, see <https://www.sqlite.org/lang_createtable.html#rowids_and_the_integer_primary_key>.
     public var rowID: Int64
-    
+
     /// The name of the INTEGER PRIMARY KEY column, if any.
     public var rowIDColumn: String?
-    
+
     // Used by the Record class in order to manage its `hasDatabaseChanges` flag.
     /// The persistence container that was inserted.
     ///
@@ -429,11 +429,11 @@ public struct PersistenceSuccess {
     /// After an insert, and if the database table has a rowid column, the
     /// persistence container contains the rowid of the inserted record.
     public var persistenceContainer: PersistenceContainer
-    
+
     init(persistenceContainer: PersistenceContainer) {
         self.persistenceContainer = persistenceContainer
     }
-    
+
     @usableFromInline
     init(_ inserted: InsertionSuccess) {
         self.init(persistenceContainer: inserted.persistenceContainer)

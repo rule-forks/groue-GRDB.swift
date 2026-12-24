@@ -104,13 +104,13 @@ import Foundation
 /// - ``DatabaseDateDecodingStrategy``
 ///
 /// ### Supporting Types
-/// 
+///
 /// - ``RecordCursor``
 /// - ``FetchableRecordDecoder``
 public protocol FetchableRecord {
-    
+
     // MARK: - Row Decoding
-    
+
     /// Creates a record from `row`.
     ///
     /// The row argument may be reused during the iteration of database results.
@@ -120,9 +120,9 @@ public protocol FetchableRecord {
     /// - throws: An error is thrown if the record can't be decoded from the
     ///   database row.
     init(row: Row) throws
-    
+
     // MARK: - Customizing the Format of Database Columns
-    
+
     /// Contextual information made available to the
     /// `Decodable.init(from:)` initializer.
     ///
@@ -172,14 +172,14 @@ public protocol FetchableRecord {
     /// > static let databaseDecodingUserInfo: [CodingUserInfoKey: Any] = [decoderName: "Database"]
     /// > ```
     static var databaseDecodingUserInfo: [CodingUserInfoKey: Any] { get }
-    
+
     /// Returns the `JSONDecoder` that decodes the value for a given column.
     ///
     /// This method is dedicated to ``FetchableRecord`` types that also conform
     /// to the standard `Decodable` protocol and use the default
     /// ``init(row:)-4ptlh`` implementation.
     static func databaseJSONDecoder(for column: String) -> JSONDecoder
-    
+
     /// The strategy for decoding `Data` columns.
     ///
     /// This property is dedicated to ``FetchableRecord`` types that also
@@ -224,7 +224,7 @@ public protocol FetchableRecord {
     /// }
     /// ```
     static func databaseDateDecodingStrategy(for column: String) -> DatabaseDateDecodingStrategy
-    
+
     /// The strategy for converting column names to coding keys.
     ///
     /// This property is dedicated to ``FetchableRecord`` types that also
@@ -252,7 +252,7 @@ extension FetchableRecord {
     public static var databaseDecodingUserInfo: [CodingUserInfoKey: Any] {
         [:]
     }
-    
+
     /// Returns the `JSONDecoder` that decodes the value for a given column.
     ///
     /// The default implementation returns a `JSONDecoder` with the
@@ -269,19 +269,19 @@ extension FetchableRecord {
         decoder.userInfo = databaseDecodingUserInfo
         return decoder
     }
-    
+
     /// The default strategy for decoding `Data` columns is
     /// ``DatabaseDataDecodingStrategy/deferredToData``.
     public static func databaseDataDecodingStrategy(for column: String) -> DatabaseDataDecodingStrategy {
         .deferredToData
     }
-    
+
     /// The default strategy for decoding `Date` columns is
     /// ``DatabaseDateDecodingStrategy/deferredToDate``.
     public static func databaseDateDecodingStrategy(for column: String) -> DatabaseDateDecodingStrategy {
         .deferredToDate
     }
-    
+
     /// The default strategy for converting column names to coding keys is
     /// ``DatabaseColumnDecodingStrategy/useDefaultKeys``.
     public static var databaseColumnDecodingStrategy: DatabaseColumnDecodingStrategy {
@@ -290,9 +290,9 @@ extension FetchableRecord {
 }
 
 extension FetchableRecord {
-    
+
     // MARK: Fetching From Prepared Statement
-    
+
     /// Returns a cursor over records fetched from a prepared statement.
     ///
     /// For example:
@@ -329,7 +329,7 @@ extension FetchableRecord {
     {
         try RecordCursor(statement: statement, arguments: arguments, adapter: adapter)
     }
-    
+
     /// Returns an array of records fetched from a prepared statement.
     ///
     /// For example:
@@ -357,7 +357,7 @@ extension FetchableRecord {
     {
         try Array(fetchCursor(statement, arguments: arguments, adapter: adapter))
     }
-    
+
     /// Returns a single record fetched from a prepared statement.
     ///
     /// For example:
@@ -418,9 +418,9 @@ extension FetchableRecord where Self: Hashable {
 }
 
 extension FetchableRecord {
-    
+
     // MARK: Fetching From SQL
-    
+
     /// Returns a cursor over records fetched from an SQL query.
     ///
     /// For example:
@@ -458,7 +458,7 @@ extension FetchableRecord {
     {
         try fetchCursor(db, SQLRequest(sql: sql, arguments: arguments, adapter: adapter))
     }
-    
+
     /// Returns an array of records fetched from an SQL query.
     ///
     /// For example:
@@ -487,7 +487,7 @@ extension FetchableRecord {
     {
         try fetchAll(db, SQLRequest(sql: sql, arguments: arguments, adapter: adapter))
     }
-    
+
     /// Returns a single record fetched from an SQL query.
     ///
     /// For example:
@@ -550,9 +550,9 @@ extension FetchableRecord where Self: Hashable {
 }
 
 extension FetchableRecord {
-    
+
     // MARK: Fetching From FetchRequest
-    
+
     /// Returns a cursor over records fetched from a fetch request.
     ///
     /// For example:
@@ -604,7 +604,7 @@ extension FetchableRecord {
         precondition(request.supplementaryFetch == nil, "Not implemented: fetchCursor with supplementary fetch")
         return try fetchCursor(request.statement, adapter: request.adapter)
     }
-    
+
     /// Returns an array of records fetched from a fetch request.
     ///
     /// For example:
@@ -652,7 +652,7 @@ extension FetchableRecord {
             return try fetchAll(request.statement, adapter: request.adapter)
         }
     }
-    
+
     /// Returns a single record fetched from a fetch request.
     ///
     /// For example:
@@ -753,13 +753,12 @@ extension FetchableRecord where Self: Hashable {
     }
 }
 
-
 // MARK: - FetchRequest
 
 extension FetchRequest where RowDecoder: FetchableRecord {
-    
+
     // MARK: Fetching Records
-    
+
     /// Returns a cursor over fetched records.
     ///
     /// For example:
@@ -808,7 +807,7 @@ extension FetchRequest where RowDecoder: FetchableRecord {
     public func fetchCursor(_ db: Database) throws -> RecordCursor<RowDecoder> {
         try RowDecoder.fetchCursor(db, self)
     }
-    
+
     /// Returns an array of fetched records.
     ///
     /// For example:
@@ -848,7 +847,7 @@ extension FetchRequest where RowDecoder: FetchableRecord {
     public func fetchAll(_ db: Database) throws -> [RowDecoder] {
         try RowDecoder.fetchAll(db, self)
     }
-    
+
     /// Returns a single record.
     ///
     /// For example:
@@ -958,17 +957,17 @@ public final class RecordCursor<Record: FetchableRecord>: DatabaseCursor {
     init(statement: Statement, arguments: StatementArguments? = nil, adapter: (any RowAdapter)? = nil) throws {
         self._statement = statement
         _row = try Row(statement: statement).adapted(with: adapter, layout: statement)
-        
+
         // Assume cursor is created for immediate iteration: reset and set arguments
         try statement.prepareExecution(withArguments: arguments)
     }
-    
+
     deinit {
         // Statement reset fails when sqlite3_step has previously failed.
         // Just ignore reset error.
         try? _statement.reset()
     }
-    
+
     @inlinable
     public func _element(sqliteStatement: SQLiteStatement) throws -> Record {
         try Record(row: _row)
@@ -1006,7 +1005,7 @@ extension RecordCursor: Sendable { }
 public enum DatabaseDataDecodingStrategy: Sendable {
     /// Decodes `Data` columns from SQL blobs and UTF8 text.
     case deferredToData
-    
+
     /// Decodes `Data` columns according to the user-provided function.
     ///
     /// If the database value does not contain a suitable value, the function
@@ -1036,7 +1035,7 @@ public enum DatabaseDateDecodingStrategy: @unchecked Sendable {
     // `Sendable` conformance with Xcode 16.3 beta. See
     // <https://github.com/swiftlang/swift/issues/78635>.
     // TODO: remove @unchecked when the compiler issue is fixed.
-    
+
     /// The strategy that uses formatting from the Date structure.
     ///
     /// It decodes numeric values as a number of seconds since Epoch
@@ -1053,25 +1052,25 @@ public enum DatabaseDateDecodingStrategy: @unchecked Sendable {
     /// - `YYYY-MM-DDTHH:MM:SS`
     /// - `YYYY-MM-DDTHH:MM:SS.SSS`
     case deferredToDate
-    
+
     /// Decodes numeric values as a number of seconds between the date and
     /// midnight UTC on 1 January 2001
     case timeIntervalSinceReferenceDate
-    
+
     /// Decodes numeric values as a number of seconds between the date and
     /// midnight UTC on 1 January 1970
     case timeIntervalSince1970
-    
+
     /// Decodes numeric values as a number of milliseconds between the date and
     /// midnight UTC on 1 January 1970
     case millisecondsSince1970
-    
+
     /// Decodes dates according to the ISO 8601 standard
     case iso8601
-    
+
     /// Decodes a String, according to the provided formatter
     case formatted(DateFormatter)
-    
+
     /// Decodes according to the user-provided function.
     ///
     /// If the database value does not contain a suitable value, the function
@@ -1097,24 +1096,25 @@ public enum DatabaseDateDecodingStrategy: @unchecked Sendable {
 public enum DatabaseColumnDecodingStrategy: Sendable {
     /// A key decoding strategy that doesn’t change key names during decoding.
     case useDefaultKeys
-    
+
     /// A key decoding strategy that converts snake-case keys to camel-case keys.
     case convertFromSnakeCase
-    
+
     /// A key decoding strategy defined by the closure you supply.
     case custom(@Sendable (String) -> CodingKey)
-    
+
     func key<K: CodingKey>(forColumn column: String) -> K? {
         switch self {
         case .useDefaultKeys:
             return K(stringValue: column)
+
         case .convertFromSnakeCase:
             return K(stringValue: Self._convertFromSnakeCase(column))
         case let .custom(key):
             return K(stringValue: key(column).stringValue)
         }
     }
-    
+
     // Copied straight from
     // https://github.com/apple/swift-corelibs-foundation/blob/8d6398d76eaf886a214e0bb2bd7549d968f7b40e/Sources/Foundation/JSONDecoder.swift#L103
     static func _convertFromSnakeCase(_ stringKey: String) -> String {

@@ -2,18 +2,18 @@
 final class DAO<Record: MutablePersistableRecord> {
     /// The database
     let db: Database
-    
+
     /// DAO keeps a copy of the record's persistenceContainer, so that this
     /// dictionary is built once regardless of the database operation. It is
     /// guaranteed to have at least one (key, value) pair.
     let persistenceContainer: PersistenceContainer
-    
+
     /// The table name
     let databaseTableName: String
-    
+
     /// The table primary key info
     let primaryKey: PrimaryKeyInfo
-    
+
     init(_ db: Database, _ record: Record) throws {
         self.db = db
         databaseTableName = type(of: record).databaseTableName
@@ -21,7 +21,7 @@ final class DAO<Record: MutablePersistableRecord> {
         persistenceContainer = try PersistenceContainer(db, record)
         GRDBPrecondition(!persistenceContainer.isEmpty, "\(type(of: record)): invalid empty persistence container")
     }
-    
+
     func insertStatement(
         _ db: Database,
         onConflict: Database.ConflictResolution,
@@ -38,7 +38,7 @@ final class DAO<Record: MutablePersistableRecord> {
             checkedArguments: StatementArguments(persistenceContainer.values),
             returning: selection)
     }
-    
+
     func upsertStatement(
         _ db: Database,
         onConflict conflictTargetColumns: [String],
@@ -60,7 +60,7 @@ final class DAO<Record: MutablePersistableRecord> {
             VALUES (\(valuesSQL))
             """
         var arguments = StatementArguments(persistenceContainer.values)
-        
+
         // ON CONFLICT
         if conflictTargetColumns.isEmpty {
             sql += " ON CONFLICT"
@@ -70,7 +70,7 @@ final class DAO<Record: MutablePersistableRecord> {
                 .joined(separator: ", ")
             sql += " ON CONFLICT(\(targetSQL))"
         }
-        
+
         // DO UPDATE SET
         // We update explicit assignments from the `assignments` parameter.
         // Other columns are overwritten by inserted values. This makes sure
@@ -123,7 +123,7 @@ final class DAO<Record: MutablePersistableRecord> {
             sql += updateSQL
             arguments += context.arguments
         }
-        
+
         // WHERE
         let existing = TableAlias<Record>(name: databaseTableName)
         if let condition = updateCondition?(existing, excluded) {
@@ -131,13 +131,13 @@ final class DAO<Record: MutablePersistableRecord> {
             sql += try " WHERE " + condition.sqlExpression.sql(context)
             arguments += context.arguments
         }
-        
+
         return try makeStatement(
             sql: sql,
             checkedArguments: arguments,
             returning: selection)
     }
-    
+
     /// Returns nil if and only if primary key is nil
     func updateStatement(
         columns: Set<String>,
@@ -153,7 +153,7 @@ final class DAO<Record: MutablePersistableRecord> {
         if primaryKeyValues.allSatisfy({ $0.isNull }) {
             return nil
         }
-        
+
         // Don't update columns not present in columns
         // Don't update columns not present in the persistenceContainer
         // Don't update primary key columns
@@ -165,7 +165,7 @@ final class DAO<Record: MutablePersistableRecord> {
             .columns(in: databaseTableName)
             .map(\.name)
             .filter { lowercaseUpdatedColumns.contains($0.lowercased()) }
-        
+
         if updatedColumns.isEmpty {
             // IMPLEMENTATION NOTE
             //
@@ -177,11 +177,11 @@ final class DAO<Record: MutablePersistableRecord> {
             // including tables made of a single primary key column.
             updatedColumns = primaryKeyColumns
         }
-        
+
         let updatedValues = updatedColumns.map {
             persistenceContainer.databaseValue(at: $0)
         }
-        
+
         let query = UpdateQuery(
             onConflict: onConflict,
             tableName: databaseTableName,
@@ -193,7 +193,7 @@ final class DAO<Record: MutablePersistableRecord> {
             checkedArguments: StatementArguments(updatedValues + primaryKeyValues),
             returning: selection)
     }
-    
+
     /// Returns nil if and only if primary key is nil
     func deleteStatement() throws -> Statement? {
         // Fail early if primary key does not resolve to a database row.
@@ -204,7 +204,7 @@ final class DAO<Record: MutablePersistableRecord> {
         if primaryKeyValues.allSatisfy({ $0.isNull }) {
             return nil
         }
-        
+
         let query = DeleteQuery(
             tableName: databaseTableName,
             conditionColumns: primaryKeyColumns)
@@ -212,7 +212,7 @@ final class DAO<Record: MutablePersistableRecord> {
         statement.setUncheckedArguments(StatementArguments(primaryKeyValues))
         return statement
     }
-    
+
     /// Returns nil if and only if primary key is nil
     func existsStatement() throws -> Statement? {
         // Fail early if primary key does not resolve to a database row.
@@ -223,7 +223,7 @@ final class DAO<Record: MutablePersistableRecord> {
         if primaryKeyValues.allSatisfy({ $0.isNull }) {
             return nil
         }
-        
+
         let query = ExistsQuery(
             tableName: databaseTableName,
             conditionColumns: primaryKeyColumns)
@@ -231,7 +231,7 @@ final class DAO<Record: MutablePersistableRecord> {
         statement.setUncheckedArguments(StatementArguments(primaryKeyValues))
         return statement
     }
-    
+
     /// Throws a RecordError.recordNotFound error
     func recordNotFound() throws -> Never {
         let key = Dictionary(uniqueKeysWithValues: primaryKey.columns.map {
@@ -241,7 +241,7 @@ final class DAO<Record: MutablePersistableRecord> {
             databaseTableName: databaseTableName,
             key: key)
     }
-    
+
     // Support for the RETURNING clause
     private func makeStatement(
         sql: String,
@@ -289,7 +289,7 @@ extension InsertQuery {
         if let sql = Self.cacheLock.read({ $0[self] }) {
             return sql
         }
-        
+
         return Self.cacheLock.withLock { cache in
             let columnsSQL = insertedColumns.map(\.quotedDatabaseIdentifier).joined(separator: ", ")
             let valuesSQL = databaseQuestionMarks(count: insertedColumns.count)
@@ -297,9 +297,10 @@ extension InsertQuery {
             switch onConflict {
             case .abort:
                 sql = """
-                INSERT INTO \(tableName.quotedDatabaseIdentifier) (\(columnsSQL)) \
-                VALUES (\(valuesSQL))
-                """
+                    INSERT INTO \(tableName.quotedDatabaseIdentifier) (\(columnsSQL)) \
+                    VALUES (\(valuesSQL))
+                    """
+
             default:
                 sql = """
                 INSERT OR \(onConflict.rawValue) \
@@ -307,7 +308,7 @@ extension InsertQuery {
                 VALUES (\(valuesSQL))
                 """
             }
-            
+
             cache[self] = sql
             return sql
         }
@@ -329,7 +330,7 @@ extension UpdateQuery {
         if let sql = Self.cacheLock.read({ $0[self] }) {
             return sql
         }
-        
+
         return Self.cacheLock.withLock { cache in
             let updateSQL = updatedColumns.map { "\($0.quotedDatabaseIdentifier)=?" }.joined(separator: ", ")
             let whereSQL = conditionColumns.map { "\($0.quotedDatabaseIdentifier)=?" }.joined(separator: " AND ")
@@ -341,6 +342,7 @@ extension UpdateQuery {
                     SET \(updateSQL) \
                     WHERE \(whereSQL)
                     """
+
             default:
                 sql = """
                     UPDATE OR \(onConflict.rawValue) \(tableName.quotedDatabaseIdentifier) \
@@ -348,7 +350,7 @@ extension UpdateQuery {
                     WHERE \(whereSQL)
                     """
             }
-            
+
             cache[self] = sql
             return sql
         }

@@ -64,7 +64,7 @@ public final class ColumnDefinition {
         case index
         case unique(Database.ConflictResolution)
     }
-    
+
     struct ForeignKeyConstraint {
         var destinationTable: String
         var destinationColumn: String?
@@ -72,7 +72,7 @@ public final class ColumnDefinition {
         var updateAction: Database.ForeignKeyAction?
         var isDeferred: Bool
     }
-    
+
     /// The kind of a generated column.
     ///
     /// Related SQLite documentation: <https://sqlite.org/gencol.html#virtual_versus_stored_columns>
@@ -82,12 +82,12 @@ public final class ColumnDefinition {
         /// A `STORED` generated column.
         case stored
     }
-    
+
     struct GeneratedColumnConstraint {
         var expression: SQLExpression
         var qualification: GeneratedColumnQualification
     }
-    
+
     let name: String
     let type: Database.ColumnType?
     var primaryKey: (conflictResolution: Database.ConflictResolution?, autoincrement: Bool)?
@@ -98,12 +98,12 @@ public final class ColumnDefinition {
     var defaultExpression: SQLExpression?
     var collationName: String?
     var generatedColumnConstraint: GeneratedColumnConstraint?
-    
+
     init(name: String, type: Database.ColumnType?) {
         self.name = name
         self.type = type
     }
-    
+
     /// Adds a primary key constraint.
     ///
     /// For example:
@@ -140,7 +140,7 @@ public final class ColumnDefinition {
         primaryKey = (conflictResolution: conflictResolution, autoincrement: autoincrement)
         return self
     }
-    
+
     /// Adds a not null constraint.
     ///
     /// For example:
@@ -163,7 +163,7 @@ public final class ColumnDefinition {
         notNullConflictResolution = conflictResolution ?? .abort
         return self
     }
-    
+
     /// Adds a unique constraint.
     ///
     /// For example:
@@ -186,7 +186,7 @@ public final class ColumnDefinition {
         indexing = .unique(conflictResolution ?? .abort)
         return self
     }
-    
+
     /// Adds an index.
     ///
     /// For example:
@@ -213,7 +213,7 @@ public final class ColumnDefinition {
         }
         return self
     }
-    
+
     /// Adds a check constraint.
     ///
     /// For example:
@@ -237,7 +237,7 @@ public final class ColumnDefinition {
         checkConstraints.append(condition(Column(name)).sqlExpression)
         return self
     }
-    
+
     /// Adds a check constraint.
     ///
     /// For example:
@@ -260,7 +260,7 @@ public final class ColumnDefinition {
         checkConstraints.append(SQL(sql: sql).sqlExpression)
         return self
     }
-    
+
     /// Defines the default value.
     ///
     /// For example:
@@ -283,7 +283,7 @@ public final class ColumnDefinition {
         defaultExpression = value.sqlExpression
         return self
     }
-    
+
     /// Defines the default value.
     ///
     /// For example:
@@ -306,7 +306,7 @@ public final class ColumnDefinition {
         defaultExpression = SQL(sql: sql).sqlExpression
         return self
     }
-    
+
     /// Defines the default collation.
     ///
     /// For example:
@@ -329,7 +329,7 @@ public final class ColumnDefinition {
         collationName = collation.rawValue
         return self
     }
-    
+
     /// Defines the default collation.
     ///
     /// For example:
@@ -654,11 +654,12 @@ public final class ColumnDefinition {
             isDeferred: isDeferred))
         return self
     }
-    
+
     func indexDefinition(in table: String, options: IndexOptions = []) -> IndexDefinition? {
         switch indexing {
         case .none: return nil
         case .unique: return nil
+
         case .index:
             return IndexDefinition(
                 name: "\(table)_on_\(name)",

@@ -30,17 +30,17 @@ extension Player {
     static func new() -> Player {
         Player(id: nil, name: "", score: 0)
     }
-    
+
     /// Creates a new player with random name and random score
     static func makeRandom() -> Player {
         Player(id: nil, name: randomName(), score: randomScore())
     }
-    
+
     /// Returns a random name
     static func randomName() -> String {
         names.randomElement()!
     }
-    
+
     /// Returns a random score
     static func randomScore() -> Int {
         10 * Int.random(in: 0...100)
@@ -58,7 +58,7 @@ extension Player: Codable, FetchableRecord, MutablePersistableRecord {
         static let name = Column(CodingKeys.name)
         static let score = Column(CodingKeys.score)
     }
-    
+
     /// Updates a player id after it has been inserted in the database.
     mutating func didInsert(_ inserted: InsertionSuccess) {
         id = inserted.rowID

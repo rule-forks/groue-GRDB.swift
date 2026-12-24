@@ -42,9 +42,9 @@
 /// - ``willInsert(_:)-5x6sh``
 /// - ``didInsert(_:)-9jpoy``
 public protocol PersistableRecord: MutablePersistableRecord {
-    
+
     // MARK: Insertion Callbacks
-    
+
     /// Persistence callback called before the record is inserted.
     ///
     /// Default implementation does nothing.
@@ -52,7 +52,7 @@ public protocol PersistableRecord: MutablePersistableRecord {
     /// - note: If you need a mutating variant of this method, adopt the
     ///   ``MutablePersistableRecord`` protocol instead.
     func willInsert(_ db: Database) throws
-    
+
     /// Persistence callback called upon successful insertion.
     ///
     /// The default implementation does nothing.

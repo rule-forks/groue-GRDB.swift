@@ -10,7 +10,7 @@ extension MutablePersistableRecord {
     public func aroundInsert(_ db: Database, insert: () throws -> InsertionSuccess) throws {
         _ = try insert()
     }
-    
+
     @inline(__always)
     @inlinable
     public mutating func didInsert(_ inserted: InsertionSuccess) { }
@@ -43,20 +43,20 @@ extension MutablePersistableRecord {
     throws
     {
         try willSave(db)
-        
+
         var saved: PersistenceSuccess?
         try aroundSave(db) {
             let inserted = try insertWithCallbacks(db, onConflict: conflictResolution)
             saved = PersistenceSuccess(inserted)
             return saved!
         }
-        
+
         guard let saved else {
             try persistenceCallbackMisuse("aroundSave")
         }
         didSave(saved)
     }
-    
+
     /// Executes an `INSERT` statement, and returns the inserted record.
     ///
     /// For example:
@@ -607,7 +607,7 @@ extension MutablePersistableRecord {
         }
         return inserted
     }
-    
+
     /// Executes an `INSERT` statement, with `RETURNING` clause if `selection`
     /// is not empty, and runs insertion callbacks.
     @inlinable // allow specialization so that empty callbacks are removed
@@ -619,7 +619,7 @@ extension MutablePersistableRecord {
     throws -> (InsertionSuccess, T)
     {
         try willInsert(db)
-        
+
         var success: (inserted: InsertionSuccess, returned: T)?
         try aroundInsert(db) {
             success = try insertAndFetchWithoutCallbacks(
@@ -628,14 +628,14 @@ extension MutablePersistableRecord {
                 fetch: fetch)
             return success!.inserted
         }
-        
+
         guard let success else {
             try persistenceCallbackMisuse("aroundInsert")
         }
         didInsert(success.inserted)
         return success
     }
-    
+
     /// Executes an `INSERT` statement, with `RETURNING` clause if `selection`
     /// is not empty, and DOES NOT run insertion callbacks.
     @usableFromInline
@@ -655,10 +655,10 @@ extension MutablePersistableRecord {
             onConflict: conflictResolution,
             returning: selection)
         let returned = try fetch(statement)
-        
+
         let rowIDColumn = dao.primaryKey.rowIDColumn
         let rowid = db.lastInsertedRowID
-        
+
         // Update the persistenceContainer with the inserted rowid.
         // This allows the Record class to set its `hasDatabaseChanges` property
         // to false in its `aroundInsert` callback.
@@ -666,7 +666,7 @@ extension MutablePersistableRecord {
         if let rowIDColumn {
             persistenceContainer[rowIDColumn] = rowid
         }
-        
+
         let inserted = InsertionSuccess(
             rowID: rowid,
             rowIDColumn: rowIDColumn,

@@ -22,12 +22,12 @@ extension Data: DatabaseValueConvertible, StatementColumnConvertible {
             self.init()
         }
     }
-    
+
     /// Returns a BLOB database value.
     public var databaseValue: DatabaseValue {
         DatabaseValue(storage: .blob(self))
     }
-    
+
     /// Returns a `Data` from the specified database value.
     ///
     /// If the database value contains a data blob, returns it.
@@ -40,21 +40,23 @@ extension Data: DatabaseValueConvertible, StatementColumnConvertible {
         switch dbValue.storage {
         case .blob(let data):
             return data
+
         case .string(let string):
             // Implicit conversion from string to blob, just as SQLite does
             // See <https://www.sqlite.org/c3ref/column_blob.html>
             return string.data(using: .utf8)
+
         default:
             return nil
         }
     }
-    
+
     public func bind(to sqliteStatement: SQLiteStatement, at index: CInt) -> CInt {
         withUnsafeBytes {
             sqlite3_bind_blob(sqliteStatement, index, $0.baseAddress, CInt($0.count), SQLITE_TRANSIENT)
         }
     }
-    
+
     /// Calls the given closure after binding a statement argument.
     ///
     /// The binding is valid only during the execution of this method.

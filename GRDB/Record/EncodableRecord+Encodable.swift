@@ -19,29 +19,29 @@ private class RecordEncoder<Record: EncodableRecord>: Encoder {
     private var _persistenceContainer: PersistenceContainer
     var persistenceContainer: PersistenceContainer { _persistenceContainer }
     var keyEncodingStrategy: DatabaseColumnEncodingStrategy { Record.databaseColumnEncodingStrategy }
-    
+
     init(persistenceContainer: PersistenceContainer) {
         _persistenceContainer = persistenceContainer
     }
-    
+
     func container<Key>(keyedBy type: Key.Type) -> KeyedEncodingContainer<Key> {
         let container = KeyedContainer<Key>(recordEncoder: self)
         return KeyedEncodingContainer(container)
     }
-    
+
     func unkeyedContainer() -> UnkeyedEncodingContainer {
         fatalError("unkeyed encoding is not supported")
     }
-    
+
     func singleValueContainer() -> SingleValueEncodingContainer {
         self
     }
-    
+
     private struct KeyedContainer<Key: CodingKey>: KeyedEncodingContainerProtocol {
         var recordEncoder: RecordEncoder
         var userInfo: [CodingUserInfoKey: Any] { Record.databaseEncodingUserInfo }
         var codingPath: [any CodingKey] { [] }
-        
+
         // swiftlint:disable comma
         func encode(_ value: Bool,   forKey key: Key) throws { recordEncoder.persist(value, forKey: key) }
         func encode(_ value: Int,    forKey key: Key) throws { recordEncoder.persist(value, forKey: key) }
@@ -58,13 +58,13 @@ private class RecordEncoder<Record: EncodableRecord>: Encoder {
         func encode(_ value: Double, forKey key: Key) throws { recordEncoder.persist(value, forKey: key) }
         func encode(_ value: String, forKey key: Key) throws { recordEncoder.persist(value, forKey: key) }
         // swiftlint:enable comma
-        
+
         func encode<T>(_ value: T, forKey key: Key) throws where T: Encodable {
             try recordEncoder.encode(value, forKey: key)
         }
-        
+
         func encodeNil(forKey key: Key) throws { recordEncoder.persist(nil, forKey: key) }
-        
+
         // swiftlint:disable comma
         func encodeIfPresent(_ value: Bool?,   forKey key: Key) throws { recordEncoder.persist(value, forKey: key) }
         func encodeIfPresent(_ value: Int?,    forKey key: Key) throws { recordEncoder.persist(value, forKey: key) }
@@ -81,7 +81,7 @@ private class RecordEncoder<Record: EncodableRecord>: Encoder {
         func encodeIfPresent(_ value: Double?, forKey key: Key) throws { recordEncoder.persist(value, forKey: key) }
         func encodeIfPresent(_ value: String?, forKey key: Key) throws { recordEncoder.persist(value, forKey: key) }
         // swiftlint:enable comma
-        
+
         func encodeIfPresent<T>(_ value: T?, forKey key: Key) throws where T: Encodable {
             if let value {
                 try recordEncoder.encode(value, forKey: key)
@@ -89,7 +89,7 @@ private class RecordEncoder<Record: EncodableRecord>: Encoder {
                 recordEncoder.persist(nil, forKey: key)
             }
         }
-        
+
         func nestedContainer<NestedKey>(
             keyedBy keyType: NestedKey.Type,
             forKey key: Key)
@@ -97,25 +97,25 @@ private class RecordEncoder<Record: EncodableRecord>: Encoder {
         {
             fatalError("Not implemented")
         }
-        
+
         func nestedUnkeyedContainer(forKey key: Key) -> UnkeyedEncodingContainer {
             fatalError("Not implemented")
         }
-        
+
         func superEncoder() -> Encoder {
             recordEncoder
         }
-        
+
         func superEncoder(forKey key: Key) -> Encoder {
             recordEncoder
         }
     }
-    
+
     /// Helper methods
     fileprivate func persist(_ value: (any DatabaseValueConvertible)?, forKey key: any CodingKey) {
         _persistenceContainer[keyEncodingStrategy.column(forKey: key)] = value
     }
-    
+
     fileprivate func encode<T>(_ value: T, forKey key: any CodingKey) throws where T: Encodable {
         if let data = value as? Data {
             let column = keyEncodingStrategy.column(forKey: key)
@@ -147,9 +147,9 @@ private class RecordEncoder<Record: EncodableRecord>: Encoder {
             } catch is JSONRequiredError {
                 // Encode to JSON
                 try autoreleasepool {
-                    
+
                     let jsonData = try Record.databaseJSONEncoder(for: key.stringValue).encode(value)
-                    
+
                     // Store JSON String in the database for easier debugging and
                     // database inspection. Thanks to SQLite weak typing, we won't
                     // have any trouble decoding this string into data when we
@@ -168,67 +168,67 @@ extension RecordEncoder: SingleValueEncodingContainer {
     private func unsupportedSingleValueEncoding() {
         fatalError("Can't encode a single value in a database row.")
     }
-    
+
     func encodeNil() throws {
         unsupportedSingleValueEncoding()
     }
-    
+
     func encode(_ value: Bool) throws {
         unsupportedSingleValueEncoding()
     }
-    
+
     func encode(_ value: String) throws {
         unsupportedSingleValueEncoding()
     }
-    
+
     func encode(_ value: Double) throws {
         unsupportedSingleValueEncoding()
     }
-    
+
     func encode(_ value: Float) throws {
         unsupportedSingleValueEncoding()
     }
-    
+
     func encode(_ value: Int) throws {
         unsupportedSingleValueEncoding()
     }
-    
+
     func encode(_ value: Int8) throws {
         unsupportedSingleValueEncoding()
     }
-    
+
     func encode(_ value: Int16) throws {
         unsupportedSingleValueEncoding()
     }
-    
+
     func encode(_ value: Int32) throws {
         unsupportedSingleValueEncoding()
     }
-    
+
     func encode(_ value: Int64) throws {
         unsupportedSingleValueEncoding()
     }
-    
+
     func encode(_ value: UInt) throws {
         unsupportedSingleValueEncoding()
     }
-    
+
     func encode(_ value: UInt8) throws {
         unsupportedSingleValueEncoding()
     }
-    
+
     func encode(_ value: UInt16) throws {
         unsupportedSingleValueEncoding()
     }
-    
+
     func encode(_ value: UInt32) throws {
         unsupportedSingleValueEncoding()
     }
-    
+
     func encode(_ value: UInt64) throws {
         unsupportedSingleValueEncoding()
     }
-    
+
     func encode<T>(_ value: T) throws where T: Encodable {
         if let record = value as? EncodableRecord {
             try record.encode(to: &_persistenceContainer)
@@ -247,12 +247,12 @@ private class ColumnEncoder<Record: EncodableRecord>: Encoder {
     var codingPath: [any CodingKey] { [key] }
     var userInfo: [CodingUserInfoKey: Any] { Record.databaseEncodingUserInfo }
     var requiresJSON = false
-    
+
     init(recordEncoder: RecordEncoder<Record>, key: some CodingKey) {
         self.recordEncoder = recordEncoder
         self.key = key
     }
-    
+
     func container<Key>(keyedBy type: Key.Type) -> KeyedEncodingContainer<Key> where Key: CodingKey {
         // We need to perform JSON encoding. Unfortunately we can't access the
         // inner container of Foundation's JSONEncoder. At this point we must
@@ -263,7 +263,7 @@ private class ColumnEncoder<Record: EncodableRecord>: Encoder {
         let container = JSONRequiredEncoder.KeyedContainer<Key>(codingPath: codingPath)
         return KeyedEncodingContainer(container)
     }
-    
+
     func unkeyedContainer() -> UnkeyedEncodingContainer {
         // We need to perform JSON encoding. Unfortunately we can't access the
         // inner container of Foundation's JSONEncoder. At this point we must
@@ -273,7 +273,7 @@ private class ColumnEncoder<Record: EncodableRecord>: Encoder {
         requiresJSON = true
         return JSONRequiredEncoder(codingPath: codingPath)
     }
-    
+
     func singleValueContainer() -> SingleValueEncodingContainer { self }
 }
 
@@ -294,7 +294,7 @@ extension ColumnEncoder: SingleValueEncodingContainer {
     func encode(_ value: Float ) throws { recordEncoder.persist(value, forKey: key) }
     func encode(_ value: Double) throws { recordEncoder.persist(value, forKey: key) }
     func encode(_ value: String) throws { recordEncoder.persist(value, forKey: key) }
-    
+
     func encode<T>(_ value: T) throws where T: Encodable {
         try recordEncoder.encode(value, forKey: key)
     }

@@ -37,14 +37,14 @@ public struct FTS4 {
 
 extension FTS4: VirtualTableModule {
     public var moduleName: String { "fts4" }
-    
+
     public func makeTableDefinition(configuration: VirtualTableConfiguration) -> FTS4TableDefinition {
         FTS4TableDefinition(configuration: configuration)
     }
-    
+
     public func moduleArguments(for definition: FTS4TableDefinition, in db: Database) -> [String] {
         var arguments: [String] = []
-        
+
         for column in definition.columns {
             if column.isLanguageId {
                 arguments.append("languageid=\"\(column.name)\"")
@@ -55,7 +55,7 @@ extension FTS4: VirtualTableModule {
                 }
             }
         }
-        
+
         if let tokenizer = definition.tokenizer {
             if tokenizer.arguments.isEmpty {
                 arguments.append("tokenize=\(tokenizer.name)")
@@ -66,42 +66,44 @@ extension FTS4: VirtualTableModule {
                         .joined(separator: " "))
             }
         }
-        
+
         switch definition.contentMode {
         case .raw(let content):
             if let content {
                 arguments.append("content=\"\(content)\"")
             }
+
         case .synchronized(let contentTable):
             arguments.append("content=\"\(contentTable)\"")
         }
-        
+
         if let compress = definition.compress {
             arguments.append("compress=\"\(compress)\"")
         }
-        
+
         if let uncompress = definition.uncompress {
             arguments.append("uncompress=\"\(uncompress)\"")
         }
-        
+
         if let matchinfo = definition.matchinfo {
             arguments.append("matchinfo=\"\(matchinfo)\"")
         }
-        
+
         if let prefixes = definition.prefixes {
             arguments.append("prefix=\"\(prefixes.sorted().map { "\($0)" }.joined(separator: ","))\"")
         }
-        
+
         return arguments
     }
-    
+
     public func database(_ db: Database, didCreate tableName: String, using definition: FTS4TableDefinition) throws {
         switch definition.contentMode {
         case .raw:
             break
+
         case .synchronized(let contentTable):
             // https://www.sqlite.org/fts3.html#_external_content_fts4_tables_
-            
+
             if definition.configuration.temporary {
                 // SQLite can't rebuild the index of temporary tables:
                 //
@@ -111,26 +113,26 @@ extension FTS4: VirtualTableModule {
                 // Runtime error: SQL logic error
                 fatalError("Temporary external content FTS4 tables are not supported.")
             }
-            
+
             let rowIDColumn = try db.primaryKey(contentTable).rowIDColumn ?? Column.rowID.name
             let ftsTable = tableName.quotedDatabaseIdentifier
             let content = contentTable.quotedDatabaseIdentifier
             let indexedColumns = definition.columns.map(\.name)
-            
+
             let ftsColumns = (["docid"] + indexedColumns)
                 .map(\.quotedDatabaseIdentifier)
                 .joined(separator: ", ")
-            
+
             let newContentColumns = ([rowIDColumn] + indexedColumns)
                 .map { "new.\($0.quotedDatabaseIdentifier)" }
                 .joined(separator: ", ")
-            
+
             let oldRowID = "old.\(rowIDColumn.quotedDatabaseIdentifier)"
             
             let ifNotExists = definition.configuration.ifNotExists
                 ? "IF NOT EXISTS "
                 : ""
-            
+
             // swiftlint:disable line_length
             try db.execute(sql: """
                 CREATE TRIGGER \(ifNotExists)\("__\(tableName)_bu".quotedDatabaseIdentifier) BEFORE UPDATE ON \(content) BEGIN
@@ -147,9 +149,9 @@ extension FTS4: VirtualTableModule {
                 END;
                 """)
             // swiftlint:enable line_length
-            
+
             // https://www.sqlite.org/fts3.html#*fts4rebuidcmd
-            
+
             try db.execute(sql: "INSERT INTO \(ftsTable)(\(ftsTable)) VALUES('rebuild')")
         }
     }
@@ -190,11 +192,11 @@ public final class FTS4TableDefinition {
         case raw(content: String?)
         case synchronized(contentTable: String)
     }
-    
+
     fileprivate let configuration: VirtualTableConfiguration
     fileprivate var columns: [FTS4ColumnDefinition] = []
     fileprivate var contentMode: ContentMode = .raw(content: nil)
-    
+
     /// The virtual table tokenizer.
     ///
     /// For example:
@@ -208,7 +210,7 @@ public final class FTS4TableDefinition {
     ///
     /// Related SQLite documentation: <https://www.sqlite.org/fts3.html#creating_and_destroying_fts_tables>
     public var tokenizer: FTS3TokenizerDescriptor?
-    
+
     /// The FTS4 `content` option.
     ///
     /// When you want the full-text table to be synchronized with the
@@ -224,6 +226,7 @@ public final class FTS4TableDefinition {
             switch contentMode {
             case .raw(let content):
                 return content
+
             case .synchronized(let contentTable):
                 return contentTable
             }
@@ -232,22 +235,22 @@ public final class FTS4TableDefinition {
             contentMode = .raw(content: newValue)
         }
     }
-    
+
     /// The FTS4 `compress` option.
     ///
     /// Related SQLite documentation: <https://www.sqlite.org/fts3.html#the_compress_and_uncompress_options>
     public var compress: String?
-    
+
     /// The FTS4 `uncompress` option.
     ///
     /// Related SQLite documentation: <https://www.sqlite.org/fts3.html#the_compress_and_uncompress_options>
     public var uncompress: String?
-    
+
     /// The FTS4 `matchinfo` option.
     ///
     /// Related SQLite documentation: <https://www.sqlite.org/fts3.html#the_matchinfo_option>
     public var matchinfo: String?
-    
+
     /// The FTS4 `prefix` option.
     ///
     ///     // CREATE VIRTUAL TABLE document USING FTS4(content, prefix='2 4');
@@ -258,11 +261,11 @@ public final class FTS4TableDefinition {
     ///
     /// Related SQLite documentation: <https://www.sqlite.org/fts3.html#the_prefix_option>
     public var prefixes: Set<Int>?
-    
+
     init(configuration: VirtualTableConfiguration) {
         self.configuration = configuration
     }
-    
+
     /// Appends a table column.
     ///
     /// For example:
@@ -283,7 +286,7 @@ public final class FTS4TableDefinition {
         columns.append(column)
         return column
     }
-    
+
     /// Synchronizes the full-text table with the content of an external
     /// table.
     ///
@@ -344,13 +347,13 @@ public final class FTS4ColumnDefinition {
     fileprivate let name: String
     fileprivate var isIndexed: Bool
     fileprivate var isLanguageId: Bool
-    
+
     init(name: String) {
         self.name = name
         self.isIndexed = true
         self.isLanguageId = false
     }
-    
+
     /// Excludes the column from the full-text index.
     ///
     /// For example:
@@ -370,7 +373,7 @@ public final class FTS4ColumnDefinition {
         self.isIndexed = false
         return self
     }
-    
+
     /// Uses the column as the language id hidden column.
     ///
     /// For example:

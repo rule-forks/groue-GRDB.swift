@@ -25,7 +25,7 @@
 /// ### Instance Properties
 ///
 /// - ``tableName``
-/// 
+///
 /// ### Counting Rows
 ///
 /// - ``fetchCount(_:)``
@@ -145,11 +145,11 @@
 public struct Table<RowDecoder>: Sendable {
     /// The table name.
     public var tableName: String
-    
+
     private init(_ tableName: String, _ type: RowDecoder.Type) {
         self.tableName = tableName
     }
-    
+
     /// Creates a `Table`.
     ///
     /// For example:
@@ -188,7 +188,7 @@ extension Table {
     var relationForAll: SQLRelation {
         .all(fromTable: tableName)
     }
-    
+
     /// Returns a request for all rows of the table.
     ///
     /// ```swift
@@ -200,7 +200,7 @@ extension Table {
     public func all() -> QueryInterfaceRequest<RowDecoder> {
         QueryInterfaceRequest(relation: relationForAll)
     }
-    
+
     /// Returns an empty request that fetches no row.
     ///
     /// For example:
@@ -213,7 +213,7 @@ extension Table {
     public func none() -> QueryInterfaceRequest<RowDecoder> {
         all().none() // don't laugh
     }
-    
+
     /// Returns a request that selects the provided result columns.
     ///
     /// For example:
@@ -227,7 +227,7 @@ extension Table {
     public func select(_ selection: any SQLSelectable...) -> QueryInterfaceRequest<RowDecoder> {
         all().select(selection)
     }
-    
+
     /// Returns a request that selects the provided result columns.
     ///
     /// For example:
@@ -241,7 +241,7 @@ extension Table {
     public func select(_ selection: [any SQLSelectable]) -> QueryInterfaceRequest<RowDecoder> {
         all().select(selection)
     }
-    
+
     /// Returns a request that selects the provided SQL string.
     ///
     /// For example:
@@ -263,7 +263,7 @@ extension Table {
     {
         all().select(SQL(sql: sql, arguments: arguments))
     }
-    
+
     /// Returns a request that selects the provided ``SQL`` literal.
     ///
     /// ``SQL`` literals allow you to safely embed raw values in your SQL,
@@ -279,7 +279,7 @@ extension Table {
     public func select(literal sqlLiteral: SQL) -> QueryInterfaceRequest<RowDecoder> {
         all().select(sqlLiteral)
     }
-    
+
     /// Returns a request that selects the provided result columns, and defines
     /// the type of decoded rows.
     ///
@@ -309,7 +309,7 @@ extension Table {
     {
         all().select(selection, as: type)
     }
-    
+
     /// Returns a request that selects the provided result columns, and defines
     /// the type of decoded rows.
     ///
@@ -339,7 +339,7 @@ extension Table {
     {
         all().select(selection, as: type)
     }
-    
+
     /// Returns a request that selects the provided SQL string, and defines the
     /// type of decoded rows.
     ///
@@ -365,7 +365,7 @@ extension Table {
     {
         all().select(SQL(sql: sql, arguments: arguments), as: type)
     }
-    
+
     /// Returns a request that selects the provided ``SQL`` literal, and defines
     /// the type of decoded rows.
     ///
@@ -387,7 +387,7 @@ extension Table {
     {
         all().select(sqlLiteral, as: type)
     }
-    
+
     /// Returns a request that selects the primary key.
     ///
     /// All primary keys are supported:
@@ -427,7 +427,7 @@ extension Table {
     {
         all().selectPrimaryKey(as: type)
     }
-    
+
     /// Returns a request that selects the primary key.
     ///
     /// For example:
@@ -461,7 +461,7 @@ extension Table {
     {
         all().selectID()
     }
-    
+
     /// Returns a request with the provided result columns appended to the
     /// table columns.
     ///
@@ -477,7 +477,7 @@ extension Table {
     public func annotated(with selection: [any SQLSelectable]) -> QueryInterfaceRequest<RowDecoder> {
         all().annotated(with: selection)
     }
-    
+
     /// Returns a request with the provided result columns appended to the
     /// table columns.
     ///
@@ -493,7 +493,7 @@ extension Table {
     public func annotated(with selection: any SQLSelectable...) -> QueryInterfaceRequest<RowDecoder> {
         all().annotated(with: selection)
     }
-    
+
     /// Returns a request filtered with a boolean SQL expression.
     ///
     /// For example:
@@ -508,7 +508,7 @@ extension Table {
     public func filter(_ predicate: some SQLSpecificExpressible) -> QueryInterfaceRequest<RowDecoder> {
         all().filter(predicate)
     }
-    
+
     /// Returns a request filtered by primary key.
     ///
     /// All single-column primary keys are supported:
@@ -528,7 +528,7 @@ extension Table {
     public func filter(key: some DatabaseValueConvertible) -> QueryInterfaceRequest<RowDecoder> {
         all().filter(key: key)
     }
-    
+
     /// Returns a request filtered by primary key.
     ///
     /// All single-column primary keys are supported:
@@ -550,7 +550,7 @@ extension Table {
     ) -> QueryInterfaceRequest<RowDecoder> {
         all().filter(keys: keys)
     }
-    
+
     /// Returns a request filtered by primary or unique key.
     ///
     /// For example:
@@ -579,7 +579,7 @@ extension Table {
     public func filter(key: [String: (any DatabaseValueConvertible)?]?) -> QueryInterfaceRequest<RowDecoder> {
         all().filter(key: key)
     }
-    
+
     /// Returns a request filtered by primary or unique key.
     ///
     /// For example:
@@ -607,7 +607,7 @@ extension Table {
     public func filter(keys: [[String: (any DatabaseValueConvertible)?]]) -> QueryInterfaceRequest<RowDecoder> {
         all().filter(keys: keys)
     }
-    
+
     /// Returns a request filtered with an SQL string.
     ///
     /// For example:
@@ -626,7 +626,7 @@ extension Table {
     {
         filter(SQL(sql: sql, arguments: arguments))
     }
-    
+
     /// Returns a request filtered with an ``SQL`` literal.
     ///
     /// ``SQL`` literals allow you to safely embed raw values in your SQL,
@@ -642,7 +642,7 @@ extension Table {
     public func filter(literal sqlLiteral: SQL) -> QueryInterfaceRequest<RowDecoder> {
         all().filter(sqlLiteral)
     }
-    
+
     /// Returns a request sorted according to the given SQL ordering terms.
     ///
     /// For example:
@@ -656,7 +656,7 @@ extension Table {
     public func order(_ orderings: any SQLOrderingTerm...) -> QueryInterfaceRequest<RowDecoder> {
         all().order(orderings)
     }
-    
+
     /// Returns a request sorted according to the given SQL ordering terms.
     ///
     /// For example:
@@ -670,7 +670,7 @@ extension Table {
     public func order(_ orderings: [any SQLOrderingTerm]) -> QueryInterfaceRequest<RowDecoder> {
         all().order(orderings)
     }
-    
+
     /// Returns a request sorted by primary key.
     ///
     /// All primary keys are supported:
@@ -692,7 +692,7 @@ extension Table {
     public func orderByPrimaryKey() -> QueryInterfaceRequest<RowDecoder> {
         all().orderByPrimaryKey()
     }
-    
+
     /// Returns a request sorted according to the given SQL string.
     ///
     /// For example:
@@ -710,7 +710,7 @@ extension Table {
     {
         all().order(SQL(sql: sql, arguments: arguments))
     }
-    
+
     /// Returns a request sorted according to the given ``SQL`` literal.
     ///
     /// For example:
@@ -724,7 +724,7 @@ extension Table {
     public func order(literal sqlLiteral: SQL) -> QueryInterfaceRequest<RowDecoder> {
         all().order(sqlLiteral)
     }
-    
+
     /// Returns a limited request.
     ///
     /// The returned request fetches `limit` rows, starting at `offset`. For
@@ -742,7 +742,7 @@ extension Table {
     public func limit(_ limit: Int, offset: Int? = nil) -> QueryInterfaceRequest<RowDecoder> {
         all().limit(limit, offset: offset)
     }
-    
+
     /// Returns a request that can be referred to with the provided
     /// anonymous alias.
     ///
@@ -762,7 +762,7 @@ extension Table {
     public func aliased(_ alias: TableAlias<RowDecoder>) -> QueryInterfaceRequest<RowDecoder> {
         all().aliased(alias)
     }
-    
+
     /// Returns a request that embeds a common table expression.
     ///
     /// `table.with(cte)` is equivalent to `table.all().with(cte)`.
@@ -1938,7 +1938,7 @@ extension Table {
     {
         try updateAll(db, onConflict: conflictResolution, [assignment(RowDecoder.databaseComponents)])
     }
-    
+
     /// Updates all rows, and returns the number of updated rows.
     ///
     /// For example:
@@ -1974,7 +1974,7 @@ extension Table {
     {
         try updateAll(db, onConflict: conflictResolution, assignments(RowDecoder.databaseComponents))
     }
-    
+
     /// Updates all rows, and returns the number of updated rows.
     ///
     /// For example:

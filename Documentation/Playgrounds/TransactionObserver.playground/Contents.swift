@@ -8,7 +8,6 @@
 
 import GRDB
 
-
 // Create the database
 
 let dbQueue = try DatabaseQueue()   // Memory database
@@ -28,23 +27,22 @@ migrator.registerMigration("createPet") { db in
 }
 try! migrator.migrate(dbQueue)
 
-
 //
 
 class TableChangeObserver : NSObject, TransactionObserver {
     private var changedTableNames: Set<String> = []
-    
+
     func observes(eventsOfKind eventKind: DatabaseEventKind) -> Bool { true }
-    
+
     func databaseDidChange(with event: DatabaseEvent) {
         changedTableNames.insert(event.tableName)
     }
-    
+
     func databaseDidCommit(_ db: Database) {
         print("Changed table(s): \(changedTableNames.joined(separator: ", "))")
         changedTableNames = []
     }
-    
+
     func databaseDidRollback(_ db: Database) {
         changedTableNames = []
     }
@@ -52,7 +50,6 @@ class TableChangeObserver : NSObject, TransactionObserver {
 
 let observer = TableChangeObserver()
 dbQueue.add(transactionObserver: observer)
-
 
 //
 
@@ -71,7 +68,6 @@ try dbQueue.inTransaction { db in
     try db.execute(sql: "INSERT INTO person (name) VALUES ('Barbara')")
     return .rollback
 }
-
 
 print("-- Changes wrapped in a transaction")
 try dbQueue.write { db in

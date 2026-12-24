@@ -66,14 +66,14 @@
 /// ```
 public struct HasOneAssociation<Origin, Destination> {
     public var _sqlAssociation: _SQLAssociation
-    
+
     init(
         to destinationRelation: SQLRelation,
         key: String?,
         using foreignKey: ForeignKey?)
     {
         let destinationTable = destinationRelation.source.tableName
-        
+
         let foreignKeyCondition = SQLForeignKeyCondition(
             destinationTable: destinationTable,
             foreignKey: foreignKey,
@@ -85,7 +85,7 @@ public struct HasOneAssociation<Origin, Destination> {
         } else {
             associationKey = .inflected(destinationTable)
         }
-        
+
         _sqlAssociation = _SQLAssociation(
             key: associationKey,
             condition: .foreignKey(foreignKeyCondition),

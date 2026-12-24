@@ -1,5 +1,5 @@
 #if canImport(Combine)
-import Combine
+    import Combine
 #endif
 import Foundation
 
@@ -57,7 +57,7 @@ public struct DatabaseMigrator: Sendable {
         /// In this case, you can perform your own deferred foreign key checks
         /// with ``Database/checkForeignKeys(in:in:)`` or
         /// ``Database/checkForeignKeys()``:
-        /// 
+        ///
         /// ```swift
         /// migrator = migrator.disablingDeferredForeignKeyChecks()
         /// migrator.registerMigration("Partially checked migration") { db in
@@ -69,7 +69,7 @@ public struct DatabaseMigrator: Sendable {
         /// }
         /// ```
         case deferred
-        
+
         /// The migration runs with enabled foreign keys.
         ///
         /// Immediate foreign key checks are NOT compatible with migrations that
@@ -77,7 +77,7 @@ public struct DatabaseMigrator: Sendable {
         /// in <doc:Migrations#Defining-the-Database-Schema-from-a-Migration>.
         case immediate
     }
-    
+
     /// A boolean value indicating whether the migrator recreates the whole
     /// database from scratch if it detects a change in the definition
     /// of migrations.
@@ -112,13 +112,13 @@ public struct DatabaseMigrator: Sendable {
     public var eraseDatabaseOnSchemaChange = false
     private var defersForeignKeyChecks = true
     private var _migrations: OrderedDictionary<String, Migration> = [:]
-    
+
     /// A new migrator.
     public init() {
     }
-    
+
     // MARK: - Disabling Foreign Key Checks
-    
+
     /// Returns a migrator that disables foreign key checks in all newly
     /// registered migrations.
     ///
@@ -157,9 +157,9 @@ public struct DatabaseMigrator: Sendable {
     public func disablingDeferredForeignKeyChecks() -> DatabaseMigrator {
         with { $0.defersForeignKeyChecks = false }
     }
-    
+
     // MARK: - Registering Migrations
-    
+
     /// Registers a migration.
     ///
     /// The registered migration is appended to the list of migrations. It
@@ -220,7 +220,7 @@ public struct DatabaseMigrator: Sendable {
             try migrate(db)
         }
     }
-    
+
     /// Registers a merged migration.
     ///
     /// Like migrations registered with ``registerMigration(_:foreignKeyChecks:migrate:)``,
@@ -324,10 +324,11 @@ public struct DatabaseMigrator: Sendable {
             } else {
                 migrationChecks = .disabled
             }
+
         case .immediate:
             migrationChecks = .immediate
         }
-        
+
         // Remove the migration identifier from the list of merged identifiers.
         // Arguably, the semantics are ambiguous. And raising a fatal error
         // is a high price when we can just fix the input.
@@ -340,9 +341,9 @@ public struct DatabaseMigrator: Sendable {
             foreignKeyChecks: migrationChecks,
             migrate: migrate))
     }
-    
+
     // MARK: - Applying Migrations
-    
+
     /// Runs all unapplied migrations, in the same order as they
     /// were registered.
     ///
@@ -354,7 +355,7 @@ public struct DatabaseMigrator: Sendable {
         }
         try migrate(writer, upTo: lastMigrationIdentifier)
     }
-    
+
     /// Runs all unapplied migrations, in the same order as they
     /// were registered, up to the target migration identifier (included).
     ///
@@ -372,7 +373,7 @@ public struct DatabaseMigrator: Sendable {
             try migrate(db, upTo: targetIdentifier)
         }
     }
-    
+
     /// Schedules unapplied migrations for execution, and returns immediately.
     ///
     /// - parameter writer: A DatabaseWriter.
@@ -396,9 +397,9 @@ public struct DatabaseMigrator: Sendable {
             }
         }
     }
-    
+
     // MARK: - Detecting Schema Changes
-    
+
     /// Returns a boolean value indicating whether the migrator detects a
     /// change in the definition of migrations.
     ///
@@ -431,7 +432,7 @@ public struct DatabaseMigrator: Sendable {
             // Database contains an unknown migration
             return true
         }
-        
+
         if let lastAppliedIdentifier = _migrations.keys
             .last(where: { appliedIdentifiers.contains($0) })
         {
@@ -448,7 +449,7 @@ public struct DatabaseMigrator: Sendable {
                 tmpConfig.targetQueue = nil // Avoid deadlocks
                 tmpConfig.writeTargetQueue = nil // Avoid deadlocks
                 tmpConfig.label = "GRDB.DatabaseMigrator.temporary"
-                
+
                 // Create the temporary database on disk, just in
                 // case migrations would involve a lot of data.
                 //
@@ -471,7 +472,7 @@ public struct DatabaseMigrator: Sendable {
                     return try db.schema(.main)
                 }
             }()
-            
+
             // Only compare user objects
             func isUserObject(_ object: SchemaObject) -> Bool {
                 !Database.isSQLiteInternalTable(object.name) && !Database.isGRDBInternalTable(object.name)
@@ -482,18 +483,18 @@ public struct DatabaseMigrator: Sendable {
                 return true
             }
         }
-        
+
         return false
     }
-    
+
     // MARK: - Querying Migrations
-    
+
     /// The list of registered migration identifiers, in the same order as they
     /// have been registered.
     public var migrations: [String] {
         _migrations.keys
     }
-    
+
     /// Returns the identifiers of registered and applied migrations, in the
     /// order of registration.
     ///
@@ -503,7 +504,7 @@ public struct DatabaseMigrator: Sendable {
         let appliedIdentifiers = try self.appliedIdentifiers(db)
         return _migrations.keys.filter { appliedIdentifiers.contains($0) }
     }
-    
+
     /// Returns the applied migration identifiers, even unregistered ones.
     ///
     /// - parameter db: A database connection.
@@ -519,7 +520,7 @@ public struct DatabaseMigrator: Sendable {
             throw error
         }
     }
-    
+
     /// Returns the identifiers of registered and completed migrations, in the
     /// order of registration.
     ///
@@ -535,7 +536,7 @@ public struct DatabaseMigrator: Sendable {
             .prefix(while: { (applied: String, known: String) in applied == known })
             .map { $0.0 }
     }
-    
+
     /// A boolean value indicating whether all registered migrations, and only
     /// registered migrations, have been applied.
     ///
@@ -544,7 +545,7 @@ public struct DatabaseMigrator: Sendable {
     public func hasCompletedMigrations(_ db: Database) throws -> Bool {
         try completedMigrations(db).last == _migrations.keys.last
     }
-    
+
     /// A boolean value indicating whether the database refers to
     /// unregistered migrations.
     ///
@@ -558,31 +559,31 @@ public struct DatabaseMigrator: Sendable {
         let knownIdentifiers = _migrations.keys
         return appliedIdentifiers.contains { !knownIdentifiers.contains($0) }
     }
-    
+
     // MARK: - Non public
-    
+
     private struct Execution {
         enum Mode {
             case run(mergedIdentifiers: Set<String>)
             case deleteMergedIdentifiers
         }
-        
+
         var migration: Migration
         var mode: Mode
     }
-    
+
     private mutating func registerMigration(_ migration: Migration) {
         GRDBPrecondition(
             _migrations[migration.identifier] == nil,
             "already registered migration: \(String(reflecting: migration.identifier))")
         _migrations.appendValue(migration, forKey: migration.identifier)
     }
-    
+
     /// Returns unapplied migration executions
     private func unappliedExecutions(upTo targetIdentifier: String, appliedIdentifiers: Set<String>) -> [Execution] {
         var executions: [Execution] = []
         var foundTarget = false
-        
+
         for (identifier, migration) in _migrations {
             if appliedIdentifiers.contains(identifier) {
                 if !migration.mergedIdentifiers.isDisjoint(with: appliedIdentifiers) {
@@ -597,13 +598,13 @@ public struct DatabaseMigrator: Sendable {
                     mode: .run(mergedIdentifiers: appliedMergedIdentifiers)
                 ))
             }
-            
+
             if identifier == targetIdentifier {
                 foundTarget = true
                 break
             }
         }
-        
+
         // targetIdentifier must refer to a registered migration
         GRDBPrecondition(
             foundTarget,
@@ -611,16 +612,16 @@ public struct DatabaseMigrator: Sendable {
         
         return executions
     }
-    
+
     private func runMigrations(_ db: Database, upTo targetIdentifier: String) throws {
         try db.execute(sql: "CREATE TABLE IF NOT EXISTS grdb_migrations (identifier TEXT NOT NULL PRIMARY KEY)")
-        
+
         // Subsequent migration must not be applied
         let appliedMigrations = try self.appliedMigrations(db) // Only known ids
         if let targetIndex = _migrations.keys.firstIndex(of: targetIdentifier),
-           let lastAppliedMigration = appliedMigrations.last,
-           let lastAppliedIndex = _migrations.keys.firstIndex(of: lastAppliedMigration),
-           targetIndex < lastAppliedIndex
+            let lastAppliedMigration = appliedMigrations.last,
+            let lastAppliedIndex = _migrations.keys.firstIndex(of: lastAppliedMigration),
+            targetIndex < lastAppliedIndex
         {
             fatalError("database is already migrated beyond migration \(String(reflecting: targetIdentifier))")
         }
@@ -633,17 +634,18 @@ public struct DatabaseMigrator: Sendable {
         if unappliedExecutions.isEmpty {
             return
         }
-        
+
         for execution in unappliedExecutions {
             switch execution.mode {
             case .run(let mergedIdentifiers):
                 try execution.migration.run(db, mergedIdentifiers: mergedIdentifiers)
+
             case .deleteMergedIdentifiers:
                 try execution.migration.deleteMergedIdentifiers(db)
             }
         }
     }
-    
+
     private func migrate(_ db: Database, upTo targetIdentifier: String) throws {
         if eraseDatabaseOnSchemaChange {
             var needsErase = false
@@ -655,7 +657,7 @@ public struct DatabaseMigrator: Sendable {
                 try db.erase()
             }
         }
-        
+
         // Migrate to target schema
         try runMigrations(db, upTo: targetIdentifier)
     }

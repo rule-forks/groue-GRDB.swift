@@ -1,7 +1,7 @@
 extension FetchableRecord where Self: TableRecord {
-    
+
     // MARK: Fetching All
-    
+
     /// Returns a cursor over all records fetched from the database.
     ///
     /// For example:
@@ -33,7 +33,7 @@ extension FetchableRecord where Self: TableRecord {
     public static func fetchCursor(_ db: Database) throws -> RecordCursor<Self> {
         try all().fetchCursor(db)
     }
-    
+
     /// Returns an array of all records fetched from the database.
     ///
     /// For example:
@@ -55,7 +55,7 @@ extension FetchableRecord where Self: TableRecord {
     public static func fetchAll(_ db: Database) throws -> [Self] {
         try all().fetchAll(db)
     }
-    
+
     /// Returns a single record fetched from the database.
     ///
     /// For example:
@@ -98,9 +98,9 @@ extension FetchableRecord where Self: TableRecord & Hashable {
 }
 
 extension FetchableRecord where Self: TableRecord {
-    
+
     // MARK: Fetching by Single-Column Primary Key
-    
+
     /// Returns a cursor over records identified by their primary keys.
     ///
     /// For example:
@@ -134,7 +134,7 @@ extension FetchableRecord where Self: TableRecord {
     ) throws -> RecordCursor<Self> {
         try filter(keys: keys).fetchCursor(db)
     }
-    
+
     /// Returns an array of records identified by their primary keys.
     ///
     /// For example:
@@ -164,7 +164,7 @@ extension FetchableRecord where Self: TableRecord {
         }
         return try filter(keys: keys).fetchAll(db)
     }
-    
+
     /// Returns the record identified by a primary key.
     ///
     /// For example:
@@ -188,7 +188,7 @@ extension FetchableRecord where Self: TableRecord {
         }
         return try filter(key: key).fetchOne(db)
     }
-    
+
     /// Returns the record identified by a primary key, or throws an error if
     /// the record does not exist.
     ///
@@ -217,9 +217,9 @@ extension FetchableRecord where Self: TableRecord {
 }
 
 extension FetchableRecord where Self: TableRecord & Identifiable, ID: DatabaseValueConvertible {
-    
+
     // MARK: Fetching by Single-Column Primary Key
-    
+
     /// Returns a cursor over records identified by their primary keys.
     ///
     /// For example:
@@ -253,7 +253,7 @@ extension FetchableRecord where Self: TableRecord & Identifiable, ID: DatabaseVa
     ) throws -> RecordCursor<Self> {
         try filter(ids: ids).fetchCursor(db)
     }
-    
+
     /// Returns an array of records identified by their primary keys.
     ///
     /// For example:
@@ -283,7 +283,7 @@ extension FetchableRecord where Self: TableRecord & Identifiable, ID: DatabaseVa
         }
         return try filter(ids: ids).fetchAll(db)
     }
-    
+
     /// Returns the record identified by a primary key.
     ///
     /// For example:
@@ -303,7 +303,7 @@ extension FetchableRecord where Self: TableRecord & Identifiable, ID: DatabaseVa
     public static func fetchOne(_ db: Database, id: ID) throws -> Self? {
         try filter(id: id).fetchOne(db)
     }
-    
+
     /// Returns the record identified by a primary key, or throws an error if
     /// the record does not exist.
     ///
@@ -387,9 +387,9 @@ extension FetchableRecord where Self: TableRecord & Hashable & Identifiable, ID:
 }
 
 extension FetchableRecord where Self: TableRecord {
-    
+
     // MARK: Fetching by Key
-    
+
     /// Returns a cursor over records identified by the provided unique keys
     /// (primary key or any key with a unique index on it).
     ///
@@ -425,7 +425,7 @@ extension FetchableRecord where Self: TableRecord {
     {
         try filter(keys: keys).fetchCursor(db)
     }
-    
+
     /// Returns an array of records identified by the provided unique keys
     /// (primary key or any key with a unique index on it).
     ///
@@ -454,7 +454,7 @@ extension FetchableRecord where Self: TableRecord {
         }
         return try filter(keys: keys).fetchAll(db)
     }
-    
+
     /// Returns the record identified by a unique key (the primary key or
     /// any key with a unique index on it).
     ///
@@ -478,7 +478,7 @@ extension FetchableRecord where Self: TableRecord {
         }
         return try filter(key: key).fetchOne(db)
     }
-    
+
     /// Returns the record identified by a unique key (the primary key or
     /// any key with a unique index on it), or throws an error if the record
     /// does not exist.

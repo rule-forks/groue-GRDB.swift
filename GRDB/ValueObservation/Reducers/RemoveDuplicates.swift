@@ -19,7 +19,7 @@ extension ValueObservation {
         // Anyway if we would not accept non-sendable closures, we could
         // not deal with `Equatable.==`...
         nonisolated(unsafe) let predicate = predicate
-        
+
         return mapReducer { ValueReducers.RemoveDuplicates($0, predicate: predicate) }
     }
 }
@@ -68,7 +68,7 @@ extension ValueObservation where Reducer.Value: Equatable {
     /// >     .map { rows in try rows.map(TeamInfo.init(row:)) }
     /// > ```
     public func removeDuplicates()
-    -> ValueObservation<ValueReducers.RemoveDuplicates<Reducer>>
+        -> ValueObservation<ValueReducers.RemoveDuplicates<Reducer>>
     {
         mapReducer { ValueReducers.RemoveDuplicates($0, predicate: ==) }
     }
@@ -83,16 +83,16 @@ extension ValueReducers {
         private var base: Base
         private var previousValue: Base.Value?
         private var predicate: (Base.Value, Base.Value) -> Bool
-        
+
         init(_ base: Base, predicate: @escaping (Base.Value, Base.Value) -> Bool) {
             self.base = base
             self.predicate = predicate
         }
-        
+
         public func _makeFetcher() -> Base.Fetcher {
             base._makeFetcher()
         }
-        
+
         public mutating func _value(_ fetched: Base.Fetcher.Value) throws -> Base.Value? {
             guard let value = try base._value(fetched) else {
                 return nil
