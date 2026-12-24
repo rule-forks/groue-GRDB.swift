@@ -67,7 +67,8 @@ let package = Package(
         .target(
             name: "GRDB",
             dependencies: [
-                .target(name: "GRDBSQLite")
+                .target(name: "GRDBSQLite"),
+                .product(name: "SQLite Handle", package: "sqlite-handle"),
             ],
             path: "GRDB",
             resources: [.copy("PrivacyInfo.xcprivacy")],

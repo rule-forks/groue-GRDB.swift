@@ -603,10 +603,12 @@ extension Database {
         // We don't use `try makeStatement(sql:)` in order to avoid throwing an
         // error (this annoys users who set a breakpoint on Swift errors).
         let sql = "SELECT rowid AS checkWithoutRowidOptimization FROM \(table.quotedDatabaseIdentifier)"
-        var statement: SQLiteStatement?
-        let code = sqlite3_prepare_v2(sqliteConnection, sql, -1, &statement, nil)
-        defer { sqlite3_finalize(statement) }
-        return code == SQLITE_OK
+        do {
+            _ = try prepareSQLiteStatement(sql: sql)
+            return true
+        } catch {
+            return false
+        }
     }
     
     /// The indexes on table named `tableName`.

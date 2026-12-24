@@ -1,3 +1,5 @@
+internal import SQLite_Handle
+
 // Import C SQLite functions
 #if GRDBCIPHER // CocoaPods (SQLCipher subspec)
 import SQLCipher
@@ -155,6 +157,9 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     /// ``DatabaseReader/close()``.
     public private(set) var sqliteConnection: SQLiteConnection?
     
+    @exclusivity(unchecked)
+    private var handle: SQLite.Handle?
+
     // MARK: - Configuration
     
     /// The error logging function.
@@ -461,7 +466,9 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         description: String,
         configuration: Configuration) throws
     {
-        self.sqliteConnection = try Database.openConnection(path: path, flags: configuration.SQLiteOpenFlags)
+        let handle = try Database.openConnection(path: path, flags: configuration.SQLiteOpenFlags)
+        self.sqliteConnection = handle.pointer
+        self.handle = consume handle
         self.description = description
         self.configuration = configuration
         self.schemaSource = configuration.schemaSource
@@ -480,30 +487,46 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     
     // MARK: - Database Opening
     
-    private static func openConnection(path: String, flags: CInt) throws -> SQLiteConnection {
+    private static func openConnection(path: String, flags: CInt) throws -> SQLite.Handle {
         // See <https://www.sqlite.org/c3ref/open.html>
-        var sqliteConnection: SQLiteConnection?
-        let code = sqlite3_open_v2(path, &sqliteConnection, flags, nil)
-        guard code == SQLITE_OK else {
-            // https://www.sqlite.org/c3ref/open.html
-            // > Whether or not an error occurs when it is opened, resources
-            // > associated with the database connection handle should be
-            // > released by passing it to sqlite3_close() when it is no
-            // > longer required.
-            //
-            // https://www.sqlite.org/c3ref/close.html
-            // > Calling sqlite3_close() or sqlite3_close_v2() with a NULL
-            // > pointer argument is a harmless no-op.
-            //
-            // Read the error message before the connection is closed.
-            let message = sqliteConnection.map { String(cString: sqlite3_errmsg($0)) }
-            _ = sqlite3_close(sqliteConnection) // ignore result code
+        do {
+            return try SQLite.Handle(path: path, options: SQLite.Handle.Options(rawValue: flags))
+        } catch {
+            var code = error.extendedCode.rawValue
+            if (flags & SQLITE_OPEN_EXRESCODE) == 0 {
+                code &= 0xFF
+            }
+            var message = error.message
+            if let suffixed = message, suffixed.hasSuffix(": \(path)") {
+                message = String(suffixed.dropLast(path.count + 2))
+            }
             throw DatabaseError(resultCode: code, message: message)
         }
-        guard let sqliteConnection else {
-            throw DatabaseError(resultCode: .SQLITE_INTERNAL) // WTF SQLite?
+    }
+
+    // MARK: - Statement Preparation
+
+    func prepareSQLiteStatement(
+        cString: inout UnsafePointer<CChar>,
+        prepFlags: CUnsignedInt
+    ) throws(SQLite.Error) -> SQLite.Statement? {
+        guard sqliteConnection != nil else { throw SQLite.Error(code: SQLITE_MISUSE) }
+        return try handle?.prepare(cString: &cString, options: SQLite.Statement.Options(rawValue: prepFlags))
+    }
+
+    func prepareSQLiteStatement(sql: String) throws(SQLite.Error) -> SQLite.Statement? {
+        guard sqliteConnection != nil else { throw SQLite.Error(code: SQLITE_MISUSE) }
+        var rest = sql[...]
+        return try handle?.prepare(&rest)
+    }
+
+    func withSQLiteStatement<T>(sql: String, _ body: (SQLiteStatement?) throws -> T) rethrows -> T {
+        guard let statement = try? prepareSQLiteStatement(sql: sql) else {
+            return try body(nil)
         }
-        return sqliteConnection
+        return try withExtendedLifetime(statement) {
+            try body(statement.pointer)
+        }
     }
     
     // MARK: - Database Setup
@@ -678,8 +701,10 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         // > statements or unfinished sqlite3_backup objects then
         // > sqlite3_close() will leave the database connection open and
         // > return SQLITE_BUSY.
-        let code = sqlite3_close(sqliteConnection)
-        guard code == SQLITE_OK else {
+        do {
+            try SQLite.Handle.close(&handle)
+        } catch {
+            let code = error.extendedCode.rawValue
             // So there remain some unfinalized prepared statement somewhere.
             if let log = Self.logError {
                 if ResultCode(rawValue: code).primaryResultCode == .SQLITE_BUSY {
@@ -727,13 +752,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         // > The sqlite3_close_v2() interface is intended for use with host
         // > languages that are garbage collected, and where the order in which
         // > destructors are called is arbitrary.
-        let code = sqlite3_close_v2(sqliteConnection)
-        if code != SQLITE_OK, let log = Self.logError {
-            // A rare situation where GRDB doesn't fatalError on
-            // unprocessed errors.
-            let message = String(cString: sqlite3_errmsg(sqliteConnection))
-            log(ResultCode(rawValue: code), "could not close database: \(message)")
-        }
+        handle = nil
         
         self.sqliteConnection = nil
         configuration.SQLiteConnectionDidClose?()
@@ -1339,15 +1358,14 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         
         // Don't return String.fetchOne(self, sql: "PRAGMA journal_mode"), so
         // that we don't create an infinite loop in checkForSuspensionViolation(from:)
-        var statement: SQLiteStatement?
         let sql = "PRAGMA journal_mode"
-        sqlite3_prepare_v2(sqliteConnection, sql, -1, &statement, nil)
-        defer { sqlite3_finalize(statement) }
-        sqlite3_step(statement)
-        guard let cString = sqlite3_column_text(statement, 0) else {
-            throw DatabaseError(resultCode: lastErrorCode, message: lastErrorMessage, sql: sql)
+        let journalMode = try withSQLiteStatement(sql: sql) { statement in
+            sqlite3_step(statement)
+            guard let cString = sqlite3_column_text(statement, 0) else {
+                throw DatabaseError(resultCode: lastErrorCode, message: lastErrorMessage, sql: sql)
+            }
+            return String(cString: cString)
         }
-        let journalMode = String(cString: cString)
         journalModeCache = journalMode
         return journalMode
     }

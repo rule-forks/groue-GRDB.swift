@@ -1,3 +1,5 @@
+internal import SQLite_Handle
+
 // Import C SQLite functions
 #if GRDBCIPHER // CocoaPods (SQLCipher subspec)
 import SQLCipher
@@ -69,6 +71,9 @@ public final class Statement {
     /// The raw SQLite statement, suitable for the SQLite C API.
     public let sqliteStatement: SQLiteStatement
     
+    @exclusivity(unchecked)
+    private var prepared: SQLite.Statement
+
     /// The SQL query.
     public var sql: String {
         SchedulingWatchdog.preconditionValidQueue(database)
@@ -178,30 +183,27 @@ public final class Statement {
         let authorizer = database.authorizer
         authorizer.reset()
         
-        var sqliteStatement: SQLiteStatement?
-        let code = sqlite3_prepare_v3(
-            database.sqliteConnection, statementStart, -1, prepFlags,
-            &sqliteStatement, statementEnd)
-        
-        guard code == SQLITE_OK else {
-            try database.statementCompilationDidFail(at: statementStart, withResultCode: code)
+        var rest = statementStart
+        let prepared: SQLite.Statement?
+        do {
+            prepared = try database.prepareSQLiteStatement(cString: &rest, prepFlags: prepFlags)
+        } catch {
+            try database.statementCompilationDidFail(at: statementStart, withResultCode: error.extendedCode.rawValue)
         }
+        statementEnd.pointee = rest
         
-        guard let sqliteStatement else {
+        guard let prepared else {
             return nil
         }
         
         self.database = database
-        self.sqliteStatement = sqliteStatement
+        self.sqliteStatement = prepared.pointer
+        self.prepared = prepared
         self.databaseRegion = authorizer.selectedRegion
         self.invalidatesDatabaseSchemaCache = authorizer.invalidatesDatabaseSchemaCache
         self.transactionEffect = authorizer.transactionEffect
         self.authorizerEventKinds = authorizer.databaseEventKinds
         self.isQueryOnlyPragma = authorizer.isQueryOnlyPragma
-    }
-    
-    deinit {
-        sqlite3_finalize(sqliteStatement)
     }
     
     // MARK: Arguments
@@ -444,34 +446,39 @@ public final class Statement {
     }
     
     // 1-based index
-    func bind(_ value: some StatementBinding, at index: CInt) {
-        let code = value.bind(to: sqliteStatement, at: index)
-        
+    func bind(_ value: DatabaseValue, at index: CInt) {
         // It looks like sqlite3_bind_xxx() functions do not access the file system.
         // They should thus succeed, unless a GRDB bug: there is no point throwing any error.
-        guard code == SQLITE_OK else {
+        do {
+            let index = Int(index)
+            switch value.storage {
+            case .null: try prepared.bind(null: index)
+            case .int64(let int64): try prepared.bind(integer: int64, at: index)
+            case .double(let double): try prepared.bind(real: double, at: index)
+            case .string(let string): try prepared.bind(text: string, at: index)
+            case .blob(let data): try prepared.bind(blob: data.bytes, at: index)
+            }
+        } catch {
+            let code = (error as? SQLite.Error)?.extendedCode.rawValue ?? SQLITE_ERROR
             fatalError(DatabaseError(resultCode: code, message: database.lastErrorMessage, sql: sql))
         }
     }
     
     // Don't make this one public unless we keep the arguments property in sync.
     func clearBindings() {
-        // It looks like sqlite3_clear_bindings() does not access the file system.
-        // This function call should thus succeed, unless a GRDB bug: there is
-        // no point throwing any error.
-        let code = sqlite3_clear_bindings(sqliteStatement)
-        guard code == SQLITE_OK else {
-            fatalError(DatabaseError(resultCode: code, message: database.lastErrorMessage, sql: sql))
-        }
+        prepared.unbind()
     }
     
     // MARK: Execution
     
     func reset() throws {
         SchedulingWatchdog.preconditionValidQueue(database)
-        let code = sqlite3_reset(sqliteStatement)
-        guard code == SQLITE_OK else {
-            throw DatabaseError(resultCode: code, message: database.lastErrorMessage, sql: sql)
+        if let failure = prepared.reset() {
+            throw DatabaseError(
+                resultCode: failure.extendedCode.rawValue,
+                message: database.lastErrorMessage,
+                sql: sql
+            )
         }
     }
     
@@ -597,12 +604,27 @@ public final class Statement {
         }
     }
     
+    private func stepCode() -> CInt {
+        Statement.code(stepping: &prepared)
+    }
+
+    private static func code(stepping statement: inout SQLite.Statement) -> CInt {
+        do {
+            if try statement.step() != nil {
+                return SQLITE_ROW
+            }
+            return SQLITE_DONE
+        } catch {
+            return error.extendedCode.rawValue
+        }
+    }
+
     private func executeAllSteps() throws {
         try database.statementWillExecute(self)
         
         // Iterate all rows, since they may execute side effects.
         while true {
-            switch sqlite3_step(sqliteStatement) {
+            switch stepCode() {
             case SQLITE_DONE:
                 try database.statementDidExecute(self)
                 return
@@ -627,7 +649,7 @@ public final class Statement {
         }
         
         while true {
-            switch sqlite3_step(sqliteStatement) {
+            switch stepCode() {
             case SQLITE_DONE:
                 try database.statementDidExecute(self)
                 return
@@ -646,7 +668,7 @@ public final class Statement {
             try database.statementWillExecute(self)
         }
         
-        switch sqlite3_step(sqliteStatement) {
+        switch stepCode() {
         case SQLITE_DONE:
             try database.statementDidExecute(self)
             return nil
