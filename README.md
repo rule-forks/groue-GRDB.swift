@@ -1,3 +1,24 @@
+# groue-GRDB.swift
+
+Building this package gives a work under the AGPL 3.0 (`LICENSE`) or under rule.codes' commercial licence, sold at https://rule.codes.
+
+A fork of `groue/GRDB.swift`. Not affiliated with `groue`.
+
+The API of [GRDB.swift](https://github.com/groue/GRDB.swift) 7.12.1. The fork is in preparation. Nearly all of its code is the original's; the SQLite beneath it is the one rule.codes' packages use, from [sqlite-handle](https://github.com/rule-codes/sqlite-handle):
+
+- On Apple platforms that is the system's SQLite, as in the original.
+- On Linux it is the copy that sqlite-handle compiles, not the system's `libsqlite3`.
+
+The modules are still `GRDB` and `GRDBSQLite`, and the products `GRDB`, `GRDB-dynamic` and `GRDBSQLite`. It needs Swift 6.4, and macOS, iOS, tvOS, watchOS or visionOS 27 on Apple's platforms.
+
+## License
+
+This package's own code is under AGPL 3.0 only, in `LICENSE`. rule.codes sells a commercial licence for it at https://rule.codes. The names, documentation, tests and code of GRDB are Gwendal Roué's, under the MIT licence in `LICENSE-MIT`. Parts of `GRDB/Core/Cursor.swift`, `GRDB/Record/FetchableRecord.swift` and `GRDB/Record/EncodableRecord.swift` come from the Swift project, under the Apache License 2.0 with Runtime Library Exception in `LICENSE-APACHE`. `GRDB/Utils/Inflections+English.swift` holds a second MIT notice, David Heinemeier Hansson's. Each file keeps its header.
+
+## The original's README
+
+What follows is the README of GRDB.swift 7.12.1, unchanged. Its installation section is about the original package.
+
 <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/groue/GRDB.swift/master/GRDB~dark.png">
     <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/groue/GRDB.swift/master/GRDB.png">
