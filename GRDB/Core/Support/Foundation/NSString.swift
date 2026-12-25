@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 /// NSString adopts DatabaseValueConvertible
 extension NSString: DatabaseValueConvertible {

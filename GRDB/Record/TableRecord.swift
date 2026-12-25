@@ -310,7 +310,7 @@ extension TableRecord {
     /// - HTTPRequest -> "httpRequest"
     /// - TOEFL -> "toefl"
     static var defaultDatabaseTableName: String {
-        if let cached = defaultDatabaseTableNameCache.object(forKey: "\(Self.self)" as NSString) {
+        if let cached = unsafe defaultDatabaseTableNameCache.object(forKey: "\(Self.self)" as NSString) {
             return cached as String
         }
         let typeName = "\(Self.self)".replacingOccurrences(of: "(.)\\b.*$", with: "$1", options: [.regularExpression])
@@ -329,7 +329,7 @@ extension TableRecord {
         default:
             tableName = initial.dropLast().lowercased() + typeName.dropFirst(initial.count - 1)
         }
-        defaultDatabaseTableNameCache.setObject(tableName as NSString, forKey: "\(Self.self)" as NSString)
+        unsafe defaultDatabaseTableNameCache.setObject(tableName as NSString, forKey: "\(Self.self)" as NSString)
         return tableName
     }
 

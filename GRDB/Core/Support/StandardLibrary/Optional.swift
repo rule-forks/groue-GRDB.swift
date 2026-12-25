@@ -1,23 +1,23 @@
 // Import C SQLite functions
 #if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
-    import SQLCipher
+    public import SQLCipher
 #elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
-    import SQLite3
+    public import SQLite3
 #elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
 #elseif SQLCipher
-    import SQLCipher
+    public import SQLCipher
 #else  // Default SPM trait must be the default. It impossible to detect from Xcode.
-    import GRDBSQLite
+    public import GRDBSQLite
 #endif
 
 extension Optional: StatementBinding where Wrapped: StatementBinding {
     public func bind(to sqliteStatement: SQLiteStatement, at index: CInt) -> CInt {
         switch self {
         case .none:
-            return sqlite3_bind_null(sqliteStatement, index)
+            return unsafe sqlite3_bind_null(sqliteStatement, index)
 
         case .some(let value):
-            return value.bind(to: sqliteStatement, at: index)
+            return unsafe value.bind(to: sqliteStatement, at: index)
         }
     }
 }
@@ -93,10 +93,10 @@ extension Optional: StatementColumnConvertible where Wrapped: StatementColumnCon
     @inline(__always)
     @inlinable
     public static func fromStatement(_ sqliteStatement: SQLiteStatement, atUncheckedIndex index: CInt) -> Self? {
-        if let value = Wrapped.fromStatement(sqliteStatement, atUncheckedIndex: index) {
+        if let value = unsafe Wrapped.fromStatement(sqliteStatement, atUncheckedIndex: index) {
             // Valid value
             return value
-        } else if sqlite3_column_type(sqliteStatement, index) == SQLITE_NULL {
+        } else if unsafe sqlite3_column_type(sqliteStatement, index) == SQLITE_NULL {
             // NULL
             return .some(.none)
         } else {
@@ -106,7 +106,7 @@ extension Optional: StatementColumnConvertible where Wrapped: StatementColumnCon
     }
 
     public init?(sqliteStatement: SQLiteStatement, index: CInt) {
-        guard let value = Wrapped(sqliteStatement: sqliteStatement, index: index) else {
+        guard let value = unsafe Wrapped(sqliteStatement: sqliteStatement, index: index) else {
             return nil
         }
         self = .some(value)

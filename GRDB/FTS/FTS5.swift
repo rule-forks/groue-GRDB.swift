@@ -1,13 +1,13 @@
 #if SQLITE_ENABLE_FTS5
     // Import C SQLite functions
     #if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
-        import SQLCipher
+        public import SQLCipher
     #elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
-        import SQLite3
+        public import SQLite3
     #elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
     #elseif SQLCipher
     #else  // Default SPM trait must be the default. It impossible to detect from Xcode.
-        import GRDBSQLite
+        public import GRDBSQLite
     #endif
 
     import Foundation
@@ -123,19 +123,19 @@
             var api: UnsafePointer<fts5_api>?
             let type: StaticString = "fts5_api_ptr"
 
-            let code = sqlite3_prepare_v3(db.sqliteConnection, "SELECT fts5(?)", -1, 0, &statement, nil)
+            let code = unsafe sqlite3_prepare_v3(db.sqliteConnection, "SELECT fts5(?)", -1, 0, &statement, nil)
             guard code == SQLITE_OK else {
                 fatalError("FTS5 is not available")
             }
-            defer { sqlite3_finalize(statement) }
-            type.utf8Start.withMemoryRebound(to: CChar.self, capacity: type.utf8CodeUnitCount) { typePointer in
-                _ = sqlite3_bind_pointer(statement, 1, &api, typePointer, nil)
+            defer { unsafe sqlite3_finalize(statement) }
+            unsafe type.utf8Start.withMemoryRebound(to: CChar.self, capacity: type.utf8CodeUnitCount) { typePointer in
+                _ = unsafe sqlite3_bind_pointer(statement, 1, &api, typePointer, nil)
             }
-            sqlite3_step(statement)
-            guard let api else {
+            unsafe sqlite3_step(statement)
+            guard let api = unsafe api else {
                 fatalError("FTS5 is not available")
             }
-            return api
+            return unsafe api
         }
     }
 

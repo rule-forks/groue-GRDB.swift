@@ -29,10 +29,10 @@ struct RowDecodingContext {
             self.row = row.copy()
             self.sql = statement.sql
             self.statementArguments = statement.arguments
-        } else if let sqliteStatement = row.sqliteStatement {
+        } else if let sqliteStatement = unsafe row.sqliteStatement {
             self.key = key
             self.row = row.copy()
-            self.sql = String(cString: sqlite3_sql(sqliteStatement)).trimmedSQLStatement
+            self.sql = unsafe String(cString: sqlite3_sql(sqliteStatement)).trimmedSQLStatement
             self.statementArguments = nil  // Can't rebuild them
         } else {
             self.key = key
@@ -46,7 +46,7 @@ struct RowDecodingContext {
     @usableFromInline
     init(statement: Statement, index: Int) {
         self.key = .columnIndex(index)
-        self.row = Row(copiedFromSQLiteStatement: statement.sqliteStatement, statement: statement)
+        self.row = unsafe Row(copiedFromSQLiteStatement: statement.sqliteStatement, statement: statement)
         self.sql = statement.sql
         self.statementArguments = statement.arguments
     }

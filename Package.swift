@@ -1,44 +1,11 @@
 // swift-tools-version: 6.4
 // The swift-tools-version declares the minimum version of Swift required to build this package.
 
-import Foundation
 import PackageDescription
 
-let darwinPlatforms: [Platform] = [
-    .iOS,
-    .macOS,
-    .macCatalyst,
-    .tvOS,
-    .visionOS,
-    .watchOS,
-]
-var swiftSettings: [SwiftSetting] = [
-    .define("SQLITE_ENABLE_FTS5"),
-    .define("SQLITE_ENABLE_SNAPSHOT"),
-    // Not all Linux distributions have support for WAL snapshots.
-    .define("SQLITE_DISABLE_SNAPSHOT", .when(platforms: [.linux])),
-]
-var cSettings: [CSetting] = []
-var dependencies: [PackageDescription.Package.Dependency] = [
-    .package(url: "https://github.com/rule-codes/sqlite", branch: "main")
-]
-
-// Don't rely on those environment variables. They are ONLY testing conveniences:
-// $ SQLITE_ENABLE_PREUPDATE_HOOK=1 make test_SPM
-if ProcessInfo.processInfo.environment["SQLITE_ENABLE_PREUPDATE_HOOK"] == "1" {
-    swiftSettings.append(.define("SQLITE_ENABLE_PREUPDATE_HOOK"))
-    cSettings.append(.define("GRDB_SQLITE_ENABLE_PREUPDATE_HOOK"))
-}
-
-// The SPI_BUILDER environment variable enables documentation building
-// on <https://swiftpackageindex.com/groue/GRDB.swift>. See
-// <https://github.com/SwiftPackageIndex/SwiftPackageIndex-Server/issues/2122>
-// for more information.
-//
-// SPI_BUILDER also enables the `make docs-localhost` command.
-if ProcessInfo.processInfo.environment["SPI_BUILDER"] == "1" {
-    dependencies.append(.package(url: "https://github.com/apple/swift-docc-plugin", from: "1.0.0"))
-}
+// Don't rely on this environment variable. It is ONLY a testing convenience:
+// $ SQLITE_ENABLE_PREUPDATE_HOOK=1 swift test
+let preUpdateHook = Context.environment["SQLITE_ENABLE_PREUPDATE_HOOK"] == "1"
 
 let package = Package(
     name: "GRDB",
@@ -51,61 +18,59 @@ let package = Package(
         .visionOS(.v27),
     ],
     products: [
-        .library(name: "GRDBSQLite", targets: ["GRDBSQLite"]),
+        .library(name: "GRDBSQLite", targets: ["GRDBSQLite Shims"]),
         .library(name: "GRDB", targets: ["GRDB"]),
         .library(name: "GRDB-dynamic", type: .dynamic, targets: ["GRDB"]),
     ],
-    dependencies: dependencies,
+    dependencies: [
+        .package(url: "https://github.com/rule-codes/sqlite", branch: "main")
+    ],
     targets: [
-        // SQLite's C library with GRDB's wrappers of its variadic functions. The library is the one rule.codes links: the
-        // system's on Apple platforms, a compiled copy elsewhere.
+        // SQLite's C library with GRDB's wrappers of its variadic functions, as the module GRDBSQLite. The library is the
+        // one rule.codes links: the system's on Apple platforms, a compiled copy elsewhere.
         .target(
-            name: "GRDBSQLite",
+            name: "GRDBSQLite Shims",
             dependencies: [.product(name: "SQLite Handle C Library Shims", package: "sqlite")],
-            cSettings: cSettings
+            cSettings: preUpdateHook ? [.define("GRDB_SQLITE_ENABLE_PREUPDATE_HOOK")] : []
         ),
         .target(
             name: "GRDB",
             dependencies: [
-                .target(name: "GRDBSQLite"),
+                .target(name: "GRDBSQLite Shims"),
                 .product(name: "SQLite Handle", package: "sqlite"),
                 .product(name: "SQLite Handle Error", package: "sqlite"),
             ],
             path: "GRDB",
             resources: [.copy("PrivacyInfo.xcprivacy")],
-            cSettings: cSettings,
-            swiftSettings: swiftSettings
+            cSettings: preUpdateHook ? [.define("GRDB_SQLITE_ENABLE_PREUPDATE_HOOK")] : [],
+            swiftSettings: [
+                .define("SQLITE_ENABLE_FTS5"),
+                .define("SQLITE_ENABLE_SNAPSHOT"),
+                // Not all Linux distributions have support for WAL snapshots.
+                .define("SQLITE_DISABLE_SNAPSHOT", .when(platforms: [.linux])),
+            ] + (preUpdateHook ? [.define("SQLITE_ENABLE_PREUPDATE_HOOK")] : [])
         ),
         .testTarget(
             name: "GRDBTests",
-            dependencies: [.target(name: "GRDB")],
-            path: "Tests",
-            exclude: [
-                "CocoaPods",
-                "Crash",
-                "CustomSQLite",
-                "GRDBManualInstall",
-                "GRDBTests/Core/DatabasePool/getThreadsCount.c",
-                "Info.plist",
-                "Performance",
-                "SPM",
-                "Swift6Migration",
-                "generatePerformanceReport.rb",
-                "parsePerformanceTests.rb",
-            ],
+            dependencies: [.target(name: "GRDB"), .target(name: "GRDBSQLite Shims")],
+            path: "Tests/GRDBTests",
+            exclude: ["Core/DatabasePool/getThreadsCount.c"],
             resources: [
-                .copy("GRDBTests/Betty.jpeg"),
-                .copy("GRDBTests/Private/InflectionsTests.json"),
-                .copy("GRDBTests/ValueObservation/Issue1383.sqlite"),
-                .copy("GRDBTests/GRDBCipher/db.SQLCipher3"),
+                .copy("Betty.jpeg"),
+                .copy("Private/InflectionsTests.json"),
+                .copy("ValueObservation/Issue1383.sqlite"),
+                .copy("GRDBCipher/db.SQLCipher3"),
             ],
-            cSettings: cSettings,
-            swiftSettings: swiftSettings + [
+            cSettings: preUpdateHook ? [.define("GRDB_SQLITE_ENABLE_PREUPDATE_HOOK")] : [],
+            swiftSettings: [
+                .define("SQLITE_ENABLE_FTS5"),
+                .define("SQLITE_ENABLE_SNAPSHOT"),
+                .define("SQLITE_DISABLE_SNAPSHOT", .when(platforms: [.linux])),
                 // Tests still use the Swift 5 language mode.
                 .swiftLanguageMode(.v5),
                 .enableUpcomingFeature("InferSendableFromCaptures"),
                 .enableUpcomingFeature("GlobalActorIsolatedTypesUsability"),
-            ]
+            ] + (preUpdateHook ? [.define("SQLITE_ENABLE_PREUPDATE_HOOK")] : [])
         ),
     ],
     swiftLanguageModes: [.v6]
@@ -116,16 +81,23 @@ let package = Package(
 #if os(Linux)
     package.targets.append(
         .target(
-            name: "SQLite3",
+            name: "SQLite3 Shims",
             dependencies: [.product(name: "SQLite Handle C Library Shims", package: "sqlite")]
         )
     )
-    package.targets.first { $0.name == "GRDBTests" }?.dependencies.append(.target(name: "SQLite3"))
+    package.targets.first { $0.name == "GRDBTests" }?.dependencies.append(.target(name: "SQLite3 Shims"))
 #endif
 
 for target in package.targets where ![.system, .binary, .plugin, .macro, .test].contains(target.type) {
     target.swiftSettings =
         (target.swiftSettings ?? []) + [
-            .enableUpcomingFeature("MemberImportVisibility")
+            .strictMemorySafety(),
+            .enableUpcomingFeature("ExistentialAny"),
+            .enableUpcomingFeature("InternalImportsByDefault"),
+            .enableUpcomingFeature("MemberImportVisibility"),
+            .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+            .enableUpcomingFeature("InferIsolatedConformances"),
+            .enableExperimentalFeature("Lifetimes"),
+            .treatAllWarnings(as: .error),
         ]
 }

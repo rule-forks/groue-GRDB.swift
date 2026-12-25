@@ -1,9 +1,9 @@
 import Foundation
 
 #if canImport(Darwin)
-    import Dispatch
+    public import Dispatch
 #else
-    @preconcurrency import Dispatch
+    @unsafe @preconcurrency public import Dispatch
 #endif
 
 // Import C SQLite functions
@@ -18,7 +18,7 @@ import Foundation
     import GRDBSQLite
 #endif
 
-public struct Configuration: Sendable {
+@safe public struct Configuration: Sendable {
 
     // MARK: - Misc options
 
@@ -467,7 +467,7 @@ public struct Configuration: Sendable {
 
     // Workaround https://github.com/apple/swift/issues/72727
     mutating func onConnectionWillClose(_ callback: @escaping @Sendable (SQLiteConnection) -> Void) {
-        SQLiteConnectionWillClose = callback
+        unsafe SQLiteConnectionWillClose = unsafe callback
     }
 
     // Workaround https://github.com/apple/swift/issues/72727

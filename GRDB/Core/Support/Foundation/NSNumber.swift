@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 private let integerRoundingBehavior = NSDecimalNumberHandler(
     roundingMode: .plain,
@@ -29,7 +29,7 @@ extension NSNumber: DatabaseValueConvertible {
             return int64Value.databaseValue
         }
 
-        switch String(cString: objCType) {
+        switch unsafe String(cString: objCType) {
         case "c":
             return Int64(int8Value).databaseValue
 

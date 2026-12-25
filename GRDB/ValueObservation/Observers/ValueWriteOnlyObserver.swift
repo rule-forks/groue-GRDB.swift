@@ -188,7 +188,7 @@ extension ValueWriteOnlyObserver {
                     }
 
                     do {
-                        guard let initialValue = try self.reducer._value(fetchedValue) else {
+                        guard let initialValue = try unsafe self.reducer._value(fetchedValue) else {
                             fatalError("Broken contract: reducer has no initial value")
                         }
 
@@ -307,12 +307,12 @@ extension ValueWriteOnlyObserver: TransactionObserver {
             switch trackingMode {
             case .constantRegion, .constantRegionRecordedFromSelection:
                 // Tracked region is already known. Fetch only.
-                fetchedValue = try databaseAccess.fetch(db)
+                unsafe fetchedValue = try databaseAccess.fetch(db)
 
             case .nonConstantRegionRecordedFromSelection:
                 // Fetch and update the tracked region.
                 let (value, observedRegion) = try databaseAccess.fetchRecordingObservedRegion(db)
-                fetchedValue = value
+                unsafe fetchedValue = value
 
                 // Don't spam the user with region tracking events: wait for an actual change
                 if let willTrackRegion = events.willTrackRegion, observedRegion != observationState.region {
@@ -336,7 +336,7 @@ extension ValueWriteOnlyObserver: TransactionObserver {
                 }
 
                 do {
-                    let value = try self.reducer._value(fetchedValue)
+                    let value = try unsafe self.reducer._value(fetchedValue)
 
                     // Notify value
                     if let value {
@@ -397,7 +397,7 @@ extension ValueWriteOnlyObserver: DatabaseCancellable {
         }
     }
 
-    func notifyError(_ error: Error) {
+    func notifyError(_ error: any Swift.Error) {
         scheduler.schedule {
             let events = self.lock.synchronized {
                 let events = self.notificationCallbacks?.events

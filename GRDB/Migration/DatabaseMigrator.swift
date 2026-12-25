@@ -1,7 +1,8 @@
 import Foundation
 
 #if canImport(Combine)
-    import Combine
+    public import Combine
+    public import Dispatch
 #endif
 
 // TODO: provide concurrent apis for migrations that run @Sendable closures.
@@ -387,7 +388,7 @@ public struct DatabaseMigrator: Sendable {
     ///   from succeeding.
     public func asyncMigrate(
         _ writer: any DatabaseWriter,
-        completion: @escaping @Sendable (Result<Database, Error>) -> Void
+        completion: @escaping @Sendable (Result<Database, any Swift.Error>) -> Void
     ) {
         writer.asyncBarrierWriteWithoutTransaction { dbResult in
             do {
@@ -712,9 +713,9 @@ extension DatabaseMigrator: Refinable {}
         /// You build such a publisher from ``DatabaseMigrator``.
         public struct Migrate: Publisher {
             public typealias Output = Void
-            public typealias Failure = Error
+            public typealias Failure = any Swift.Error
 
-            fileprivate let upstream: AnyPublisher<Void, Error>
+            fileprivate let upstream: AnyPublisher<Void, any Swift.Error>
 
             public func receive<S>(subscriber: S) where S: Subscriber, Self.Failure == S.Failure, Self.Output == S.Input {
                 upstream.receive(subscriber: subscriber)

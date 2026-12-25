@@ -12,21 +12,21 @@ extension SQLiteDateParser {
 
     func components(from dateString: String) -> DatabaseDateComponents? {
         dateString.withCString { cString in
-            components(cString: cString, length: strlen(cString))
+            unsafe components(cString: cString, length: strlen(cString))
         }
     }
 
     @usableFromInline
     func components(cString: UnsafePointer<CChar>, length: Int) -> DatabaseDateComponents? {
-        assert(strlen(cString) == length)
+        unsafe assert(strlen(cString) == length)
 
         // "HH:MM" is the shortest valid string
         guard length >= 5 else { return nil }
 
         // "YYYY-..." -> datetime
-        if cString[4] == UInt8(ascii: "-") {
+        if unsafe cString[4] == UInt8(ascii: "-") {
             var components = DateComponents()
-            var parser = Parser(cString: cString, length: length)
+            var parser = unsafe Parser(cString: cString, length: length)
             guard let format = parseDatetimeFormat(parser: &parser, into: &components),
                 parser.length == 0
             else {
@@ -36,9 +36,9 @@ extension SQLiteDateParser {
         }
 
         // "HH-:..." -> time
-        if cString[2] == UInt8(ascii: ":") {
+        if unsafe cString[2] == UInt8(ascii: ":") {
             var components = DateComponents()
-            var parser = Parser(cString: cString, length: length)
+            var parser = unsafe Parser(cString: cString, length: length)
             guard let format = parseTimeFormat(parser: &parser, into: &components),
                 parser.length == 0
             else {
@@ -168,17 +168,17 @@ extension SQLiteDateParser {
         return false
     }
 
-    private struct Parser {
+    @safe private struct Parser {
         var cString: UnsafePointer<CChar>
         var length: Int
 
         private mutating func shift() {
-            cString += 1
+            unsafe cString += 1
             length -= 1
         }
 
         mutating func parse(_ scalar: Unicode.Scalar) -> Bool {
-            guard length > 0, cString[0] == UInt8(ascii: scalar) else {
+            guard length > 0, unsafe cString[0] == UInt8(ascii: scalar) else {
                 return false
             }
             shift()
@@ -189,7 +189,7 @@ extension SQLiteDateParser {
             guard length > 0 else {
                 return nil
             }
-            let char = cString[0]
+            let char = unsafe cString[0]
             let digit = char - CChar(bitPattern: UInt8(ascii: "0"))
             guard digit >= 0 && digit <= 9 else {
                 return nil

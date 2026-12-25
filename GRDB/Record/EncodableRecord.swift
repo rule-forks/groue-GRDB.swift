@@ -1,6 +1,6 @@
 // Changed by rule-forks from the original. The changes are in the history of this repository.
 
-import Foundation  // For JSONEncoder
+public import Foundation  // For JSONEncoder
 
 /// A type that can encode itself in a database row.
 ///
@@ -242,7 +242,7 @@ extension EncodableRecord {
         encoder.nonConformingFloatEncodingStrategy = .throw
         // guarantee some stability in order to ease record comparison
         encoder.outputFormatting = .sortedKeys
-        encoder.userInfo = databaseEncodingUserInfo
+        encoder.userInfo = databaseEncodingUserInfo.unchecked
         return encoder
     }
 
@@ -668,7 +668,7 @@ extension DatabaseDateEncodingStrategy {
             return Int64(floor(date.timeIntervalSince1970)).databaseValue
 
         case .iso8601:
-            return Self.iso8601Formatter.string(from: date).databaseValue
+            return unsafe Self.iso8601Formatter.string(from: date).databaseValue
 
         case .formatted(let formatter):
             return formatter.string(from: date).databaseValue

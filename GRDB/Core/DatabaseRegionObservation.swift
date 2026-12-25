@@ -1,7 +1,7 @@
 import Foundation
 
 #if canImport(Combine)
-    import Combine
+    public import Combine
 #endif
 
 public struct DatabaseRegionObservation: Sendable {
@@ -87,7 +87,7 @@ extension DatabaseRegionObservation {
     @preconcurrency  // For RxGRDB, see <https://github.com/RxSwiftCommunity/RxGRDB/issues/72#issuecomment-2631125658>
     public func start(
         in writer: any DatabaseWriter,
-        onError: @escaping @Sendable (Error) -> Void,
+        onError: @escaping @Sendable (any Swift.Error) -> Void,
         onChange: @escaping @Sendable (Database) -> Void
     )
         -> AnyDatabaseCancellable
@@ -169,7 +169,7 @@ private class DatabaseRegionObserver: TransactionObserver {
         /// You build such a publisher from ``DatabaseRegionObservation``.
         public struct DatabaseRegion: Publisher {
             public typealias Output = Database
-            public typealias Failure = Error
+            public typealias Failure = any Swift.Error
 
             let writer: any DatabaseWriter
             let observation: DatabaseRegionObservation
@@ -198,7 +198,7 @@ private class DatabaseRegionObserver: TransactionObserver {
             Subscription, @unchecked Sendable
         where
             Downstream: Subscriber & GRDBSendableMetatype,
-            Downstream.Failure == Error,
+            Downstream.Failure == any Swift.Error,
             Downstream.Input == Database
         {
             // @unchecked Sendable because `cancellable` and `state` are
@@ -298,7 +298,7 @@ private class DatabaseRegionObserver: TransactionObserver {
                 }
             }
 
-            private func receive(failure error: Error) {
+            private func receive(failure error: any Swift.Error) {
                 lock.synchronized {
                     if case .observing(let info) = state {
                         state = .finished

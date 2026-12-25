@@ -1,13 +1,13 @@
 // Import C SQLite functions
 #if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
-    import SQLCipher
+    public import SQLCipher
 #elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
-    import SQLite3
+    public import SQLite3
 #elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
 #elseif SQLCipher
-    import SQLCipher
+    public import SQLCipher
 #else  // Default SPM trait must be the default. It impossible to detect from Xcode.
-    import GRDBSQLite
+    public import GRDBSQLite
 #endif
 
 /// A type that can decode itself from the low-level C interface to
@@ -130,10 +130,10 @@ extension StatementColumnConvertible {
     @inline(__always)
     @inlinable
     public static func fromStatement(_ sqliteStatement: SQLiteStatement, atUncheckedIndex index: CInt) -> Self? {
-        if sqlite3_column_type(sqliteStatement, index) == SQLITE_NULL {
+        if unsafe sqlite3_column_type(sqliteStatement, index) == SQLITE_NULL {
             return nil
         }
-        return self.init(sqliteStatement: sqliteStatement, index: index)
+        return unsafe self.init(sqliteStatement: sqliteStatement, index: index)
     }
 }
 
@@ -149,7 +149,7 @@ extension DatabaseValueConvertible where Self: StatementColumnConvertible {
     )
         throws -> Never
     {
-        throw RowDecodingError.valueMismatch(
+        throw unsafe RowDecodingError.valueMismatch(
             Self.self,
             sqliteStatement: sqliteStatement,
             index: index,
@@ -165,8 +165,8 @@ extension DatabaseValueConvertible where Self: StatementColumnConvertible {
     )
         throws -> Self
     {
-        if let sqliteStatement = row.sqliteStatement {
-            return try fastDecode(
+        if let sqliteStatement = unsafe row.sqliteStatement {
+            return try unsafe fastDecode(
                 fromStatement: sqliteStatement,
                 atUncheckedIndex: CInt(index),
                 context: RowDecodingContext(row: row, key: .columnIndex(index))
@@ -185,10 +185,10 @@ extension DatabaseValueConvertible where Self: StatementColumnConvertible {
     )
         throws -> Self
     {
-        if let value = fromStatement(sqliteStatement, atUncheckedIndex: index) {
+        if let value = unsafe fromStatement(sqliteStatement, atUncheckedIndex: index) {
             return value
         } else {
-            try _valueMismatch(fromStatement: sqliteStatement, atUncheckedIndex: index, context: context())
+            try unsafe _valueMismatch(fromStatement: sqliteStatement, atUncheckedIndex: index, context: context())
         }
     }
 

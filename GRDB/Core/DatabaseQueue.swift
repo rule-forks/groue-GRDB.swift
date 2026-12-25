@@ -8,7 +8,7 @@ public final class DatabaseQueue {
     private let writer: SerializedDatabase
 
     /// If Database Suspension is enabled, this array contains the necessary `NotificationCenter` observers.
-    private var suspensionObservers: [NSObjectProtocol] = []
+    private var suspensionObservers: [any NSObjectProtocol] = []
 
     // MARK: - Initializers
 
@@ -232,7 +232,7 @@ extension DatabaseQueue: DatabaseReader {
         }
     }
 
-    public func read<T: Sendable>(
+    @concurrent public func read<T: Sendable>(
         _ value: @Sendable (Database) throws -> T
     ) async throws -> T {
         try await writer.execute { db in
@@ -243,7 +243,7 @@ extension DatabaseQueue: DatabaseReader {
     }
 
     public func asyncRead(
-        _ value: @escaping @Sendable (Result<Database, Error>) -> Void
+        _ value: @escaping @Sendable (Result<Database, any Swift.Error>) -> Void
     ) {
         writer.async { db in
             defer {
@@ -276,14 +276,14 @@ extension DatabaseQueue: DatabaseReader {
         try writer.sync(value)
     }
 
-    public func unsafeRead<T: Sendable>(
+    @concurrent public func unsafeRead<T: Sendable>(
         _ value: @Sendable (Database) throws -> T
     ) async throws -> T {
         try await writer.execute(value)
     }
 
     public func asyncUnsafeRead(
-        _ value: @escaping @Sendable (Result<Database, Error>) -> Void
+        _ value: @escaping @Sendable (Result<Database, any Swift.Error>) -> Void
     ) {
         writer.async { value(.success($0)) }
     }
@@ -293,7 +293,7 @@ extension DatabaseQueue: DatabaseReader {
     }
 
     public func spawnConcurrentRead(
-        _ value: @escaping @Sendable (Result<Database, Error>) -> Void
+        _ value: @escaping @Sendable (Result<Database, any Swift.Error>) -> Void
     ) {
         // Check that we're on the writer queue...
         writer.execute { db in
@@ -397,7 +397,7 @@ extension DatabaseQueue: DatabaseWriter {
         try writer.sync(updates)
     }
 
-    public func writeWithoutTransaction<T: Sendable>(
+    @concurrent public func writeWithoutTransaction<T: Sendable>(
         _ updates: @Sendable (Database) throws -> T
     ) async throws -> T {
         try await writer.execute(updates)
@@ -408,14 +408,14 @@ extension DatabaseQueue: DatabaseWriter {
         try writer.sync(updates)
     }
 
-    public func barrierWriteWithoutTransaction<T: Sendable>(
+    @concurrent public func barrierWriteWithoutTransaction<T: Sendable>(
         _ updates: @Sendable (Database) throws -> T
     ) async throws -> T {
         try await writer.execute(updates)
     }
 
     public func asyncBarrierWriteWithoutTransaction(
-        _ updates: @escaping @Sendable (Result<Database, Error>) -> Void
+        _ updates: @escaping @Sendable (Result<Database, any Swift.Error>) -> Void
     ) {
         writer.async { updates(.success($0)) }
     }

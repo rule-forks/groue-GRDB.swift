@@ -375,13 +375,13 @@ extension ValueConcurrentObserver {
 
                             switch self.trackingMode {
                             case .constantRegion(let regions):
-                                fetchedValue = try databaseAccess.fetch(db)
+                                unsafe fetchedValue = try databaseAccess.fetch(db)
                                 let region = try DatabaseRegion.union(regions)(db)
                                 initialRegion = try region.observableRegion(db)
 
                             case .constantRegionRecordedFromSelection,
                                 .nonConstantRegionRecordedFromSelection:
-                                (fetchedValue, initialRegion) = try databaseAccess.fetchRecordingObservedRegion(db)
+                                unsafe (fetchedValue, initialRegion) = try databaseAccess.fetchRecordingObservedRegion(db)
                             }
 
                             // Reduce
@@ -395,7 +395,7 @@ extension ValueConcurrentObserver {
                                 }
 
                                 do {
-                                    guard let initialValue = try self.reducer._value(fetchedValue) else {
+                                    guard let initialValue = try unsafe self.reducer._value(fetchedValue) else {
                                         fatalError("Broken contract: reducer has no initial value")
                                     }
 
@@ -495,13 +495,13 @@ extension ValueConcurrentObserver {
 
                             switch self.trackingMode {
                             case .constantRegion:
-                                fetchedValue = try databaseAccess.fetch(writerDB)
+                                unsafe fetchedValue = try databaseAccess.fetch(writerDB)
                                 events.willTrackRegion?(initialRegion)
                                 self.startObservation(writerDB, observedRegion: initialRegion)
 
                             case .constantRegionRecordedFromSelection,
                                 .nonConstantRegionRecordedFromSelection:
-                                (fetchedValue, observedRegion) = try databaseAccess.fetchRecordingObservedRegion(writerDB)
+                                unsafe (fetchedValue, observedRegion) = try databaseAccess.fetchRecordingObservedRegion(writerDB)
                                 events.willTrackRegion?(observedRegion)
                                 self.startObservation(writerDB, observedRegion: observedRegion)
                             }
@@ -520,7 +520,7 @@ extension ValueConcurrentObserver {
                                 }
 
                                 do {
-                                    let value = try self.reducer._value(fetchedValue)
+                                    let value = try unsafe self.reducer._value(fetchedValue)
 
                                     // Notify
                                     if let value {
@@ -628,13 +628,13 @@ extension ValueConcurrentObserver {
                 let db = try dbResult.get()
                 switch self.trackingMode {
                 case .constantRegion(let regions):
-                    fetchedValue = try databaseAccess.fetch(db)
+                    unsafe fetchedValue = try databaseAccess.fetch(db)
                     let region = try DatabaseRegion.union(regions)(db)
                     initialRegion = try region.observableRegion(db)
 
                 case .constantRegionRecordedFromSelection,
                     .nonConstantRegionRecordedFromSelection:
-                    (fetchedValue, initialRegion) = try databaseAccess.fetchRecordingObservedRegion(db)
+                    unsafe (fetchedValue, initialRegion) = try databaseAccess.fetchRecordingObservedRegion(db)
                 }
 
                 // Reduce
@@ -648,7 +648,7 @@ extension ValueConcurrentObserver {
                     }
 
                     do {
-                        guard let initialValue = try self.reducer._value(fetchedValue) else {
+                        guard let initialValue = try unsafe self.reducer._value(fetchedValue) else {
                             fatalError("Broken contract: reducer has no initial value")
                         }
 
@@ -695,14 +695,14 @@ extension ValueConcurrentObserver {
                     let observedRegion: DatabaseRegion
                     switch self.trackingMode {
                     case .constantRegion:
-                        fetchedValue = try databaseAccess.fetch(writerDB)
+                        unsafe fetchedValue = try databaseAccess.fetch(writerDB)
                         observedRegion = initialRegion
                         events.willTrackRegion?(initialRegion)
                         self.startObservation(writerDB, observedRegion: initialRegion)
 
                     case .constantRegionRecordedFromSelection,
                         .nonConstantRegionRecordedFromSelection:
-                        (fetchedValue, observedRegion) = try databaseAccess.fetchRecordingObservedRegion(writerDB)
+                        unsafe (fetchedValue, observedRegion) = try databaseAccess.fetchRecordingObservedRegion(writerDB)
                         events.willTrackRegion?(observedRegion)
                         self.startObservation(writerDB, observedRegion: observedRegion)
                     }
@@ -721,7 +721,7 @@ extension ValueConcurrentObserver {
                         }
 
                         do {
-                            let value = try self.reducer._value(fetchedValue)
+                            let value = try unsafe self.reducer._value(fetchedValue)
 
                             // Notify
                             if let value {
@@ -874,13 +874,13 @@ extension ValueConcurrentObserver: TransactionObserver {
         }
     }
 
-    private func reduce(_ fetchResult: Result<Reducer.Fetcher.Value, Error>) {
+    private func reduce(_ fetchResult: Result<Reducer.Fetcher.Value, any Swift.Error>) {
         // Assume this value can safely be sent to the reduce queue.
         nonisolated(unsafe) let fetchResult = fetchResult
 
         reduceQueue.async {
             do {
-                let fetchedValue = try fetchResult.get()
+                let fetchedValue = try unsafe fetchResult.get()
 
                 let isNotifying = self.lock.synchronized { self.notificationCallbacks != nil }
                 guard isNotifying else {
@@ -944,7 +944,7 @@ extension ValueConcurrentObserver: DatabaseCancellable {
         }
     }
 
-    func notifyError(_ error: Error) {
+    func notifyError(_ error: any Swift.Error) {
         scheduler.schedule {
             let events = self.lock.synchronized {
                 let events = self.notificationCallbacks?.events

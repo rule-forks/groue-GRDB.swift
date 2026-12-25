@@ -1,15 +1,15 @@
-import Foundation
+public import Foundation
 
 // Import C SQLite functions
 #if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
-    import SQLCipher
+    public import SQLCipher
 #elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
-    import SQLite3
+    public import SQLite3
 #elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
 #elseif SQLCipher
-    import SQLCipher
+    public import SQLCipher
 #else  // Default SPM trait must be the default. It impossible to detect from Xcode.
-    import GRDBSQLite
+    public import GRDBSQLite
 #endif
 
 /// A database value that holds date components.
@@ -83,15 +83,15 @@ extension DatabaseDateComponents: StatementColumnConvertible {
     @inline(__always)
     @inlinable
     public init?(sqliteStatement: SQLiteStatement, index: CInt) {
-        guard let cString = sqlite3_column_text(sqliteStatement, index) else {
+        guard let cString = unsafe sqlite3_column_text(sqliteStatement, index) else {
             return nil
         }
-        let length = Int(sqlite3_column_bytes(sqliteStatement, index))  // avoid an strlen
-        let components = cString.withMemoryRebound(
+        let length = unsafe Int(sqlite3_column_bytes(sqliteStatement, index))  // avoid an strlen
+        let components = unsafe cString.withMemoryRebound(
             to: CChar.self,
             capacity: length + 1  // trailing \0
         ) { cString in
-            SQLiteDateParser().components(cString: cString, length: length)
+            unsafe SQLiteDateParser().components(cString: cString, length: length)
         }
         guard let components else {
             return nil
@@ -174,7 +174,7 @@ extension DatabaseDateComponents: DatabaseValueConvertible {
 }
 
 extension DatabaseDateComponents: Decodable {
-    public init(from decoder: Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let container = try decoder.singleValueContainer()
         let stringValue = try container.decode(String.self)
         guard let decodedValue = DatabaseDateComponents.fromDatabaseValue(stringValue.databaseValue) else {
@@ -188,7 +188,7 @@ extension DatabaseDateComponents: Decodable {
 }
 
 extension DatabaseDateComponents: Encodable {
-    public func encode(to encoder: Encoder) throws {
+    public func encode(to encoder: any Encoder) throws {
         var container = encoder.singleValueContainer()
         guard let string = String.fromDatabaseValue(databaseValue) else { preconditionFailure("date components are stored as text") }
         try container.encode(string)

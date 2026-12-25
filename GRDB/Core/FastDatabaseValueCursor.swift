@@ -64,7 +64,7 @@ extension FastDatabaseValueCursor {
 
     @inlinable
     public func _element(sqliteStatement: SQLiteStatement) throws -> Value {
-        try Value.fastDecode(
+        try unsafe Value.fastDecode(
             fromStatement: sqliteStatement,
             atUncheckedIndex: columnIndex,
             context: RowDecodingContext(statement: _statement, index: Int(columnIndex))

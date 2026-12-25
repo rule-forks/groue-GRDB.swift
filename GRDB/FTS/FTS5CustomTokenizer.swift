@@ -55,7 +55,7 @@
 
         // MARK: - FTS5
 
-        private class FTS5TokenizerConstructor {
+        @safe private class FTS5TokenizerConstructor {
             let db: Database
             let constructor: (Database, [String], UnsafeMutablePointer<OpaquePointer?>?) -> CInt
 
@@ -64,7 +64,7 @@
                 constructor: @escaping (Database, [String], UnsafeMutablePointer<OpaquePointer?>?) -> CInt
             ) {
                 self.db = db
-                self.constructor = constructor
+                unsafe self.constructor = unsafe constructor
             }
         }
 
@@ -73,17 +73,17 @@
         ///     class MyTokenizer : FTS5CustomTokenizer { ... }
         ///     db.add(tokenizer: MyTokenizer.self)
         public func add(tokenizer: (some FTS5CustomTokenizer).Type) {
-            let api = FTS5.api(self)
+            let api = unsafe FTS5.api(self)
 
             // Swift won't let the @convention(c) xCreate() function below create
             // an instance of the generic Tokenizer type.
             //
             // We thus hide the generic Tokenizer type inside a neutral type:
             // FTS5TokenizerConstructor
-            let constructor = FTS5TokenizerConstructor(
+            let constructor = unsafe FTS5TokenizerConstructor(
                 db: self,
                 constructor: { db, arguments, tokenizerHandle in
-                    guard let tokenizerHandle else {
+                    guard let tokenizerHandle = unsafe tokenizerHandle else {
                         return SQLITE_ERROR
                     }
                     do {
@@ -91,9 +91,9 @@
 
                         // Tokenizer must remain alive until xDeleteTokenizer()
                         // is called, as the xDelete member of xTokenizer
-                        let tokenizerPointer = OpaquePointer(Unmanaged.passRetained(tokenizer).toOpaque())
+                        let tokenizerPointer = unsafe OpaquePointer(Unmanaged.passRetained(tokenizer).toOpaque())
 
-                        tokenizerHandle.pointee = tokenizerPointer
+                        unsafe tokenizerHandle.pointee = unsafe tokenizerPointer
                         return SQLITE_OK
                     } catch let error as DatabaseError {
                         return CInt(error.extendedResultCode)
@@ -105,11 +105,11 @@
 
             // Constructor must remain alive until deleteConstructor() is
             // called, as the last argument of the xCreateTokenizer() function.
-            let constructorPointer = Unmanaged.passRetained(constructor).toOpaque()
+            let constructorPointer = unsafe Unmanaged.passRetained(constructor).toOpaque()
 
             func deleteConstructor(constructorPointer: UnsafeMutableRawPointer?) {
-                guard let constructorPointer else { return }
-                Unmanaged<AnyObject>.fromOpaque(constructorPointer).release()
+                guard let constructorPointer = unsafe constructorPointer else { return }
+                unsafe Unmanaged<AnyObject>.fromOpaque(constructorPointer).release()
             }
 
             func xCreateTokenizer(
@@ -120,24 +120,24 @@
             )
                 -> CInt
             {
-                guard let constructorPointer else {
+                guard let constructorPointer = unsafe constructorPointer else {
                     return SQLITE_ERROR
                 }
-                let constructor = Unmanaged<FTS5TokenizerConstructor>.fromOpaque(constructorPointer).takeUnretainedValue()
+                let constructor = unsafe Unmanaged<FTS5TokenizerConstructor>.fromOpaque(constructorPointer).takeUnretainedValue()
                 var arguments: [String] = []
-                if let azArg {
+                if let azArg = unsafe azArg {
                     for i in 0..<Int(nArg) {
-                        if let cstr = azArg[i] {
-                            arguments.append(String(cString: cstr))
+                        if let cstr = unsafe azArg[i] {
+                            unsafe arguments.append(String(cString: cstr))
                         }
                     }
                 }
-                return constructor.constructor(constructor.db, arguments, tokenizerHandle)
+                return unsafe constructor.constructor(constructor.db, arguments, tokenizerHandle)
             }
 
             func xDeleteTokenizer(tokenizerPointer: OpaquePointer?) {
-                guard let tokenizerPointer else { return }
-                Unmanaged<AnyObject>.fromOpaque(UnsafeMutableRawPointer(tokenizerPointer)).release()
+                guard let tokenizerPointer = unsafe tokenizerPointer else { return }
+                unsafe Unmanaged<AnyObject>.fromOpaque(UnsafeMutableRawPointer(tokenizerPointer)).release()
             }
 
             func xTokenize(
@@ -150,17 +150,17 @@
             )
                 -> CInt
             {
-                guard let tokenizerPointer else {
+                guard let tokenizerPointer = unsafe tokenizerPointer else {
                     return SQLITE_ERROR
                 }
-                let object = Unmanaged<AnyObject>
+                let object = unsafe Unmanaged<AnyObject>
                     .fromOpaque(UnsafeMutableRawPointer(tokenizerPointer))
                     .takeUnretainedValue()
                 guard let tokenizer = object as? any FTS5Tokenizer else {
                     return SQLITE_ERROR
                 }
-                guard let tokenCallback else { preconditionFailure("SQLite passes the token callback") }
-                return tokenizer.tokenize(
+                guard let tokenCallback = unsafe tokenCallback else { preconditionFailure("SQLite passes the token callback") }
+                return unsafe tokenizer.tokenize(
                     context: context,
                     tokenization: FTS5Tokenization(rawValue: flags),
                     pText: pText,
@@ -169,9 +169,9 @@
                 )
             }
 
-            var xTokenizer = fts5_tokenizer(xCreate: xCreateTokenizer, xDelete: xDeleteTokenizer, xTokenize: xTokenize)
+            var xTokenizer = unsafe fts5_tokenizer(xCreate: xCreateTokenizer, xDelete: xDeleteTokenizer, xTokenize: xTokenize)
             let code = withUnsafeMutablePointer(to: &xTokenizer) { xTokenizerPointer in
-                api.pointee.xCreateTokenizer(
+                unsafe api.pointee.xCreateTokenizer(
                     UnsafeMutablePointer(mutating: api),
                     tokenizer.name,
                     constructorPointer,

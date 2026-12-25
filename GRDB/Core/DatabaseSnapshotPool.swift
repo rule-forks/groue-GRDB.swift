@@ -145,7 +145,7 @@
             try snapshotHolder.inDatabase { db in
                 try db.beginTransaction(.deferred)
                 try db.execute(sql: "SELECT rootpage FROM sqlite_master LIMIT 1")
-                let code = sqlite3_snapshot_open(db.sqliteConnection, "main", walSnapshot.sqliteSnapshot)
+                let code = unsafe sqlite3_snapshot_open(db.sqliteConnection, "main", walSnapshot.sqliteSnapshot)
                 guard code == SQLITE_OK else {
                     throw DatabaseError(resultCode: code)
                 }
@@ -154,7 +154,7 @@
             configuration.prepareDatabase { db in
                 try db.beginTransaction(.deferred)
                 try db.execute(sql: "SELECT rootpage FROM sqlite_master LIMIT 1")
-                let code = sqlite3_snapshot_open(db.sqliteConnection, "main", walSnapshot.sqliteSnapshot)
+                let code = unsafe sqlite3_snapshot_open(db.sqliteConnection, "main", walSnapshot.sqliteSnapshot)
                 guard code == SQLITE_OK else {
                     throw DatabaseError(resultCode: code)
                 }
@@ -212,7 +212,7 @@
             configuration.prepareDatabase { db in
                 try db.beginTransaction(.deferred)
                 try db.execute(sql: "SELECT rootpage FROM sqlite_master LIMIT 1")
-                let code = sqlite3_snapshot_open(db.sqliteConnection, "main", walSnapshot.sqliteSnapshot)
+                let code = unsafe sqlite3_snapshot_open(db.sqliteConnection, "main", walSnapshot.sqliteSnapshot)
                 guard code == SQLITE_OK else {
                     throw DatabaseError(resultCode: code)
                 }
@@ -278,7 +278,7 @@
             }
         }
 
-        public func read<T: Sendable>(
+        @concurrent public func read<T: Sendable>(
             _ value: @Sendable (Database) throws -> T
         ) async throws -> T {
             guard let readerPool else {
@@ -301,7 +301,7 @@
         }
 
         public func asyncRead(
-            _ value: @escaping @Sendable (Result<Database, Error>) -> Void
+            _ value: @escaping @Sendable (Result<Database, any Swift.Error>) -> Void
         ) {
             guard let readerPool else {
                 value(.failure(DatabaseError.connectionIsClosed()))
@@ -326,7 +326,7 @@
         // We can't provide this as a default implementation in
         // `DatabaseSnapshotReader`,  because of
         // <https://github.com/apple/swift/issues/74469>.
-        public func unsafeRead<T: Sendable>(
+        @concurrent public func unsafeRead<T: Sendable>(
             _ value: @Sendable (Database) throws -> T
         ) async throws -> T {
             try await read(value)

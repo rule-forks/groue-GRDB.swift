@@ -119,7 +119,7 @@ struct SQLTableGenerator {
                 }
 
                 for literal in literalConstraints {
-                    let context = SQLGenerationContext(db, argumentsSink: .literalValues)
+                    let context = unsafe SQLGenerationContext(db, argumentsSink: .literalValues)
                     try items.append(literal.sql(context))
                 }
 

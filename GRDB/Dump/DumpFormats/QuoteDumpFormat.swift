@@ -63,11 +63,11 @@ extension QuoteDumpFormat: DumpFormat {
             }
         }
 
-        let sqliteStatement = statement.sqliteStatement
+        let sqliteStatement = unsafe statement.sqliteStatement
         var first = true
-        for index in 0..<sqlite3_column_count(sqliteStatement) {
+        for index in unsafe 0..<sqlite3_column_count(sqliteStatement) {
             // Don't log GRDB columns
-            let column = String(cString: sqlite3_column_name(sqliteStatement, index))
+            let column = unsafe String(cString: sqlite3_column_name(sqliteStatement, index))
             if column.starts(with: "grdb_") { continue }
 
             if first {
@@ -76,7 +76,7 @@ extension QuoteDumpFormat: DumpFormat {
                 stream.write(separator)
             }
 
-            let dbValue = DatabaseValue(sqliteStatement: sqliteStatement, index: index)
+            let dbValue = unsafe DatabaseValue(sqliteStatement: sqliteStatement, index: index)
             stream.write(dbValue.sqlExpression.trappingQuotedSQL(db))
         }
 

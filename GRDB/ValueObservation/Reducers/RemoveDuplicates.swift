@@ -20,7 +20,7 @@ extension ValueObservation {
         // not deal with `Equatable.==`...
         nonisolated(unsafe) let predicate = predicate
 
-        return mapReducer { ValueReducers.RemoveDuplicates($0, predicate: predicate) }
+        return mapReducer { unsafe ValueReducers.RemoveDuplicates($0, predicate: predicate) }
     }
 }
 

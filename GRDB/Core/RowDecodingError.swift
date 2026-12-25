@@ -96,7 +96,7 @@ public struct RowDecodingError: Swift.Error {
     )
         -> Self
     {
-        valueMismatch(
+        unsafe valueMismatch(
             type,
             context: context,
             databaseValue: DatabaseValue(sqliteStatement: sqliteStatement, index: index)
@@ -112,7 +112,7 @@ public struct RowDecodingError: Swift.Error {
     )
         -> Self
     {
-        valueMismatch(
+        unsafe valueMismatch(
             type,
             context: RowDecodingContext(statement: statement, index: index),
             databaseValue: DatabaseValue(sqliteStatement: statement.sqliteStatement, index: CInt(index))

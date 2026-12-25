@@ -1,5 +1,5 @@
 #if canImport(Combine)
-    import Combine
+    public import Combine
     import Foundation
 
     /// A publisher that delivers values to its downstream subscriber on a
@@ -76,7 +76,7 @@
         private enum State {
             case waitingForRequest(Upstream, Target)
             case waitingForSubscription(Target, Subscribers.Demand)
-            case subscribed(Target, Subscription)
+            case subscribed(Target, any Subscription)
             case finished
         }
 
@@ -125,7 +125,7 @@
 
         // MARK: Subscriber
 
-        func receive(subscription: Subscription) {
+        func receive(subscription: any Subscription) {
             lock.synchronized { sideEffect in
                 switch state {
                 case .waitingForSubscription(let target, let currentDemand):

@@ -1,7 +1,7 @@
 #if canImport(CoreGraphics)
-    import CoreGraphics
+    public import CoreGraphics
 #elseif !canImport(Darwin)
-    import Foundation
+    public import Foundation
 #endif
 
 /// CGFloat adopts DatabaseValueConvertible

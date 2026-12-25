@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 /// The extent of the shared subscription to a ``SharedValueObservation``.
 public enum SharedValueObservationExtent: Sendable {
@@ -176,7 +176,7 @@ public final class SharedValueObservation<Element: Sendable>: @unchecked Sendabl
     // protected by lock
     private var clients: [Client]
     private var currentSubscription: ValueObservationSubscription?  // nil when not observing
-    private var lastResult: Result<Element, Error>?
+    private var lastResult: Result<Element, any Swift.Error>?
 
     fileprivate init(
         scheduling scheduler: some ValueObservationScheduler,
@@ -254,7 +254,7 @@ extension SharedValueObservation {
     }
 
     private final class Client: Sendable {
-        private let onError: @Sendable (Error) -> Void
+        private let onError: @Sendable (any Swift.Error) -> Void
         private let onChange: @Sendable (Element) -> Void
         private let stateMutex = Mutex(State())
 
@@ -267,7 +267,7 @@ extension SharedValueObservation {
         }
 
         init(
-            onError: @escaping @Sendable (Error) -> Void,
+            onError: @escaping @Sendable (any Swift.Error) -> Void,
             onChange: @escaping @Sendable (Element) -> Void
         ) {
             self.onError = onError
@@ -276,7 +276,7 @@ extension SharedValueObservation {
 
         /// Notifies the last result of the shared observation as the initial
         /// value, unless a ValueObservation event was already notified.
-        func notifyInitial(_ result: Result<Element, Error>) {
+        func notifyInitial(_ result: Result<Element, any Swift.Error>) {
             guard shouldNotifyInitialResult() else { return }
             switch result {
             case .failure(let error):
@@ -294,7 +294,7 @@ extension SharedValueObservation {
         }
 
         /// Notifies a ValueObservation event.
-        func notifyError(_ error: Error) {
+        func notifyError(_ error: any Swift.Error) {
             guard shouldNotifyValueObservationEvent() else { return }
             onError(error)
         }
@@ -348,7 +348,7 @@ extension SharedValueObservation {
     ///   fresh value.
     /// - returns: A DatabaseCancellable that can stop the observation.
     @preconcurrency public func start(
-        onError: @escaping @Sendable (Error) -> Void,
+        onError: @escaping @Sendable (any Swift.Error) -> Void,
         onChange: @escaping @Sendable (Element) -> Void
     )
         -> AnyDatabaseCancellable
@@ -415,7 +415,7 @@ extension SharedValueObservation {
         }
     }
 
-    private func handleError(_ error: Error, from source: ValueObservationSubscription) {
+    private func handleError(_ error: any Swift.Error, from source: ValueObservationSubscription) {
         let (notifiedClients, stoppedCancellable) = lock.withLock {
             guard source === currentSubscription else {
                 return ([Client](), AnyDatabaseCancellable?.none)

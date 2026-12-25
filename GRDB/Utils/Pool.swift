@@ -122,7 +122,7 @@ extension Pool {
 
     /// Returns a tuple (element, release)
     /// Client must call release(), only once, after the element has been used.
-    func get() async throws -> ElementAndRelease {
+    @concurrent func get() async throws -> ElementAndRelease {
         // See asyncGet(_:)
         try await semaphoreWaitingActor.execute {
             try self.get()
@@ -136,7 +136,7 @@ extension Pool {
     ///
     /// - important: The `execute` argument is executed in a serial dispatch
     ///   queue, so make sure you use the element asynchronously.
-    func asyncGet(_ execute: @escaping @Sendable (Result<ElementAndRelease, Error>) -> Void) {
+    func asyncGet(_ execute: @escaping @Sendable (Result<ElementAndRelease, any Swift.Error>) -> Void) {
         // Inspired by https://khanlou.com/2016/04/the-GCD-handbook/
         // > We wait on the semaphore in the serial queue, which means that
         // > we’ll have at most one blocked thread when we reach maximum
@@ -158,7 +158,7 @@ extension Pool {
 
     /// Performs an asynchronous block with an element. The element becomes
     /// available after the block has executed.
-    func get<U>(block: (T) async throws -> U) async throws -> U {
+    @concurrent func get<U>(block: (T) async throws -> U) async throws -> U {
         let (element, completion) = try await get()
         defer { completion(.reuse) }
         return try await block(element)
@@ -208,7 +208,7 @@ extension Pool {
         }
     }
 
-    func barrier<R: Sendable>(
+    @concurrent func barrier<R: Sendable>(
         execute barrier: sending () throws -> sending R
     ) async rethrows -> sending R {
         try await barrierActor.execute {

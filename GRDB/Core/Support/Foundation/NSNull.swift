@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 /// NSNull adopts DatabaseValueConvertible
 extension NSNull: DatabaseValueConvertible {

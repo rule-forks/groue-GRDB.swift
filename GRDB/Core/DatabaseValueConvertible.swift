@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 // Standard collections `Array`, `Set`, and `Dictionary` do not conform to
 // `DatabaseValueConvertible`, on purpose.
@@ -81,7 +81,7 @@ extension DatabaseValueConvertible {
     }
 
     public func bind(to sqliteStatement: SQLiteStatement, at index: CInt) -> CInt {
-        databaseValue.bind(to: sqliteStatement, at: index)
+        unsafe databaseValue.bind(to: sqliteStatement, at: index)
     }
 
     // `Optional` overrides this default behavior.
@@ -148,14 +148,14 @@ extension DatabaseValueConvertible {
     )
         throws -> Self
     {
-        let dbValue = DatabaseValue(sqliteStatement: sqliteStatement, index: index)
+        let dbValue = unsafe DatabaseValue(sqliteStatement: sqliteStatement, index: index)
         return try decode(fromDatabaseValue: dbValue, context: context())
     }
 
     @usableFromInline
     static func decode(fromRow row: Row, atUncheckedIndex index: Int) throws -> Self {
-        if let sqliteStatement = row.sqliteStatement {
-            return try decode(
+        if let sqliteStatement = unsafe row.sqliteStatement {
+            return try unsafe decode(
                 fromStatement: sqliteStatement,
                 atUncheckedIndex: CInt(index),
                 context: RowDecodingContext(row: row, key: .columnIndex(index))
@@ -886,7 +886,7 @@ extension DatabaseValueCursor {
     public typealias Element = Value
 
     public func _element(sqliteStatement: SQLiteStatement) throws -> Value {
-        try Value.decode(
+        try unsafe Value.decode(
             fromStatement: sqliteStatement,
             atUncheckedIndex: columnIndex,
             context: RowDecodingContext(statement: _statement, index: Int(columnIndex))

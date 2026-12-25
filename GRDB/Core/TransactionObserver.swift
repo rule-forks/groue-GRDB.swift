@@ -672,13 +672,13 @@ class DatabaseObservationBroker {
     // MARK: - SQLite hooks
 
     func installCommitAndRollbackHooks() {
-        let brokerPointer = Unmanaged.passUnretained(self).toOpaque()
+        let brokerPointer = unsafe Unmanaged.passUnretained(self).toOpaque()
 
-        sqlite3_commit_hook(
+        unsafe sqlite3_commit_hook(
             database.sqliteConnection,
             { brokerPointer in
-                guard let pointer = brokerPointer else { preconditionFailure("SQLite passes the broker back") }
-                let broker = Unmanaged<DatabaseObservationBroker>.fromOpaque(pointer).takeUnretainedValue()
+                guard let pointer = unsafe brokerPointer else { preconditionFailure("SQLite passes the broker back") }
+                let broker = unsafe Unmanaged<DatabaseObservationBroker>.fromOpaque(pointer).takeUnretainedValue()
                 do {
                     try broker.databaseWillCommit()
                     broker.transactionCompletion = .commit
@@ -690,14 +690,14 @@ class DatabaseObservationBroker {
                     return 1
                 }
             },
-            brokerPointer
+            unsafe brokerPointer
         )
 
-        sqlite3_rollback_hook(
+        unsafe sqlite3_rollback_hook(
             database.sqliteConnection,
             { brokerPointer in
-                guard let pointer = brokerPointer else { preconditionFailure("SQLite passes the broker back") }
-                let broker = Unmanaged<DatabaseObservationBroker>.fromOpaque(pointer).takeUnretainedValue()
+                guard let pointer = unsafe brokerPointer else { preconditionFailure("SQLite passes the broker back") }
+                let broker = unsafe Unmanaged<DatabaseObservationBroker>.fromOpaque(pointer).takeUnretainedValue()
                 switch broker.transactionCompletion {
                 case .cancelledCommit:
                     // Next step: statementDidFail(_:)
@@ -708,22 +708,22 @@ class DatabaseObservationBroker {
                 // Next step: statementDidExecute(_:)
                 }
             },
-            brokerPointer
+            unsafe brokerPointer
         )
     }
 
     private func installUpdateHook() {
-        let brokerPointer = Unmanaged.passUnretained(self).toOpaque()
+        let brokerPointer = unsafe Unmanaged.passUnretained(self).toOpaque()
 
-        sqlite3_update_hook(
+        unsafe sqlite3_update_hook(
             database.sqliteConnection,
             { brokerPointer, updateKind, databaseNameCString, tableNameCString, rowID in
-                guard let pointer = brokerPointer else { preconditionFailure("SQLite passes the broker back") }
-                let broker = Unmanaged<DatabaseObservationBroker>.fromOpaque(pointer).takeUnretainedValue()
+                guard let pointer = unsafe brokerPointer else { preconditionFailure("SQLite passes the broker back") }
+                let broker = unsafe Unmanaged<DatabaseObservationBroker>.fromOpaque(pointer).takeUnretainedValue()
                 guard let kind = DatabaseEvent.Kind(rawValue: updateKind) else {
                     preconditionFailure("SQLite reports a known kind of change")
                 }
-                broker.databaseDidChange(
+                unsafe broker.databaseDidChange(
                     with: DatabaseEvent(
                         kind: kind,
                         rowID: rowID,
@@ -732,21 +732,21 @@ class DatabaseObservationBroker {
                     )
                 )
             },
-            brokerPointer
+            unsafe brokerPointer
         )
 
         #if SQLITE_ENABLE_PREUPDATE_HOOK
-            sqlite3_preupdate_hook(
+            unsafe sqlite3_preupdate_hook(
                 database.sqliteConnection,
                 // swiftlint:disable:next line_length
                 { brokerPointer, databaseConnection, updateKind, databaseNameCString, tableNameCString, initialRowID, finalRowID in
-                    guard let pointer = brokerPointer else { preconditionFailure("SQLite passes the broker back") }
-                    let broker = Unmanaged<DatabaseObservationBroker>.fromOpaque(pointer).takeUnretainedValue()
-                    guard let databaseConnection else { preconditionFailure("SQLite passes the connection") }
+                    guard let pointer = unsafe brokerPointer else { preconditionFailure("SQLite passes the broker back") }
+                    let broker = unsafe Unmanaged<DatabaseObservationBroker>.fromOpaque(pointer).takeUnretainedValue()
+                    guard let databaseConnection = unsafe databaseConnection else { preconditionFailure("SQLite passes the connection") }
                     guard let kind = DatabasePreUpdateEvent.Kind(rawValue: updateKind) else {
                         preconditionFailure("SQLite reports a known kind of change")
                     }
-                    broker.databaseWillChange(
+                    unsafe broker.databaseWillChange(
                         with: DatabasePreUpdateEvent(
                             connection: databaseConnection,
                             kind: kind,
@@ -757,15 +757,15 @@ class DatabaseObservationBroker {
                         )
                     )
                 },
-                brokerPointer
+                unsafe brokerPointer
             )
         #endif
     }
 
     private func uninstallUpdateHook() {
-        sqlite3_update_hook(database.sqliteConnection, nil, nil)
+        unsafe sqlite3_update_hook(database.sqliteConnection, nil, nil)
         #if SQLITE_ENABLE_PREUPDATE_HOOK
-            sqlite3_preupdate_hook(database.sqliteConnection, nil, nil)
+            unsafe sqlite3_preupdate_hook(database.sqliteConnection, nil, nil)
         #endif
     }
 
@@ -783,7 +783,7 @@ class DatabaseObservationBroker {
 
         /// Transaction is rolled back because a transaction observer has
         /// cancelled a commit by throwing an error.
-        case cancelledCommit(Error)
+        case cancelledCommit(any Swift.Error)
     }
 }
 
@@ -1328,7 +1328,7 @@ public struct DatabaseEvent {
         databaseNameCString: UnsafePointer<CChar>?,
         tableNameCString: UnsafePointer<CChar>?
     ) {
-        self.init(
+        unsafe self.init(
             kind: kind,
             rowID: rowID,
             impl: MetalDatabaseEventImpl(
@@ -1370,17 +1370,17 @@ private protocol DatabaseEventImpl {
 
 /// Optimization: MetalDatabaseEventImpl does not create Swift strings from raw
 /// SQLite char* until actually asked for databaseName or tableName.
-private struct MetalDatabaseEventImpl: DatabaseEventImpl {
+@safe private struct MetalDatabaseEventImpl: DatabaseEventImpl {
     let databaseNameCString: UnsafePointer<CChar>?
     let tableNameCString: UnsafePointer<CChar>?
 
     var databaseName: String {
-        guard let databaseNameCString else { preconditionFailure("SQLite passes the database name") }
-        return String(cString: databaseNameCString)
+        guard let databaseNameCString = unsafe databaseNameCString else { preconditionFailure("SQLite passes the database name") }
+        return unsafe String(cString: databaseNameCString)
     }
     var tableName: String {
-        guard let tableNameCString else { preconditionFailure("SQLite passes the table name") }
-        return String(cString: tableNameCString)
+        guard let tableNameCString = unsafe tableNameCString else { preconditionFailure("SQLite passes the table name") }
+        return unsafe String(cString: tableNameCString)
     }
 
     func copy(_ event: DatabaseEvent) -> DatabaseEvent {
@@ -1518,7 +1518,7 @@ private struct CopiedDatabaseEventImpl: DatabaseEventImpl {
             databaseNameCString: UnsafePointer<CChar>?,
             tableNameCString: UnsafePointer<CChar>?
         ) {
-            self.init(
+            unsafe self.init(
                 kind: kind,
                 initialRowID: (kind == .update || kind == .delete) ? finalRowID : nil,
                 finalRowID: (kind == .update || kind == .insert) ? finalRowID : nil,
@@ -1571,7 +1571,7 @@ private struct CopiedDatabaseEventImpl: DatabaseEventImpl {
     /// SQLite char* until actually asked for databaseName or tableName,
     /// nor does it request other data via the sqlite3_preupdate_* APIs
     /// until asked.
-    private struct MetalDatabasePreUpdateEventImpl: DatabasePreUpdateEventImpl {
+    @safe private struct MetalDatabasePreUpdateEventImpl: DatabasePreUpdateEventImpl {
         let connection: SQLiteConnection
         let kind: DatabasePreUpdateEvent.Kind
 
@@ -1579,44 +1579,44 @@ private struct CopiedDatabaseEventImpl: DatabaseEventImpl {
         let tableNameCString: UnsafePointer<CChar>?
 
         var databaseName: String {
-            guard let databaseNameCString else { preconditionFailure("SQLite passes the database name") }
-            return String(cString: databaseNameCString)
+            guard let databaseNameCString = unsafe databaseNameCString else { preconditionFailure("SQLite passes the database name") }
+            return unsafe String(cString: databaseNameCString)
         }
         var tableName: String {
-            guard let tableNameCString else { preconditionFailure("SQLite passes the table name") }
-            return String(cString: tableNameCString)
+            guard let tableNameCString = unsafe tableNameCString else { preconditionFailure("SQLite passes the table name") }
+            return unsafe String(cString: tableNameCString)
         }
 
-        var columnCount: CInt { sqlite3_preupdate_count(connection) }
-        var depth: CInt { sqlite3_preupdate_depth(connection) }
+        var columnCount: CInt { unsafe sqlite3_preupdate_count(connection) }
+        var depth: CInt { unsafe sqlite3_preupdate_depth(connection) }
         var initialDatabaseValues: [DatabaseValue]? {
             guard kind == .update || kind == .delete else { return nil }
-            return preupdate_getValues_old(connection)
+            return unsafe preupdate_getValues_old(connection)
         }
 
         var finalDatabaseValues: [DatabaseValue]? {
             guard kind == .update || kind == .insert else { return nil }
-            return preupdate_getValues_new(connection)
+            return unsafe preupdate_getValues_new(connection)
         }
 
         func initialDatabaseValue(atIndex index: Int) -> DatabaseValue? {
             precondition(index >= 0 && index < Int(columnCount), "row index out of range")
-            return getValue(
+            return unsafe getValue(
                 connection,
                 column: CInt(index),
                 sqlite_func: { (connection: SQLiteConnection, column: CInt, value: inout SQLiteValue?) in
-                    sqlite3_preupdate_old(connection, column, &value)
+                    unsafe sqlite3_preupdate_old(connection, column, &value)
                 }
             )
         }
 
         func finalDatabaseValue(atIndex index: Int) -> DatabaseValue? {
             precondition(index >= 0 && index < Int(columnCount), "row index out of range")
-            return getValue(
+            return unsafe getValue(
                 connection,
                 column: CInt(index),
                 sqlite_func: { (connection: SQLiteConnection, column: CInt, value: inout SQLiteValue?) in
-                    sqlite3_preupdate_new(connection, column, &value)
+                    unsafe sqlite3_preupdate_new(connection, column, &value)
                 }
             )
         }
@@ -1649,7 +1649,7 @@ private struct CopiedDatabaseEventImpl: DatabaseEventImpl {
             var columnValues = [DatabaseValue]()
 
             for i in 0..<columnCount {
-                guard let value = getValue(connection, column: i, sqlite_func: sqlite_func) else {
+                guard let value = unsafe getValue(connection, column: i, sqlite_func: sqlite_func) else {
                     preconditionFailure("SQLite has a value for each column")
                 }
                 columnValues.append(value)
@@ -1666,27 +1666,27 @@ private struct CopiedDatabaseEventImpl: DatabaseEventImpl {
             -> DatabaseValue?
         {
             var value: SQLiteValue?
-            guard sqlite_func(connection, column, &value) == SQLITE_OK else { return nil }
-            if let value {
-                return DatabaseValue(sqliteValue: value)
+            guard unsafe sqlite_func(connection, column, &value) == SQLITE_OK else { return nil }
+            if let value = unsafe value {
+                return unsafe DatabaseValue(sqliteValue: value)
             }
             return nil
         }
 
         private func preupdate_getValues_old(_ connection: SQLiteConnection) -> [DatabaseValue]? {
-            preupdate_getValues(
+            unsafe preupdate_getValues(
                 connection,
                 sqlite_func: { (connection: SQLiteConnection, column: CInt, value: inout SQLiteValue?) in
-                    sqlite3_preupdate_old(connection, column, &value)
+                    unsafe sqlite3_preupdate_old(connection, column, &value)
                 }
             )
         }
 
         private func preupdate_getValues_new(_ connection: SQLiteConnection) -> [DatabaseValue]? {
-            preupdate_getValues(
+            unsafe preupdate_getValues(
                 connection,
                 sqlite_func: { (connection: SQLiteConnection, column: CInt, value: inout SQLiteValue?) in
-                    sqlite3_preupdate_new(connection, column, &value)
+                    unsafe sqlite3_preupdate_new(connection, column, &value)
                 }
             )
         }

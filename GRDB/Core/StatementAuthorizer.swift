@@ -64,16 +64,16 @@ extension StatementAuthorizer {
 
     /// Registers the authorizer with `sqlite3_set_authorizer`.
     func register() {
-        let authorizerP = Unmanaged.passUnretained(self).toOpaque()
-        sqlite3_set_authorizer(
+        let authorizerP = unsafe Unmanaged.passUnretained(self).toOpaque()
+        unsafe sqlite3_set_authorizer(
             database.sqliteConnection,
             { authorizerP, actionCode, cString1, cString2, cString3, cString4 in
-                Unmanaged<StatementAuthorizer>
+                unsafe Unmanaged<StatementAuthorizer>
                     .fromOpaque(authorizerP.unsafelyUnwrapped)
                     .takeUnretainedValue()
                     .authorize(actionCode, cString1, cString2, cString3, cString4)
             },
-            authorizerP
+            unsafe authorizerP
         )
     }
 
@@ -122,8 +122,8 @@ extension StatementAuthorizer {
             return SQLITE_OK
 
         case SQLITE_READ:
-            guard let tableName = cString1.map(String.init) else { return SQLITE_OK }
-            guard let columnName = cString2.map(String.init) else { return SQLITE_OK }
+            guard let tableName = unsafe cString1.map(String.init) else { return SQLITE_OK }
+            guard let columnName = unsafe cString2.map(String.init) else { return SQLITE_OK }
             if columnName.isEmpty {
                 // SELECT COUNT(*) FROM table
                 selectedRegion.insert(table: tableName)
@@ -134,22 +134,22 @@ extension StatementAuthorizer {
             return SQLITE_OK
 
         case SQLITE_INSERT:
-            guard let tableName = cString1.map(String.init) else { return SQLITE_OK }
+            guard let tableName = unsafe cString1.map(String.init) else { return SQLITE_OK }
             databaseEventKinds.append(.insert(tableName: tableName))
             return SQLITE_OK
 
         case SQLITE_DELETE:
             if isDropStatement { return SQLITE_OK }
-            guard let cString1 else { return SQLITE_OK }
+            guard let cString1 = unsafe cString1 else { return SQLITE_OK }
 
             // Deletions from sqlite_master and sqlite_temp_master are not like
             // other deletions: `sqlite3_update_hook` does not notify them, and
             // they are prevented when the truncate optimization is disabled.
             // Let's always authorize such deletions by returning SQLITE_OK:
-            guard strcmp(cString1, "sqlite_master") != 0 else { return SQLITE_OK }
-            guard strcmp(cString1, "sqlite_temp_master") != 0 else { return SQLITE_OK }
+            guard unsafe strcmp(cString1, "sqlite_master") != 0 else { return SQLITE_OK }
+            guard unsafe strcmp(cString1, "sqlite_temp_master") != 0 else { return SQLITE_OK }
 
-            let tableName = String(cString: cString1)
+            let tableName = unsafe String(cString: cString1)
             databaseEventKinds.append(.delete(tableName: tableName))
 
             guard let observationBroker = database.observationBroker,
@@ -163,30 +163,30 @@ extension StatementAuthorizer {
             return SQLITE_IGNORE
 
         case SQLITE_UPDATE:
-            guard let tableName = cString1.map(String.init) else { return SQLITE_OK }
-            guard let columnName = cString2.map(String.init) else { return SQLITE_OK }
+            guard let tableName = unsafe cString1.map(String.init) else { return SQLITE_OK }
+            guard let columnName = unsafe cString2.map(String.init) else { return SQLITE_OK }
             insertUpdateEventKind(tableName: tableName, columnName: columnName)
             return SQLITE_OK
 
         case SQLITE_TRANSACTION:
-            guard let cString1 else { return SQLITE_OK }
-            if strcmp(cString1, "BEGIN") == 0 {
+            guard let cString1 = unsafe cString1 else { return SQLITE_OK }
+            if unsafe strcmp(cString1, "BEGIN") == 0 {
                 transactionEffect = .beginTransaction
-            } else if strcmp(cString1, "COMMIT") == 0 {
+            } else if unsafe strcmp(cString1, "COMMIT") == 0 {
                 transactionEffect = .commitTransaction
-            } else if strcmp(cString1, "ROLLBACK") == 0 {
+            } else if unsafe strcmp(cString1, "ROLLBACK") == 0 {
                 transactionEffect = .rollbackTransaction
             }
             return SQLITE_OK
 
         case SQLITE_SAVEPOINT:
-            guard let cString1 else { return SQLITE_OK }
-            guard let name = cString2.map(String.init) else { return SQLITE_OK }
-            if strcmp(cString1, "BEGIN") == 0 {
+            guard let cString1 = unsafe cString1 else { return SQLITE_OK }
+            guard let name = unsafe cString2.map(String.init) else { return SQLITE_OK }
+            if unsafe strcmp(cString1, "BEGIN") == 0 {
                 transactionEffect = .beginSavepoint(name)
-            } else if strcmp(cString1, "RELEASE") == 0 {
+            } else if unsafe strcmp(cString1, "RELEASE") == 0 {
                 transactionEffect = .releaseSavepoint(name)
-            } else if strcmp(cString1, "ROLLBACK") == 0 {
+            } else if unsafe strcmp(cString1, "ROLLBACK") == 0 {
                 transactionEffect = .rollbackSavepoint(name)
             }
             return SQLITE_OK
@@ -202,16 +202,16 @@ extension StatementAuthorizer {
             // See <https://github.com/groue/GRDB.swift/pull/1144#issuecomment-1015155717>
             // See <https://sqlite.org/forum/forumpost/bd47580ec2>
             if sqlite3_libversion_number() < 3_038_000,
-                let cString2,
-                strcmp(cString2, "sqlite_drop_column") == 0
+                let cString2 = unsafe cString2,
+                unsafe strcmp(cString2, "sqlite_drop_column") == 0
             {
                 invalidatesDatabaseSchemaCache = true
             }
             return SQLITE_OK
 
         case SQLITE_PRAGMA:
-            if let cString1 {
-                isQueryOnlyPragma = sqlite3_stricmp(cString1, "query_only") == 0
+            if let cString1 = unsafe cString1 {
+                isQueryOnlyPragma = unsafe sqlite3_stricmp(cString1, "query_only") == 0
             }
             return SQLITE_OK
 

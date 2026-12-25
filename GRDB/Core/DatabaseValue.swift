@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 // Import C SQLite functions
 #if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
@@ -144,26 +144,26 @@ public struct DatabaseValue: Hashable {
 
     // SQLite function argument
     init(sqliteValue: SQLiteValue) {
-        switch sqlite3_value_type(sqliteValue) {
+        switch unsafe sqlite3_value_type(sqliteValue) {
         case SQLITE_NULL:
             storage = .null
 
         case SQLITE_INTEGER:
-            storage = .int64(sqlite3_value_int64(sqliteValue))
+            storage = unsafe .int64(sqlite3_value_int64(sqliteValue))
 
         case SQLITE_FLOAT:
-            storage = .double(sqlite3_value_double(sqliteValue))
+            storage = unsafe .double(sqlite3_value_double(sqliteValue))
 
         case SQLITE_TEXT:
-            let text = sqlite3_value_text(sqliteValue)
-            let byteCount = Int(sqlite3_value_bytes(sqliteValue))
-            let string = String(decoding: UnsafeBufferPointer(start: text, count: byteCount), as: UTF8.self)
+            let text = unsafe sqlite3_value_text(sqliteValue)
+            let byteCount = unsafe Int(sqlite3_value_bytes(sqliteValue))
+            let string = unsafe String(decoding: UnsafeBufferPointer(start: text, count: byteCount), as: UTF8.self)
             storage = .string(string)
 
         case SQLITE_BLOB:
-            if let bytes = sqlite3_value_blob(sqliteValue) {
-                let count = Int(sqlite3_value_bytes(sqliteValue))
-                storage = .blob(Data(bytes: bytes, count: count))  // copy bytes
+            if let bytes = unsafe sqlite3_value_blob(sqliteValue) {
+                let count = unsafe Int(sqlite3_value_bytes(sqliteValue))
+                storage = unsafe .blob(Data(bytes: bytes, count: count))  // copy bytes
             } else {
                 storage = .blob(Data())
             }
@@ -176,24 +176,24 @@ public struct DatabaseValue: Hashable {
 
     /// Creates a `DatabaseValue` initialized from a raw SQLite statement pointer.
     public init(sqliteStatement: SQLiteStatement, index: CInt) {
-        switch sqlite3_column_type(sqliteStatement, index) {
+        switch unsafe sqlite3_column_type(sqliteStatement, index) {
         case SQLITE_NULL:
             storage = .null
 
         case SQLITE_INTEGER:
-            storage = .int64(sqlite3_column_int64(sqliteStatement, index))
+            storage = unsafe .int64(sqlite3_column_int64(sqliteStatement, index))
 
         case SQLITE_FLOAT:
-            storage = .double(sqlite3_column_double(sqliteStatement, index))
+            storage = unsafe .double(sqlite3_column_double(sqliteStatement, index))
 
         case SQLITE_TEXT:
-            let string = String(sqliteStatement: sqliteStatement, index: index)
+            let string = unsafe String(sqliteStatement: sqliteStatement, index: index)
             storage = .string(string)
 
         case SQLITE_BLOB:
-            if let bytes = sqlite3_column_blob(sqliteStatement, index) {
-                let count = Int(sqlite3_column_bytes(sqliteStatement, index))
-                storage = .blob(Data(bytes: bytes, count: count))  // copy bytes
+            if let bytes = unsafe sqlite3_column_blob(sqliteStatement, index) {
+                let count = unsafe Int(sqlite3_column_bytes(sqliteStatement, index))
+                storage = unsafe .blob(Data(bytes: bytes, count: count))  // copy bytes
             } else {
                 storage = .blob(Data())
             }
@@ -209,19 +209,19 @@ extension DatabaseValue: StatementBinding {
     public func bind(to sqliteStatement: SQLiteStatement, at index: CInt) -> CInt {
         switch storage {
         case .null:
-            return sqlite3_bind_null(sqliteStatement, index)
+            return unsafe sqlite3_bind_null(sqliteStatement, index)
 
         case .int64(let int64):
-            return int64.bind(to: sqliteStatement, at: index)
+            return unsafe int64.bind(to: sqliteStatement, at: index)
 
         case .double(let double):
-            return double.bind(to: sqliteStatement, at: index)
+            return unsafe double.bind(to: sqliteStatement, at: index)
 
         case .string(let string):
-            return string.bind(to: sqliteStatement, at: index)
+            return unsafe string.bind(to: sqliteStatement, at: index)
 
         case .blob(let data):
-            return data.bind(to: sqliteStatement, at: index)
+            return unsafe data.bind(to: sqliteStatement, at: index)
         }
     }
 
@@ -235,25 +235,25 @@ extension DatabaseValue: StatementBinding {
     func withBinding<T>(to sqliteStatement: SQLiteStatement, at index: CInt, do body: () throws -> T) throws -> T {
         switch storage {
         case .null:
-            let code = sqlite3_bind_null(sqliteStatement, index)
-            try checkBindingSuccess(code: code, sqliteStatement: sqliteStatement)
+            let code = unsafe sqlite3_bind_null(sqliteStatement, index)
+            try unsafe checkBindingSuccess(code: code, sqliteStatement: sqliteStatement)
             return try body()
 
         case .int64(let int64):
-            let code = int64.bind(to: sqliteStatement, at: index)
-            try checkBindingSuccess(code: code, sqliteStatement: sqliteStatement)
+            let code = unsafe int64.bind(to: sqliteStatement, at: index)
+            try unsafe checkBindingSuccess(code: code, sqliteStatement: sqliteStatement)
             return try body()
 
         case .double(let double):
-            let code = double.bind(to: sqliteStatement, at: index)
-            try checkBindingSuccess(code: code, sqliteStatement: sqliteStatement)
+            let code = unsafe double.bind(to: sqliteStatement, at: index)
+            try unsafe checkBindingSuccess(code: code, sqliteStatement: sqliteStatement)
             return try body()
 
         case .string(var string):
-            return try string.withBinding(to: sqliteStatement, at: index, do: body)
+            return try unsafe string.withBinding(to: sqliteStatement, at: index, do: body)
 
         case .blob(let data):
-            return try data.withBinding(to: sqliteStatement, at: index, do: body)
+            return try unsafe data.withBinding(to: sqliteStatement, at: index, do: body)
         }
     }
 }

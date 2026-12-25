@@ -145,25 +145,25 @@ public typealias FTS5TokenCallback = @convention(c) (
                 guard let addr = buffer.baseAddress else {
                     return []
                 }
-                let pText = UnsafeMutableRawPointer(mutating: addr).assumingMemoryBound(to: CChar.self)
+                let pText = unsafe UnsafeMutableRawPointer(mutating: addr).assumingMemoryBound(to: CChar.self)
                 let nText = CInt(buffer.count)
 
                 var context = TokenizeContext()
                 try withUnsafeMutablePointer(to: &context) { contextPointer in
-                    let code = tokenize(
+                    let code = unsafe tokenize(
                         context: UnsafeMutableRawPointer(contextPointer),
                         tokenization: tokenization,
                         pText: pText,
                         nText: nText,
                         tokenCallback: { contextPointer, flags, pToken, nToken, _, _ in  // The fifth argument is `iStart`.
-                            guard let contextPointer else {
+                            guard let contextPointer = unsafe contextPointer else {
                                 return SQLITE_ERROR
                             }
 
                             // Extract token
                             guard
-                                let token = pToken.flatMap({
-                                    String(
+                                let token = unsafe pToken.flatMap({
+                                    unsafe String(
                                         data: Data(
                                             bytesNoCopy: UnsafeMutableRawPointer(mutating: $0),
                                             count: Int(nToken),
@@ -176,7 +176,7 @@ public typealias FTS5TokenCallback = @convention(c) (
                                 return SQLITE_OK
                             }
 
-                            let context = contextPointer.assumingMemoryBound(to: TokenizeContext.self).pointee
+                            let context = unsafe contextPointer.assumingMemoryBound(to: TokenizeContext.self).pointee
                             context.tokens.append((token, FTS5TokenFlags(rawValue: flags)))
                             return SQLITE_OK
                         }
@@ -196,12 +196,12 @@ public typealias FTS5TokenCallback = @convention(c) (
 
         /// Private type that makes a pre-registered FTS5 tokenizer available
         /// through the FTS5Tokenizer protocol.
-        private final class FTS5RegisteredTokenizer: FTS5Tokenizer {
+        @safe private final class FTS5RegisteredTokenizer: FTS5Tokenizer {
             let xTokenizer: fts5_tokenizer
             let tokenizerPointer: OpaquePointer
 
             init(xTokenizer: fts5_tokenizer, contextPointer: UnsafeMutableRawPointer?, arguments: [String]) throws {
-                guard let xCreate = xTokenizer.xCreate else {
+                guard let xCreate = unsafe xTokenizer.xCreate else {
                     throw DatabaseError(message: "nil fts5_tokenizer.xCreate")
                 }
 
@@ -210,7 +210,7 @@ public typealias FTS5TokenCallback = @convention(c) (
                 var tokenizerPointer: OpaquePointer?
                 let code: CInt
                 if arguments.isEmpty {
-                    code = xCreate(contextPointer, nil, 0, &tokenizerPointer)
+                    code = unsafe xCreate(contextPointer, nil, 0, &tokenizerPointer)
                 } else {
                     func withArrayOfCStrings<Result>(
                         _ input: [String],
@@ -219,20 +219,20 @@ public typealias FTS5TokenCallback = @convention(c) (
                     )
                         -> Result
                     {
-                        guard output.count == input.count else {
-                            return input[output.count].withCString { cString -> Result in
-                                output.append(cString)
-                                return withArrayOfCStrings(input, &output, accessor)
+                        guard unsafe output.count == input.count else {
+                            return unsafe input[output.count].withCString { cString -> Result in
+                                unsafe output.append(cString)
+                                return unsafe withArrayOfCStrings(input, &output, accessor)
                             }
                         }
-                        return accessor(output)
+                        return unsafe accessor(output)
                     }
-                    var cStrings = ContiguousArray<UnsafePointer<CChar>>()
-                    cStrings.reserveCapacity(arguments.count)
-                    code = withArrayOfCStrings(arguments, &cStrings) { cStrings in
+                    var cStrings = unsafe ContiguousArray<UnsafePointer<CChar>>()
+                    unsafe cStrings.reserveCapacity(arguments.count)
+                    code = unsafe withArrayOfCStrings(arguments, &cStrings) { cStrings in
                         cStrings.withUnsafeBufferPointer { azArg in
                             guard let firstArgument = azArg.baseAddress else { preconditionFailure("the argument list has a buffer") }
-                            return xCreate(
+                            return unsafe xCreate(
                                 contextPointer,
                                 UnsafeMutablePointer(OpaquePointer(firstArgument)),
                                 CInt(cStrings.count),
@@ -246,15 +246,15 @@ public typealias FTS5TokenCallback = @convention(c) (
                     throw DatabaseError(resultCode: code, message: "failed fts5_tokenizer.xCreate")
                 }
 
-                guard let tokenizerPointer else {
+                guard let tokenizerPointer = unsafe tokenizerPointer else {
                     throw DatabaseError(resultCode: code, message: "nil tokenizer")
                 }
-                self.tokenizerPointer = tokenizerPointer
+                unsafe self.tokenizerPointer = unsafe tokenizerPointer
             }
 
             deinit {
-                if let delete = xTokenizer.xDelete {
-                    delete(tokenizerPointer)
+                if let delete = unsafe xTokenizer.xDelete {
+                    unsafe delete(tokenizerPointer)
                 }
             }
 
@@ -267,10 +267,10 @@ public typealias FTS5TokenCallback = @convention(c) (
             )
                 -> CInt
             {
-                guard let xTokenize = xTokenizer.xTokenize else {
+                guard let xTokenize = unsafe xTokenizer.xTokenize else {
                     return SQLITE_ERROR
                 }
-                return xTokenize(tokenizerPointer, context, CInt(tokenization), pText, nText, tokenCallback)
+                return unsafe xTokenize(tokenizerPointer, context, CInt(tokenization), pText, nText, tokenCallback)
             }
         }
 
@@ -298,16 +298,16 @@ public typealias FTS5TokenCallback = @convention(c) (
         /// It is a programmer error to use the tokenizer outside of a protected
         /// database queue, or after the database has been closed.
         public func makeTokenizer(_ descriptor: FTS5TokenizerDescriptor) throws -> any FTS5Tokenizer {
-            let api = FTS5.api(self)
+            let api = unsafe FTS5.api(self)
 
             let xTokenizerPointer: UnsafeMutablePointer<fts5_tokenizer> = .allocate(capacity: 1)
-            defer { xTokenizerPointer.deallocate() }
+            defer { unsafe xTokenizerPointer.deallocate() }
 
             let contextHandle: UnsafeMutablePointer<UnsafeMutableRawPointer?> = .allocate(capacity: 1)
-            defer { contextHandle.deallocate() }
+            defer { unsafe contextHandle.deallocate() }
 
-            guard let xFindTokenizer = api.pointee.xFindTokenizer else { preconditionFailure("FTS5 has xFindTokenizer") }
-            let code = xFindTokenizer(
+            guard let xFindTokenizer = unsafe api.pointee.xFindTokenizer else { preconditionFailure("FTS5 has xFindTokenizer") }
+            let code = unsafe xFindTokenizer(
                 UnsafeMutablePointer(mutating: api),
                 descriptor.name,
                 contextHandle,
@@ -318,8 +318,8 @@ public typealias FTS5TokenCallback = @convention(c) (
                 throw DatabaseError(resultCode: code)
             }
 
-            let contextPointer = contextHandle.pointee
-            return try FTS5RegisteredTokenizer(
+            let contextPointer = unsafe contextHandle.pointee
+            return try unsafe FTS5RegisteredTokenizer(
                 xTokenizer: xTokenizerPointer.pointee,
                 contextPointer: contextPointer,
                 arguments: descriptor.arguments

@@ -90,7 +90,7 @@
 
         /// Schedules database operations for execution, and
         /// returns immediately.
-        func asyncRead(_ value: @escaping @Sendable (Result<Database, Error>) -> Void) {
+        func asyncRead(_ value: @escaping @Sendable (Result<Database, any Swift.Error>) -> Void) {
             databaseAccessMutex.withLock { databaseAccess in
                 guard let databaseAccess else {
                     value(.failure(DatabaseError.snapshotIsLost()))

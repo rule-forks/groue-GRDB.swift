@@ -1,15 +1,15 @@
-import Foundation
+public import Foundation
 
 // Import C SQLite functions
 #if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
-    import SQLCipher
+    public import SQLCipher
 #elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
-    import SQLite3
+    public import SQLite3
 #elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
 #elseif SQLCipher
-    import SQLCipher
+    public import SQLCipher
 #else  // Default SPM trait must be the default. It impossible to detect from Xcode.
-    import GRDBSQLite
+    public import GRDBSQLite
 #endif
 
 /// Decimal adopts DatabaseValueConvertible
@@ -53,15 +53,15 @@ extension Decimal: StatementColumnConvertible {
     @inline(__always)
     @inlinable
     public init?(sqliteStatement: SQLiteStatement, index: CInt) {
-        switch sqlite3_column_type(sqliteStatement, index) {
+        switch unsafe sqlite3_column_type(sqliteStatement, index) {
         case SQLITE_INTEGER:
-            self.init(sqlite3_column_int64(sqliteStatement, index))
+            unsafe self.init(sqlite3_column_int64(sqliteStatement, index))
 
         case SQLITE_FLOAT:
-            self.init(sqlite3_column_double(sqliteStatement, index))
+            unsafe self.init(sqlite3_column_double(sqliteStatement, index))
 
         case SQLITE_TEXT:
-            let string = String(sqliteStatement: sqliteStatement, index: index)
+            let string = unsafe String(sqliteStatement: sqliteStatement, index: index)
             self.init(string: string, locale: _posixLocale)
 
         default:

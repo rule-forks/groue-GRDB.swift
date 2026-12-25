@@ -256,7 +256,7 @@ extension SerializedDatabase {
     }
 
     /// Asynchronously executes the block.
-    func execute<T: Sendable>(
+    @concurrent func execute<T: Sendable>(
         _ block: @Sendable (Database) throws -> T
     ) async throws -> T {
         let cancelMutex = Mutex<(@Sendable () -> Void)?>(nil)

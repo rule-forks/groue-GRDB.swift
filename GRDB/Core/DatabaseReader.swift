@@ -1,7 +1,8 @@
-import Dispatch
-
 #if canImport(Combine)
-    import Combine
+    public import Combine
+    public import Dispatch
+#else
+    import Dispatch
 #endif
 
 /// A type that reads from an SQLite database.
@@ -215,7 +216,7 @@ public protocol DatabaseReader: AnyObject, Sendable {
     /// - throws: Any ``DatabaseError`` that happens while establishing the
     ///   database access, or the error thrown by `value`, or
     ///   `CancellationError` if the task is cancelled.
-    func read<T: Sendable>(
+    @concurrent func read<T: Sendable>(
         _ value: @Sendable (Database) throws -> T
     ) async throws -> T
 
@@ -246,7 +247,7 @@ public protocol DatabaseReader: AnyObject, Sendable {
     ///   is a `Result` that provides the database connection, or the failure
     ///   that would prevent establishing the read access to the database.
     func asyncRead(
-        _ value: @escaping @Sendable (Result<Database, Error>) -> Void
+        _ value: @escaping @Sendable (Result<Database, any Swift.Error>) -> Void
     )
 
     /// Executes database operations, and returns their result after they have
@@ -319,7 +320,7 @@ public protocol DatabaseReader: AnyObject, Sendable {
     /// - throws: Any ``DatabaseError`` that happens while establishing the
     ///   database access, or the error thrown by `value`, or
     ///   `CancellationError` if the task is cancelled.
-    func unsafeRead<T: Sendable>(
+    @concurrent func unsafeRead<T: Sendable>(
         _ value: @Sendable (Database) throws -> T
     ) async throws -> T
 
@@ -355,7 +356,7 @@ public protocol DatabaseReader: AnyObject, Sendable {
     ///   is a `Result` that provides the database connection, or the failure
     ///   that would prevent establishing the read access to the database.
     func asyncUnsafeRead(
-        _ value: @escaping @Sendable (Result<Database, Error>) -> Void
+        _ value: @escaping @Sendable (Result<Database, any Swift.Error>) -> Void
     )
 
     /// Executes database operations, and returns their result after they have
@@ -555,9 +556,9 @@ extension DatabaseReader {
         /// You build such a publisher from ``DatabaseReader``.
         public struct Read<Output>: Publisher {
             public typealias Output = Output
-            public typealias Failure = Error
+            public typealias Failure = any Swift.Error
 
-            fileprivate let upstream: AnyPublisher<Output, Error>
+            fileprivate let upstream: AnyPublisher<Output, any Swift.Error>
 
             public func receive<S>(subscriber: S) where S: Subscriber, Self.Failure == S.Failure, Self.Output == S.Input {
                 upstream.receive(subscriber: subscriber)
@@ -565,7 +566,7 @@ extension DatabaseReader {
         }
     }
 
-    extension Publisher where Failure == Error {
+    extension Publisher where Failure == any Swift.Error {
         fileprivate func eraseToReadPublisher() -> DatabasePublishers.Read<Output> {
             .init(upstream: eraseToAnyPublisher())
         }
@@ -656,14 +657,14 @@ extension AnyDatabaseReader: DatabaseReader {
         try base.read(value)
     }
 
-    public func read<T: Sendable>(
+    @concurrent public func read<T: Sendable>(
         _ value: @Sendable (Database) throws -> T
     ) async throws -> T {
         try await base.read(value)
     }
 
     public func asyncRead(
-        _ value: @escaping @Sendable (Result<Database, Error>) -> Void
+        _ value: @escaping @Sendable (Result<Database, any Swift.Error>) -> Void
     ) {
         base.asyncRead(value)
     }
@@ -673,14 +674,14 @@ extension AnyDatabaseReader: DatabaseReader {
         try base.unsafeRead(value)
     }
 
-    public func unsafeRead<T: Sendable>(
+    @concurrent public func unsafeRead<T: Sendable>(
         _ value: @Sendable (Database) throws -> T
     ) async throws -> T {
         try await base.unsafeRead(value)
     }
 
     public func asyncUnsafeRead(
-        _ value: @escaping @Sendable (Result<Database, Error>) -> Void
+        _ value: @escaping @Sendable (Result<Database, any Swift.Error>) -> Void
     ) {
         base.asyncUnsafeRead(value)
     }
@@ -754,7 +755,7 @@ extension DatabaseSnapshotReader {
 
     // There is no such thing as an unsafe access to a snapshot.
     public func asyncUnsafeRead(
-        _ value: @escaping @Sendable (Result<Database, Error>) -> Void
+        _ value: @escaping @Sendable (Result<Database, any Swift.Error>) -> Void
     ) {
         asyncRead(value)
     }

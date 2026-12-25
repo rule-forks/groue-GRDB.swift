@@ -1,15 +1,15 @@
-import Foundation
+public import Foundation
 
 // Import C SQLite functions
 #if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
-    import SQLCipher
+    public import SQLCipher
 #elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
-    import SQLite3
+    public import SQLite3
 #elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
 #elseif SQLCipher
-    import SQLCipher
+    public import SQLCipher
 #else  // Default SPM trait must be the default. It impossible to detect from Xcode.
-    import GRDBSQLite
+    public import GRDBSQLite
 #endif
 
 /// A database row.
@@ -139,7 +139,7 @@ import Foundation
 /// ### Supporting Types
 ///
 /// - ``RowCursor``
-public final class Row {
+@safe public final class Row {
     // It is not a violation of the Demeter law when another type uses this
     // property, which is exposed for optimizations.
     let impl: any RowImpl
@@ -223,8 +223,8 @@ public final class Row {
     /// the row.
     init(statement: Statement) {
         self.statement = statement
-        self.sqliteStatement = statement.sqliteStatement
-        self.impl = StatementRowImpl(sqliteStatement: statement.sqliteStatement, statement: statement)
+        unsafe self.sqliteStatement = unsafe statement.sqliteStatement
+        self.impl = unsafe StatementRowImpl(sqliteStatement: statement.sqliteStatement, statement: statement)
         self.cachedCount = 0  // Unused because sqliteStatement is not nil: see `count`
     }
 
@@ -232,8 +232,8 @@ public final class Row {
     /// sqlite3_step() modify the row.
     init(sqliteStatement: SQLiteStatement) {
         self.statement = nil
-        self.sqliteStatement = sqliteStatement
-        self.impl = SQLiteStatementRowImpl(sqliteStatement: sqliteStatement)
+        unsafe self.sqliteStatement = unsafe sqliteStatement
+        self.impl = unsafe SQLiteStatementRowImpl(sqliteStatement: sqliteStatement)
         self.cachedCount = 0  // Unused because sqliteStatement is not nil: see `count`
     }
 
@@ -247,7 +247,7 @@ public final class Row {
         copiedFromSQLiteStatement sqliteStatement: SQLiteStatement,
         statement: Statement
     ) {
-        self.init(
+        unsafe self.init(
             impl: StatementCopyRowImpl(
                 sqliteStatement: sqliteStatement,
                 columnNames: statement.columnNames
@@ -257,7 +257,7 @@ public final class Row {
 
     init(impl: any RowImpl) {
         self.statement = nil
-        self.sqliteStatement = nil
+        unsafe self.sqliteStatement = nil
         self.impl = impl
         self.cachedCount = impl.count
     }
@@ -2798,10 +2798,10 @@ private struct StatementCopyRowImpl: RowImpl {
     let columnNames: [String]
 
     init(sqliteStatement: SQLiteStatement, columnNames: [String]) {
-        let sqliteStatement = sqliteStatement
-        self.dbValues = ContiguousArray(
+        let sqliteStatement = unsafe sqliteStatement
+        self.dbValues = unsafe ContiguousArray(
             (0..<sqlite3_column_count(sqliteStatement))
-                .map { DatabaseValue(sqliteStatement: sqliteStatement, index: $0) }
+                .map { unsafe DatabaseValue(sqliteStatement: sqliteStatement, index: $0) }
                 as [DatabaseValue]
         )
         self.columnNames = columnNames
@@ -2809,18 +2809,18 @@ private struct StatementCopyRowImpl: RowImpl {
 }
 
 /// See Row.init(statement:)
-private struct StatementRowImpl: RowImpl {
+@safe private struct StatementRowImpl: RowImpl {
     let statement: Statement
     let sqliteStatement: SQLiteStatement
 
     init(sqliteStatement: SQLiteStatement, statement: Statement) {
         self.statement = statement
-        self.sqliteStatement = sqliteStatement
+        unsafe self.sqliteStatement = unsafe sqliteStatement
     }
 }
 
 // This one is not optimized at all, since it is only used in fatal conversion errors, so far
-private struct SQLiteStatementRowImpl: RowImpl {
+@safe private struct SQLiteStatementRowImpl: RowImpl {
     let sqliteStatement: SQLiteStatement
 }
 
@@ -2836,8 +2836,8 @@ extension Row {
         // Rows that map an SQLite statement don't cache the number of
         // columns, because SQLite may recompile the statement after a
         // schema change, with a different number of columns.
-        if let sqliteStatement {
-            return Int(sqlite3_column_count(sqliteStatement))
+        if let sqliteStatement = unsafe sqliteStatement {
+            return unsafe Int(sqlite3_column_count(sqliteStatement))
         }
         return cachedCount
     }
@@ -2915,18 +2915,18 @@ extension StatementCopyRowImpl {
 extension StatementRowImpl {
 
     var count: Int {
-        Int(sqlite3_column_count(sqliteStatement))
+        unsafe Int(sqlite3_column_count(sqliteStatement))
     }
 
     var isFetched: Bool { true }
 
     func hasNull(atUncheckedIndex index: Int) -> Bool {
         // Avoid extracting values, because this modifies the SQLite statement.
-        sqlite3_column_type(sqliteStatement, CInt(index)) == SQLITE_NULL
+        unsafe sqlite3_column_type(sqliteStatement, CInt(index)) == SQLITE_NULL
     }
 
     func databaseValue(atUncheckedIndex index: Int) -> DatabaseValue {
-        DatabaseValue(sqliteStatement: sqliteStatement, index: CInt(index))
+        unsafe DatabaseValue(sqliteStatement: sqliteStatement, index: CInt(index))
     }
 
     func fastDecode<Value: DatabaseValueConvertible & StatementColumnConvertible>(
@@ -2935,7 +2935,7 @@ extension StatementRowImpl {
     )
         throws -> Value
     {
-        try Value.fastDecode(
+        try unsafe Value.fastDecode(
             fromStatement: sqliteStatement,
             atUncheckedIndex: CInt(index),
             context: RowDecodingContext(statement: statement, index: index)
@@ -2943,15 +2943,15 @@ extension StatementRowImpl {
     }
 
     func withUnsafeData<T>(atUncheckedIndex index: Int, _ body: (Data?) throws -> T) throws -> T {
-        guard sqlite3_column_type(sqliteStatement, CInt(index)) != SQLITE_NULL else {
+        guard unsafe sqlite3_column_type(sqliteStatement, CInt(index)) != SQLITE_NULL else {
             return try body(nil)
         }
-        guard let bytes = sqlite3_column_blob(sqliteStatement, CInt(index)) else {
+        guard let bytes = unsafe sqlite3_column_blob(sqliteStatement, CInt(index)) else {
             return try body(Data())
         }
 
-        let count = Int(sqlite3_column_bytes(sqliteStatement, CInt(index)))
-        let data = Data(bytesNoCopy: UnsafeMutableRawPointer(mutating: bytes), count: count, deallocator: .none)
+        let count = unsafe Int(sqlite3_column_bytes(sqliteStatement, CInt(index)))
+        let data = unsafe Data(bytesNoCopy: UnsafeMutableRawPointer(mutating: bytes), count: count, deallocator: .none)
         return try body(data)
     }
 
@@ -2968,20 +2968,20 @@ extension StatementRowImpl {
     }
 
     func copiedRow(_ row: Row) -> Row {
-        Row(copiedFromSQLiteStatement: sqliteStatement, statement: statement)
+        unsafe Row(copiedFromSQLiteStatement: sqliteStatement, statement: statement)
     }
 }
 
 extension SQLiteStatementRowImpl {
-    var count: Int { Int(sqlite3_column_count(sqliteStatement)) }
+    var count: Int { unsafe Int(sqlite3_column_count(sqliteStatement)) }
     var isFetched: Bool { true }
 
     func columnName(atUncheckedIndex index: Int) -> String {
-        String(cString: sqlite3_column_name(sqliteStatement, CInt(index)))
+        unsafe String(cString: sqlite3_column_name(sqliteStatement, CInt(index)))
     }
 
     func databaseValue(atUncheckedIndex index: Int) -> DatabaseValue {
-        DatabaseValue(sqliteStatement: sqliteStatement, index: CInt(index))
+        unsafe DatabaseValue(sqliteStatement: sqliteStatement, index: CInt(index))
     }
 
     func index(forColumn name: String) -> Int? {

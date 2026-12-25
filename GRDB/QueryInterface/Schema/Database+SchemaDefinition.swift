@@ -370,7 +370,7 @@ extension Database {
         view name: String,
         options: ViewOptions = [],
         columns: [String]? = nil,
-        as request: SQLSubqueryable
+        as request: any SQLSubqueryable
     )
         throws
     {
@@ -398,7 +398,7 @@ extension Database {
 
         // CREATE VIEW does not support arguments, so make sure we use
         // literal values.
-        let context = SQLGenerationContext(self, argumentsSink: .literalValues)
+        let context = unsafe SQLGenerationContext(self, argumentsSink: .literalValues)
         let sql = try literal.sql(context)
         try execute(sql: sql)
     }

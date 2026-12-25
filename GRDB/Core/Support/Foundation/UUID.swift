@@ -1,15 +1,15 @@
-import Foundation
+public import Foundation
 
 // Import C SQLite functions
 #if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
-    import SQLCipher
+    public import SQLCipher
 #elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
-    import SQLite3
+    public import SQLite3
 #elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
 #elseif SQLCipher
-    import SQLCipher
+    public import SQLCipher
 #else  // Default SPM trait must be the default. It impossible to detect from Xcode.
-    import GRDBSQLite
+    public import GRDBSQLite
 #endif
 
 /// NSUUID adopts DatabaseValueConvertible
@@ -19,8 +19,8 @@ extension NSUUID: DatabaseValueConvertible {
         var uuidBytes = ContiguousArray(repeating: UInt8(0), count: 16)
         return uuidBytes.withUnsafeMutableBufferPointer { buffer in
             guard let baseAddress = buffer.baseAddress else { preconditionFailure("the buffer holds 16 bytes") }
-            getBytes(baseAddress)
-            return Data(bytes: baseAddress, count: 16).databaseValue
+            unsafe getBytes(baseAddress)
+            return unsafe Data(bytes: baseAddress, count: 16).databaseValue
         }
     }
 
@@ -35,14 +35,14 @@ extension NSUUID: DatabaseValueConvertible {
     public static func fromDatabaseValue(_ dbValue: DatabaseValue) -> Self? {
         switch dbValue.storage {
         case .blob(let data) where data.count == 16:
-            return data.withUnsafeBytes {
+            return unsafe data.withUnsafeBytes {
                 #if canImport(Darwin)
-                    self.init(uuidBytes: $0.bindMemory(to: UInt8.self).baseAddress)
+                    unsafe self.init(uuidBytes: $0.bindMemory(to: UInt8.self).baseAddress)
                 #else
-                    guard let uuidBytes = $0.bindMemory(to: UInt8.self).baseAddress else {
+                    guard let uuidBytes = unsafe $0.bindMemory(to: UInt8.self).baseAddress else {
                         return nil as Self?
                     }
-                    return NSUUID(uuidBytes: uuidBytes) as? Self
+                    return unsafe NSUUID(uuidBytes: uuidBytes) as? Self
                 #endif
             }
 
@@ -61,7 +61,7 @@ extension UUID: DatabaseValueConvertible {
     public var databaseValue: DatabaseValue {
         withUnsafeBytes(of: uuid) {
             guard let baseAddress = $0.baseAddress else { preconditionFailure("a UUID has bytes") }
-            return Data(bytes: baseAddress, count: $0.count).databaseValue
+            return unsafe Data(bytes: baseAddress, count: $0.count).databaseValue
         }
     }
 
@@ -76,8 +76,8 @@ extension UUID: DatabaseValueConvertible {
     public static func fromDatabaseValue(_ dbValue: DatabaseValue) -> UUID? {
         switch dbValue.storage {
         case .blob(let data) where data.count == 16:
-            return data.withUnsafeBytes {
-                guard let uuid = $0.bindMemory(to: uuid_t.self).first else {
+            return unsafe data.withUnsafeBytes {
+                guard let uuid = unsafe $0.bindMemory(to: uuid_t.self).first else {
                     preconditionFailure("the blob holds 16 bytes")
                 }
                 return UUID(uuid: uuid)
@@ -96,21 +96,21 @@ extension UUID: StatementColumnConvertible {
     @inline(__always)
     @inlinable
     public init?(sqliteStatement: SQLiteStatement, index: CInt) {
-        switch sqlite3_column_type(sqliteStatement, index) {
+        switch unsafe sqlite3_column_type(sqliteStatement, index) {
         case SQLITE_TEXT:
-            let string = String(sqliteStatement: sqliteStatement, index: index)
+            let string = unsafe String(sqliteStatement: sqliteStatement, index: index)
             guard let uuid = UUID(uuidString: string) else {
                 return nil
             }
             self.init(uuid: uuid.uuid)
 
         case SQLITE_BLOB:
-            guard sqlite3_column_bytes(sqliteStatement, index) == 16,
-                let blob = sqlite3_column_blob(sqliteStatement, index)
+            guard unsafe sqlite3_column_bytes(sqliteStatement, index) == 16,
+                let blob = unsafe sqlite3_column_blob(sqliteStatement, index)
             else {
                 return nil
             }
-            self.init(uuid: blob.assumingMemoryBound(to: uuid_t.self).pointee)
+            unsafe self.init(uuid: blob.assumingMemoryBound(to: uuid_t.self).pointee)
 
         default:
             return nil

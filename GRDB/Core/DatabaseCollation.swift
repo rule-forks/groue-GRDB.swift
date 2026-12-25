@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 // Import C SQLite functions
 #if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
@@ -32,7 +32,7 @@ import Foundation
 /// - ``localizedCompare``
 /// - ``localizedStandardCompare``
 /// - ``unicodeCompare``
-public final class DatabaseCollation: Identifiable, Sendable {
+@safe public final class DatabaseCollation: Identifiable, Sendable {
     /// The identifier of an SQLite collation.
     ///
     /// SQLite identifies collations by their name (case insensitive).
@@ -52,7 +52,7 @@ public final class DatabaseCollation: Identifiable, Sendable {
         /// Two collations are equal if they share the same name (case insensitive)
         public static func == (lhs: Self, rhs: Self) -> Bool {
             // See <https://www.sqlite.org/c3ref/create_collation.html>
-            return sqlite3_stricmp(lhs.name, rhs.name) == 0
+            return unsafe sqlite3_stricmp(lhs.name, rhs.name) == 0
         }
     }
 
@@ -89,11 +89,11 @@ public final class DatabaseCollation: Identifiable, Sendable {
     ///     - name: The collation name.
     ///     - function: A function that compares two strings.
     public convenience init(_ name: String, function: @escaping @Sendable (String, String) -> ComparisonResult) {
-        self.init(
+        unsafe self.init(
             name,
             xCompare: { length1, buffer1, length2, buffer2 in
-                let string1 = String(decoding: UnsafeRawBufferPointer(start: buffer1, count: Int(length1)), as: UTF8.self)
-                let string2 = String(decoding: UnsafeRawBufferPointer(start: buffer2, count: Int(length2)), as: UTF8.self)
+                let string1 = unsafe String(decoding: UnsafeRawBufferPointer(start: buffer1, count: Int(length1)), as: UTF8.self)
+                let string2 = unsafe String(decoding: UnsafeRawBufferPointer(start: buffer2, count: Int(length2)), as: UTF8.self)
                 switch function(string1, string2) {
                 case .orderedAscending: return -1
                 case .orderedSame: return 0
@@ -105,6 +105,6 @@ public final class DatabaseCollation: Identifiable, Sendable {
 
     init(_ name: String, xCompare: @escaping XCompare) {
         self.name = name
-        self.xCompare = xCompare
+        unsafe self.xCompare = unsafe xCompare
     }
 }

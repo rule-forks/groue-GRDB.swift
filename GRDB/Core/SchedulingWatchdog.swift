@@ -1,7 +1,7 @@
 #if canImport(Darwin)
     import Dispatch
 #else
-    @preconcurrency import Dispatch
+    @unsafe @preconcurrency import Dispatch
 #endif
 
 /// SchedulingWatchdog makes sure that database connections are used on correct

@@ -15,7 +15,7 @@ public final class DatabasePool {
     let databaseSnapshotCountMutex = Mutex(0)
 
     /// If Database Suspension is enabled, this array contains the necessary `NotificationCenter` observers.
-    private var suspensionObservers: [NSObjectProtocol] = []
+    private var suspensionObservers: [any NSObjectProtocol] = []
 
     // MARK: - Initializer
 
@@ -318,7 +318,7 @@ extension DatabasePool: DatabaseReader {
         }
     }
 
-    public func read<T: Sendable>(
+    @concurrent public func read<T: Sendable>(
         _ value: @Sendable (Database) throws -> T
     ) async throws -> T {
         guard let readerPool else {
@@ -346,7 +346,7 @@ extension DatabasePool: DatabaseReader {
     }
 
     public func asyncRead(
-        _ value: @escaping @Sendable (Result<Database, Error>) -> Void
+        _ value: @escaping @Sendable (Result<Database, any Swift.Error>) -> Void
     ) {
         guard let readerPool else {
             value(.failure(DatabaseError.connectionIsClosed()))
@@ -398,7 +398,7 @@ extension DatabasePool: DatabaseReader {
         }
     }
 
-    public func unsafeRead<T: Sendable>(
+    @concurrent public func unsafeRead<T: Sendable>(
         _ value: @Sendable (Database) throws -> T
     ) async throws -> T {
         guard let readerPool else {
@@ -414,7 +414,7 @@ extension DatabasePool: DatabaseReader {
     }
 
     public func asyncUnsafeRead(
-        _ value: @escaping @Sendable (Result<Database, Error>) -> Void
+        _ value: @escaping @Sendable (Result<Database, any Swift.Error>) -> Void
     ) {
         guard let readerPool else {
             value(.failure(DatabaseError.connectionIsClosed()))
@@ -461,7 +461,7 @@ extension DatabasePool: DatabaseReader {
     }
 
     public func spawnConcurrentRead(
-        _ value: @escaping @Sendable (Result<Database, Error>) -> Void
+        _ value: @escaping @Sendable (Result<Database, any Swift.Error>) -> Void
     ) {
         asyncConcurrentRead(value)
     }
@@ -504,7 +504,7 @@ extension DatabasePool: DatabaseReader {
     ///
     /// - parameter value: A function that accesses the database.
     public func asyncConcurrentRead(
-        _ value: @escaping @Sendable (Result<Database, Error>) -> Void
+        _ value: @escaping @Sendable (Result<Database, any Swift.Error>) -> Void
     ) {
         // Check that we're on the writer queue...
         writer.execute { db in
@@ -682,7 +682,7 @@ extension DatabasePool: DatabaseReader {
         /// - important: The `completion` argument is executed in a serial
         ///   dispatch queue, so make sure you use the transaction asynchronously.
         func asyncWALSnapshotTransaction(
-            _ completion: @escaping @Sendable (Result<WALSnapshotTransaction, Error>) -> Void
+            _ completion: @escaping @Sendable (Result<WALSnapshotTransaction, any Swift.Error>) -> Void
         ) {
             guard let readerPool else {
                 completion(.failure(DatabaseError.connectionIsClosed()))
@@ -771,7 +771,7 @@ extension DatabasePool: DatabaseWriter {
         try writer.sync(updates)
     }
 
-    public func writeWithoutTransaction<T: Sendable>(
+    @concurrent public func writeWithoutTransaction<T: Sendable>(
         _ updates: @Sendable (Database) throws -> T
     ) async throws -> T {
         try await writer.execute(updates)
@@ -787,7 +787,7 @@ extension DatabasePool: DatabaseWriter {
         }
     }
 
-    public func barrierWriteWithoutTransaction<T: Sendable>(
+    @concurrent public func barrierWriteWithoutTransaction<T: Sendable>(
         _ updates: @Sendable (Database) throws -> T
     ) async throws -> T {
         guard let readerPool else {
@@ -818,7 +818,7 @@ extension DatabasePool: DatabaseWriter {
     }
 
     public func asyncBarrierWriteWithoutTransaction(
-        _ updates: @escaping @Sendable (Result<Database, Error>) -> Void
+        _ updates: @escaping @Sendable (Result<Database, any Swift.Error>) -> Void
     ) {
         guard let readerPool else {
             updates(.failure(DatabaseError.connectionIsClosed()))

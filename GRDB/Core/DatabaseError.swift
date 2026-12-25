@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 // Import C SQLite functions
 #if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
@@ -44,7 +44,7 @@ extension ResultCode {
     ///     // any other database error
     /// }
     /// ```
-    public static func ~= (lhs: Self, rhs: Error) -> Bool {
+    public static func ~= (lhs: Self, rhs: any Swift.Error) -> Bool {
         guard let error = rhs as? DatabaseError else { return false }
         return lhs ~= error.extendedResultCode
     }
@@ -52,7 +52,7 @@ extension ResultCode {
 
 extension ResultCode: CustomStringConvertible {
     var errorString: String? {
-        String(cString: sqlite3_errstr(rawValue))
+        unsafe String(cString: sqlite3_errstr(rawValue))
     }
 
     public var description: String {

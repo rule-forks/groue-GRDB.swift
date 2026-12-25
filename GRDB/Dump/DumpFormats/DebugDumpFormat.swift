@@ -73,11 +73,11 @@ extension DebugDumpFormat: DumpFormat {
             }
         }
 
-        let sqliteStatement = statement.sqliteStatement
+        let sqliteStatement = unsafe statement.sqliteStatement
         var first = true
-        for index in 0..<sqlite3_column_count(sqliteStatement) {
+        for index in unsafe 0..<sqlite3_column_count(sqliteStatement) {
             // Don't log GRDB columns
-            let column = String(cString: sqlite3_column_name(sqliteStatement, index))
+            let column = unsafe String(cString: sqlite3_column_name(sqliteStatement, index))
             if column.starts(with: "grdb_") { continue }
 
             if first {
@@ -86,7 +86,7 @@ extension DebugDumpFormat: DumpFormat {
                 stream.write(separator)
             }
 
-            stream.write(formattedValue(db, in: sqliteStatement, at: index))
+            unsafe stream.write(formattedValue(db, in: sqliteStatement, at: index))
         }
         stream.write("\n")
     }
@@ -100,29 +100,29 @@ extension DebugDumpFormat: DumpFormat {
     }
 
     private func formattedValue(_ db: Database, in sqliteStatement: SQLiteStatement, at index: CInt) -> String {
-        switch sqlite3_column_type(sqliteStatement, index) {
+        switch unsafe sqlite3_column_type(sqliteStatement, index) {
         case SQLITE_NULL:
             return nullValue
 
         case SQLITE_INTEGER:
-            return Int64(sqliteStatement: sqliteStatement, index: index).description
+            return unsafe Int64(sqliteStatement: sqliteStatement, index: index).description
 
         case SQLITE_FLOAT:
-            return Double(sqliteStatement: sqliteStatement, index: index).description
+            return unsafe Double(sqliteStatement: sqliteStatement, index: index).description
 
         case SQLITE_BLOB:
-            let data = Data(sqliteStatement: sqliteStatement, index: index)
+            let data = unsafe Data(sqliteStatement: sqliteStatement, index: index)
             if let string = String(data: data, encoding: .utf8) {
                 return string
-            } else if data.count == 16, let blob = sqlite3_column_blob(sqliteStatement, index) {
-                let uuid = UUID(uuid: blob.assumingMemoryBound(to: uuid_t.self).pointee)
+            } else if data.count == 16, let blob = unsafe sqlite3_column_blob(sqliteStatement, index) {
+                let uuid = unsafe UUID(uuid: blob.assumingMemoryBound(to: uuid_t.self).pointee)
                 return uuid.uuidString
             } else {
                 return data.sqlExpression.trappingQuotedSQL(db)
             }
 
         case SQLITE_TEXT:
-            return String(sqliteStatement: sqliteStatement, index: index)
+            return unsafe String(sqliteStatement: sqliteStatement, index: index)
 
         default:
             return ""

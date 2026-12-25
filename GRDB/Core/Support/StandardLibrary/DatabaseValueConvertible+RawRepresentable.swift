@@ -21,7 +21,7 @@ extension SQLExpressible where Self: RawRepresentable, Self.RawValue: SQLExpress
 
 extension StatementBinding where Self: RawRepresentable, Self.RawValue: StatementBinding {
     public func bind(to sqliteStatement: SQLiteStatement, at index: CInt) -> CInt {
-        rawValue.bind(to: sqliteStatement, at: index)
+        unsafe rawValue.bind(to: sqliteStatement, at: index)
     }
 }
 
@@ -42,7 +42,7 @@ extension StatementColumnConvertible where Self: RawRepresentable, Self.RawValue
     @inline(__always)
     @inlinable
     public init?(sqliteStatement: SQLiteStatement, index: CInt) {
-        guard let rawValue = RawValue(sqliteStatement: sqliteStatement, index: index) else {
+        guard let rawValue = unsafe RawValue(sqliteStatement: sqliteStatement, index: index) else {
             return nil
         }
         self.init(rawValue: rawValue)

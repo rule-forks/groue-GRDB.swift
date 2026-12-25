@@ -27,7 +27,7 @@ extension SQLColumnGenerator {
             )
 
         case .columnLiteral(let sqlLiteral):
-            let context = SQLGenerationContext(db, argumentsSink: .literalValues)
+            let context = unsafe SQLGenerationContext(db, argumentsSink: .literalValues)
             return try sqlLiteral.sql(context)
         }
     }

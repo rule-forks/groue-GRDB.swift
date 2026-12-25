@@ -136,14 +136,14 @@ extension DatabaseSnapshot: DatabaseSnapshotReader {
         try reader.sync(block)
     }
 
-    public func read<T: Sendable>(
+    @concurrent public func read<T: Sendable>(
         _ value: @Sendable (Database) throws -> T
     ) async throws -> T {
         try await reader.execute(value)
     }
 
     public func asyncRead(
-        _ value: @escaping @Sendable (Result<Database, Error>) -> Void
+        _ value: @escaping @Sendable (Result<Database, any Swift.Error>) -> Void
     ) {
         reader.async { value(.success($0)) }
     }
@@ -157,14 +157,14 @@ extension DatabaseSnapshot: DatabaseSnapshotReader {
     // We can't provide this as a default implementation in
     // `DatabaseSnapshotReader`,  because of
     // <https://github.com/apple/swift/issues/74469>.
-    public func unsafeRead<T: Sendable>(
+    @concurrent public func unsafeRead<T: Sendable>(
         _ value: @Sendable (Database) throws -> T
     ) async throws -> T {
         try await read(value)
     }
 
     public func asyncUnsafeRead(
-        _ value: @escaping @Sendable (Result<Database, Error>) -> Void
+        _ value: @escaping @Sendable (Result<Database, any Swift.Error>) -> Void
     ) {
         reader.async { value(.success($0)) }
     }

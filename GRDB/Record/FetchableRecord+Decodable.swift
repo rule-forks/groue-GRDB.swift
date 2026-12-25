@@ -92,7 +92,7 @@ public class FetchableRecordDecoder {
 /// The decoder that decodes a record from a database row
 private struct _RowDecoder<R: FetchableRecord>: Decoder {
     var row: Row
-    var codingPath: [CodingKey]
+    var codingPath: [any CodingKey]
     var columnDecodingStrategy: DatabaseColumnDecodingStrategy
     var userInfo: [CodingUserInfoKey: Any] { R.databaseDecodingUserInfo }
 
@@ -100,7 +100,7 @@ private struct _RowDecoder<R: FetchableRecord>: Decoder {
         KeyedDecodingContainer(KeyedContainer<Key>(decoder: self))
     }
 
-    func unkeyedContainer() throws -> UnkeyedDecodingContainer {
+    func unkeyedContainer() throws -> any UnkeyedDecodingContainer {
         guard let codingKey = codingPath.last else {
             fatalError("unkeyed decoding from database row is not supported")
         }
@@ -120,7 +120,7 @@ private struct _RowDecoder<R: FetchableRecord>: Decoder {
         )
     }
 
-    func singleValueContainer() throws -> SingleValueDecodingContainer {
+    func singleValueContainer() throws -> any SingleValueDecodingContainer {
         guard let key = codingPath.last else {
             // Not yet sure what we are decoding, this will be decided in the SingleValueDecodingContainer functions.
             // For decoding an array of scalars (in case of prefetched rows) we pick the first column.
@@ -142,8 +142,8 @@ private struct _RowDecoder<R: FetchableRecord>: Decoder {
 
     class KeyedContainer<Key: CodingKey>: KeyedDecodingContainerProtocol {
         private let decoder: _RowDecoder
-        var codingPath: [CodingKey] { decoder.codingPath }
-        private var decodedRootKey: CodingKey?
+        var codingPath: [any CodingKey] { decoder.codingPath }
+        private var decodedRootKey: (any CodingKey)?
         // Not nil iff decoder has a columnDecodingStrategy
         private let _columnForKey: [String: String]?
 
@@ -476,18 +476,18 @@ private struct _RowDecoder<R: FetchableRecord>: Decoder {
             )
         }
 
-        func nestedUnkeyedContainer(forKey key: Key) throws -> UnkeyedDecodingContainer {
+        func nestedUnkeyedContainer(forKey key: Key) throws -> any UnkeyedDecodingContainer {
             throw DecodingError.typeMismatch(
-                UnkeyedDecodingContainer.self,
+                (any UnkeyedDecodingContainer).self,
                 DecodingError.Context(codingPath: codingPath, debugDescription: "unkeyed decoding is not supported")
             )
         }
 
-        func superDecoder() throws -> Decoder {
+        func superDecoder() throws -> any Decoder {
             decoder
         }
 
-        func superDecoder(forKey key: Key) throws -> Decoder {
+        func superDecoder(forKey key: Key) throws -> any Decoder {
             decoder
         }
 
@@ -496,7 +496,7 @@ private struct _RowDecoder<R: FetchableRecord>: Decoder {
         private func decode<T>(
             _ type: T.Type,
             fromRow row: Row,
-            codingPath: [CodingKey]
+            codingPath: [any CodingKey]
         )
             throws -> T
         where T: Decodable {
@@ -594,11 +594,11 @@ private struct SingleValueRowDecoder<R: FetchableRecord>: SingleValueDecodingCon
 
 private struct PrefetchedRowsDecoder<R: FetchableRecord>: Decoder {
     var rows: [Row]
-    var codingPath: [CodingKey]
+    var codingPath: [any CodingKey]
     var currentIndex: Int
     var userInfo: [CodingUserInfoKey: Any] { R.databaseDecodingUserInfo }
 
-    init(rows: [Row], codingPath: [CodingKey]) {
+    init(rows: [Row], codingPath: [any CodingKey]) {
         self.rows = rows
         self.codingPath = codingPath
         self.currentIndex = 0
@@ -608,9 +608,9 @@ private struct PrefetchedRowsDecoder<R: FetchableRecord>: Decoder {
         fatalError("keyed decoding from prefetched rows is not supported")
     }
 
-    func unkeyedContainer() throws -> UnkeyedDecodingContainer { self }
+    func unkeyedContainer() throws -> any UnkeyedDecodingContainer { self }
 
-    func singleValueContainer() throws -> SingleValueDecodingContainer {
+    func singleValueContainer() throws -> any SingleValueDecodingContainer {
         fatalError("single value decoding from prefetched rows is not supported")
     }
 }
@@ -648,11 +648,11 @@ extension PrefetchedRowsDecoder: UnkeyedDecodingContainer {
         fatalError("not implemented")
     }
 
-    mutating func nestedUnkeyedContainer() throws -> UnkeyedDecodingContainer {
+    mutating func nestedUnkeyedContainer() throws -> any UnkeyedDecodingContainer {
         fatalError("not implemented")
     }
 
-    mutating func superDecoder() throws -> Decoder {
+    mutating func superDecoder() throws -> any Decoder {
         fatalError("not implemented")
     }
 }
@@ -663,7 +663,7 @@ extension PrefetchedRowsDecoder: UnkeyedDecodingContainer {
 private struct ColumnDecoder<R: FetchableRecord>: Decoder {
     var row: Row
     var columnIndex: Int
-    var codingPath: [CodingKey]
+    var codingPath: [any CodingKey]
     var userInfo: [CodingUserInfoKey: Any] { R.databaseDecodingUserInfo }
 
     func container<Key>(keyedBy type: Key.Type) throws -> KeyedDecodingContainer<Key> {
@@ -671,12 +671,12 @@ private struct ColumnDecoder<R: FetchableRecord>: Decoder {
         throw JSONRequiredError()
     }
 
-    func unkeyedContainer() throws -> UnkeyedDecodingContainer {
+    func unkeyedContainer() throws -> any UnkeyedDecodingContainer {
         // We need to switch to JSON decoding
         throw JSONRequiredError()
     }
 
-    func singleValueContainer() throws -> SingleValueDecodingContainer { self }
+    func singleValueContainer() throws -> any SingleValueDecodingContainer { self }
 }
 
 extension ColumnDecoder: SingleValueDecodingContainer {
@@ -737,13 +737,13 @@ nonisolated(unsafe) private let iso8601Formatter: ISO8601DateFormatter = {
 
 extension DatabaseDataDecodingStrategy {
     fileprivate func decodeIfPresent(fromRow row: Row, atUncheckedIndex index: Int) throws -> Data? {
-        guard let sqliteStatement = row.sqliteStatement else {
+        guard let sqliteStatement = unsafe row.sqliteStatement else {
             return try decodeIfPresent(
                 fromDatabaseValue: row[index],
                 context: RowDecodingContext(row: row, key: .columnIndex(index))
             )
         }
-        return try decodeIfPresent(
+        return try unsafe decodeIfPresent(
             fromStatement: sqliteStatement,
             atUncheckedIndex: CInt(index),
             context: RowDecodingContext(row: row, key: .columnIndex(index))
@@ -751,7 +751,7 @@ extension DatabaseDataDecodingStrategy {
     }
 
     fileprivate func decode(fromRow row: Row, atUncheckedIndex index: Int) throws -> Data {
-        guard let sqliteStatement = row.sqliteStatement else {
+        guard let sqliteStatement = unsafe row.sqliteStatement else {
             return try decode(
                 fromDatabaseValue: row[index],
                 context: RowDecodingContext(row: row, key: .columnIndex(index))
@@ -759,8 +759,8 @@ extension DatabaseDataDecodingStrategy {
         }
         let statementIndex = CInt(index)
 
-        if sqlite3_column_type(sqliteStatement, statementIndex) == SQLITE_NULL {
-            throw RowDecodingError.valueMismatch(
+        if unsafe sqlite3_column_type(sqliteStatement, statementIndex) == SQLITE_NULL {
+            throw unsafe RowDecodingError.valueMismatch(
                 Data.self,
                 sqliteStatement: sqliteStatement,
                 index: statementIndex,
@@ -768,7 +768,7 @@ extension DatabaseDataDecodingStrategy {
             )
         }
 
-        return try decode(
+        return try unsafe decode(
             fromStatement: sqliteStatement,
             atUncheckedIndex: statementIndex,
             context: RowDecodingContext(row: row, key: .columnIndex(index))
@@ -783,15 +783,15 @@ extension DatabaseDataDecodingStrategy {
     )
         throws -> Data
     {
-        assert(sqlite3_column_type(sqliteStatement, index) != SQLITE_NULL, "unexpected NULL value")
+        unsafe assert(sqlite3_column_type(sqliteStatement, index) != SQLITE_NULL, "unexpected NULL value")
         switch self {
         case .deferredToData:
-            return Data(sqliteStatement: sqliteStatement, index: index)
+            return unsafe Data(sqliteStatement: sqliteStatement, index: index)
 
         case .custom(let format):
-            let dbValue = DatabaseValue(sqliteStatement: sqliteStatement, index: index)
+            let dbValue = unsafe DatabaseValue(sqliteStatement: sqliteStatement, index: index)
             guard let data = format(dbValue) else {
-                throw RowDecodingError.valueMismatch(
+                throw unsafe RowDecodingError.valueMismatch(
                     Data.self,
                     context: context(),
                     databaseValue: DatabaseValue(sqliteStatement: sqliteStatement, index: index)
@@ -808,10 +808,10 @@ extension DatabaseDataDecodingStrategy {
     )
         throws -> Data?
     {
-        if sqlite3_column_type(sqliteStatement, index) == SQLITE_NULL {
+        if unsafe sqlite3_column_type(sqliteStatement, index) == SQLITE_NULL {
             return nil
         }
-        return try decode(fromStatement: sqliteStatement, atUncheckedIndex: index, context: context())
+        return try unsafe decode(fromStatement: sqliteStatement, atUncheckedIndex: index, context: context())
     }
 
     fileprivate func decode(
@@ -855,13 +855,13 @@ extension DatabaseDataDecodingStrategy {
 
 extension DatabaseDateDecodingStrategy {
     fileprivate func decodeIfPresent(fromRow row: Row, atUncheckedIndex index: Int) throws -> Date? {
-        guard let sqliteStatement = row.sqliteStatement else {
+        guard let sqliteStatement = unsafe row.sqliteStatement else {
             return try decodeIfPresent(
                 fromDatabaseValue: row[index],
                 context: RowDecodingContext(row: row, key: .columnIndex(index))
             )
         }
-        return try decodeIfPresent(
+        return try unsafe decodeIfPresent(
             fromStatement: sqliteStatement,
             atUncheckedIndex: CInt(index),
             context: RowDecodingContext(row: row, key: .columnIndex(index))
@@ -869,7 +869,7 @@ extension DatabaseDateDecodingStrategy {
     }
 
     fileprivate func decode(fromRow row: Row, atUncheckedIndex index: Int) throws -> Date {
-        guard let sqliteStatement = row.sqliteStatement else {
+        guard let sqliteStatement = unsafe row.sqliteStatement else {
             return try decode(
                 fromDatabaseValue: row[index],
                 context: RowDecodingContext(row: row, key: .columnIndex(index))
@@ -877,8 +877,8 @@ extension DatabaseDateDecodingStrategy {
         }
         let statementIndex = CInt(index)
 
-        if sqlite3_column_type(sqliteStatement, statementIndex) == SQLITE_NULL {
-            throw RowDecodingError.valueMismatch(
+        if unsafe sqlite3_column_type(sqliteStatement, statementIndex) == SQLITE_NULL {
+            throw unsafe RowDecodingError.valueMismatch(
                 Date.self,
                 sqliteStatement: sqliteStatement,
                 index: statementIndex,
@@ -886,7 +886,7 @@ extension DatabaseDateDecodingStrategy {
             )
         }
 
-        return try decode(
+        return try unsafe decode(
             fromStatement: sqliteStatement,
             atUncheckedIndex: CInt(index),
             context: RowDecodingContext(row: row, key: .columnIndex(index))
@@ -901,11 +901,11 @@ extension DatabaseDateDecodingStrategy {
     )
         throws -> Date
     {
-        assert(sqlite3_column_type(sqliteStatement, index) != SQLITE_NULL, "unexpected NULL value")
+        unsafe assert(sqlite3_column_type(sqliteStatement, index) != SQLITE_NULL, "unexpected NULL value")
         switch self {
         case .deferredToDate:
-            guard let date = Date(sqliteStatement: sqliteStatement, index: index) else {
-                throw RowDecodingError.valueMismatch(
+            guard let date = unsafe Date(sqliteStatement: sqliteStatement, index: index) else {
+                throw unsafe RowDecodingError.valueMismatch(
                     Date.self,
                     context: context(),
                     databaseValue: DatabaseValue(sqliteStatement: sqliteStatement, index: index)
@@ -914,21 +914,21 @@ extension DatabaseDateDecodingStrategy {
             return date
 
         case .timeIntervalSinceReferenceDate:
-            let timeInterval = TimeInterval(sqliteStatement: sqliteStatement, index: index)
+            let timeInterval = unsafe TimeInterval(sqliteStatement: sqliteStatement, index: index)
             return Date(timeIntervalSinceReferenceDate: timeInterval)
 
         case .timeIntervalSince1970:
-            let timeInterval = TimeInterval(sqliteStatement: sqliteStatement, index: index)
+            let timeInterval = unsafe TimeInterval(sqliteStatement: sqliteStatement, index: index)
             return Date(timeIntervalSince1970: timeInterval)
 
         case .millisecondsSince1970:
-            let timeInterval = TimeInterval(sqliteStatement: sqliteStatement, index: index)
+            let timeInterval = unsafe TimeInterval(sqliteStatement: sqliteStatement, index: index)
             return Date(timeIntervalSince1970: timeInterval / 1000.0)
 
         case .iso8601:
-            let string = String(sqliteStatement: sqliteStatement, index: index)
-            guard let date = iso8601Formatter.date(from: string) else {
-                throw RowDecodingError.valueMismatch(
+            let string = unsafe String(sqliteStatement: sqliteStatement, index: index)
+            guard let date = unsafe iso8601Formatter.date(from: string) else {
+                throw unsafe RowDecodingError.valueMismatch(
                     Date.self,
                     context: context(),
                     databaseValue: DatabaseValue(sqliteStatement: sqliteStatement, index: index)
@@ -937,9 +937,9 @@ extension DatabaseDateDecodingStrategy {
             return date
 
         case .formatted(let formatter):
-            let string = String(sqliteStatement: sqliteStatement, index: index)
+            let string = unsafe String(sqliteStatement: sqliteStatement, index: index)
             guard let date = formatter.date(from: string) else {
-                throw RowDecodingError.valueMismatch(
+                throw unsafe RowDecodingError.valueMismatch(
                     Date.self,
                     context: context(),
                     databaseValue: DatabaseValue(sqliteStatement: sqliteStatement, index: index)
@@ -948,9 +948,9 @@ extension DatabaseDateDecodingStrategy {
             return date
 
         case .custom(let format):
-            let dbValue = DatabaseValue(sqliteStatement: sqliteStatement, index: index)
+            let dbValue = unsafe DatabaseValue(sqliteStatement: sqliteStatement, index: index)
             guard let date = format(dbValue) else {
-                throw RowDecodingError.valueMismatch(
+                throw unsafe RowDecodingError.valueMismatch(
                     Date.self,
                     context: context(),
                     databaseValue: DatabaseValue(sqliteStatement: sqliteStatement, index: index)
@@ -967,10 +967,10 @@ extension DatabaseDateDecodingStrategy {
     )
         throws -> Date?
     {
-        if sqlite3_column_type(sqliteStatement, index) == SQLITE_NULL {
+        if unsafe sqlite3_column_type(sqliteStatement, index) == SQLITE_NULL {
             return nil
         }
-        return try decode(fromStatement: sqliteStatement, atUncheckedIndex: index, context: context())
+        return try unsafe decode(fromStatement: sqliteStatement, atUncheckedIndex: index, context: context())
     }
 
     fileprivate func decode(
@@ -1028,7 +1028,7 @@ extension DatabaseDateDecodingStrategy {
             return
                 String
                 .fromDatabaseValue(dbValue)
-                .flatMap { iso8601Formatter.date(from: $0) }
+                .flatMap { unsafe iso8601Formatter.date(from: $0) }
 
         case .formatted(let formatter):
             return

@@ -1,7 +1,8 @@
-import Dispatch
-
 #if canImport(Combine)
-    import Combine
+    public import Combine
+    public import Dispatch
+#else
+    import Dispatch
 #endif
 
 /// A type that writes into an SQLite database.
@@ -130,7 +131,7 @@ public protocol DatabaseWriter: DatabaseReader {
     /// - throws: Any ``DatabaseError`` that happens while establishing the
     ///   database access, or the error thrown by `updates`, or
     ///   `CancellationError` if the task is cancelled.
-    func writeWithoutTransaction<T: Sendable>(
+    @concurrent func writeWithoutTransaction<T: Sendable>(
         _ updates: @Sendable (Database) throws -> T
     ) async throws -> T
 
@@ -213,7 +214,7 @@ public protocol DatabaseWriter: DatabaseReader {
     /// - throws: Any ``DatabaseError`` that happens while establishing the
     ///   database access, or the error thrown by `updates`, or
     ///   `CancellationError` if the task is cancelled.
-    func barrierWriteWithoutTransaction<T: Sendable>(
+    @concurrent func barrierWriteWithoutTransaction<T: Sendable>(
         _ updates: @Sendable (Database) throws -> T
     ) async throws -> T
 
@@ -257,7 +258,7 @@ public protocol DatabaseWriter: DatabaseReader {
     ///   is a `Result` that provides the database connection, or the failure
     ///   that would prevent establishing the barrier access to the database.
     func asyncBarrierWriteWithoutTransaction(
-        _ updates: @escaping @Sendable (Result<Database, Error>) -> Void
+        _ updates: @escaping @Sendable (Result<Database, any Swift.Error>) -> Void
     )
 
     /// Schedules database operations for execution, and returns immediately.
@@ -375,7 +376,7 @@ public protocol DatabaseWriter: DatabaseReader {
     ///   is a `Result` that provides the database connection, or the failure
     ///   that would prevent establishing the read access to the database.
     func spawnConcurrentRead(
-        _ value: @escaping @Sendable (Result<Database, Error>) -> Void
+        _ value: @escaping @Sendable (Result<Database, any Swift.Error>) -> Void
     )
 }
 
@@ -465,7 +466,7 @@ extension DatabaseWriter {
     /// - parameter completion: A closure called with the transaction result.
     public func asyncWrite<T>(
         _ updates: @escaping @Sendable (Database) throws -> T,
-        completion: @escaping @Sendable (Database, Result<T, Error>) -> Void
+        completion: @escaping @Sendable (Database, Result<T, any Swift.Error>) -> Void
     ) {
         asyncWriteWithoutTransaction { db in
             do {
@@ -644,7 +645,7 @@ extension DatabaseWriter {
     /// - throws: Any ``DatabaseError`` that happens while establishing the
     ///   database access, or the error thrown by `updates`, or
     ///   `CancellationError` if the task is cancelled.
-    public func write<T: Sendable>(
+    @concurrent public func write<T: Sendable>(
         _ updates: @Sendable (Database) throws -> T
     ) async throws -> T {
         try await writeWithoutTransaction { db in
@@ -659,7 +660,7 @@ extension DatabaseWriter {
     }
 
     /// Erase the database: delete all content, drop all tables, etc.
-    public func erase() async throws {
+    @concurrent public func erase() async throws {
         try await writeWithoutTransaction { try $0.erase() }
     }
 
@@ -667,7 +668,7 @@ extension DatabaseWriter {
     /// disk space.
     ///
     /// Related SQLite documentation: <https://www.sqlite.org/lang_vacuum.html>
-    public func vacuum() async throws {
+    @concurrent public func vacuum() async throws {
         try await writeWithoutTransaction { try $0.execute(sql: "VACUUM") }
     }
 
@@ -681,7 +682,7 @@ extension DatabaseWriter {
         /// Related SQLite documentation: <https://www.sqlite.org/lang_vacuum.html#vacuuminto>
         ///
         /// - Parameter filePath: file path for new database
-        public func vacuum(into filePath: String) async throws {
+        @concurrent public func vacuum(into filePath: String) async throws {
             try await writeWithoutTransaction {
                 try $0.execute(sql: "VACUUM INTO ?", arguments: [filePath])
             }
@@ -693,7 +694,7 @@ extension DatabaseWriter {
         /// Related SQLite documentation: <https://www.sqlite.org/lang_vacuum.html#vacuuminto>
         ///
         /// - Parameter filePath: file path for new database
-        public func vacuum(into filePath: String) async throws {
+        @concurrent public func vacuum(into filePath: String) async throws {
             try await writeWithoutTransaction {
                 try $0.execute(sql: "VACUUM INTO ?", arguments: [filePath])
             }
@@ -841,9 +842,9 @@ extension DatabaseWriter {
         /// You build such a publisher from ``DatabaseWriter``.
         public struct Write<Output>: Publisher {
             public typealias Output = Output
-            public typealias Failure = Error
+            public typealias Failure = any Swift.Error
 
-            fileprivate let upstream: AnyPublisher<Output, Error>
+            fileprivate let upstream: AnyPublisher<Output, any Swift.Error>
 
             public func receive<S>(subscriber: S) where S: Subscriber, Self.Failure == S.Failure, Self.Output == S.Input {
                 upstream.receive(subscriber: subscriber)
@@ -851,7 +852,7 @@ extension DatabaseWriter {
         }
     }
 
-    extension Publisher where Failure == Error {
+    extension Publisher where Failure == any Swift.Error {
         fileprivate func eraseToWritePublisher() -> DatabasePublishers.Write<Output> {
             .init(upstream: self.eraseToAnyPublisher())
         }
@@ -894,14 +895,14 @@ extension AnyDatabaseWriter: DatabaseReader {
         try base.read(value)
     }
 
-    public func read<T: Sendable>(
+    @concurrent public func read<T: Sendable>(
         _ value: @Sendable (Database) throws -> T
     ) async throws -> T {
         try await base.read(value)
     }
 
     public func asyncRead(
-        _ value: @escaping @Sendable (Result<Database, Error>) -> Void
+        _ value: @escaping @Sendable (Result<Database, any Swift.Error>) -> Void
     ) {
         base.asyncRead(value)
     }
@@ -911,14 +912,14 @@ extension AnyDatabaseWriter: DatabaseReader {
         try base.unsafeRead(value)
     }
 
-    public func unsafeRead<T: Sendable>(
+    @concurrent public func unsafeRead<T: Sendable>(
         _ value: @Sendable (Database) throws -> T
     ) async throws -> T {
         try await base.unsafeRead(value)
     }
 
     public func asyncUnsafeRead(
-        _ value: @escaping @Sendable (Result<Database, Error>) -> Void
+        _ value: @escaping @Sendable (Result<Database, any Swift.Error>) -> Void
     ) {
         base.asyncUnsafeRead(value)
     }
@@ -946,7 +947,7 @@ extension AnyDatabaseWriter: DatabaseWriter {
         try base.writeWithoutTransaction(updates)
     }
 
-    public func writeWithoutTransaction<T: Sendable>(
+    @concurrent public func writeWithoutTransaction<T: Sendable>(
         _ updates: @Sendable (Database) throws -> T
     ) async throws -> T {
         try await base.writeWithoutTransaction(updates)
@@ -957,14 +958,14 @@ extension AnyDatabaseWriter: DatabaseWriter {
         try base.barrierWriteWithoutTransaction(updates)
     }
 
-    public func barrierWriteWithoutTransaction<T: Sendable>(
+    @concurrent public func barrierWriteWithoutTransaction<T: Sendable>(
         _ updates: @Sendable (Database) throws -> T
     ) async throws -> T {
         try await base.barrierWriteWithoutTransaction(updates)
     }
 
     public func asyncBarrierWriteWithoutTransaction(
-        _ updates: @escaping @Sendable (Result<Database, Error>) -> Void
+        _ updates: @escaping @Sendable (Result<Database, any Swift.Error>) -> Void
     ) {
         base.asyncBarrierWriteWithoutTransaction(updates)
     }
@@ -980,7 +981,7 @@ extension AnyDatabaseWriter: DatabaseWriter {
     }
 
     public func spawnConcurrentRead(
-        _ value: @escaping @Sendable (Result<Database, Error>) -> Void
+        _ value: @escaping @Sendable (Result<Database, any Swift.Error>) -> Void
     ) {
         base.spawnConcurrentRead(value)
     }

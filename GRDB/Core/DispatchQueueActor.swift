@@ -1,5 +1,5 @@
 #if os(Linux)
-    @preconcurrency import Dispatch
+    @unsafe @preconcurrency import Dispatch
 #else
     import Dispatch
 #endif
@@ -33,7 +33,7 @@ private final class DispatchQueueExecutor: SerialExecutor {
 extension DispatchQueueActor {
 
     nonisolated var unownedExecutor: UnownedSerialExecutor {
-        executor.asUnownedSerialExecutor()
+        unsafe executor.asUnownedSerialExecutor()
     }
 
     func execute<T>(_ work: () throws -> T) rethrows -> T {
@@ -45,12 +45,12 @@ extension DispatchQueueExecutor {
 
     func enqueue(_ job: UnownedJob) {
         queue.async(flags: flags) {
-            job.runSynchronously(on: self.asUnownedSerialExecutor())
+            unsafe job.runSynchronously(on: self.asUnownedSerialExecutor())
         }
     }
 
     func asUnownedSerialExecutor() -> UnownedSerialExecutor {
-        UnownedSerialExecutor(ordinary: self)
+        unsafe UnownedSerialExecutor(ordinary: self)
     }
 
     func checkIsolated() {

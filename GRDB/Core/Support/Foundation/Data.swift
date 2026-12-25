@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 // Import C SQLite functions
 #if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
@@ -15,9 +15,9 @@ import Foundation
 /// Data is convertible to and from DatabaseValue.
 extension Data: DatabaseValueConvertible, StatementColumnConvertible {
     public init(sqliteStatement: SQLiteStatement, index: CInt) {
-        if let bytes = sqlite3_column_blob(sqliteStatement, index) {
-            let count = Int(sqlite3_column_bytes(sqliteStatement, index))
-            self.init(bytes: bytes, count: count)  // copy bytes
+        if let bytes = unsafe sqlite3_column_blob(sqliteStatement, index) {
+            let count = unsafe Int(sqlite3_column_bytes(sqliteStatement, index))
+            unsafe self.init(bytes: bytes, count: count)  // copy bytes
         } else {
             self.init()
         }
@@ -52,8 +52,8 @@ extension Data: DatabaseValueConvertible, StatementColumnConvertible {
     }
 
     public func bind(to sqliteStatement: SQLiteStatement, at index: CInt) -> CInt {
-        withUnsafeBytes {
-            sqlite3_bind_blob(sqliteStatement, index, $0.baseAddress, CInt($0.count), SQLITE_TRANSIENT)
+        unsafe withUnsafeBytes {
+            unsafe sqlite3_bind_blob(sqliteStatement, index, $0.baseAddress, CInt($0.count), SQLITE_TRANSIENT)
         }
     }
 
@@ -65,15 +65,15 @@ extension Data: DatabaseValueConvertible, StatementColumnConvertible {
     /// - parameter index: 1-based index to statement arguments.
     /// - parameter body: The closure to execute when argument is bound.
     func withBinding<T>(to sqliteStatement: SQLiteStatement, at index: CInt, do body: () throws -> T) throws -> T {
-        try withUnsafeBytes {
-            let code = sqlite3_bind_blob(
+        try unsafe withUnsafeBytes {
+            let code = unsafe sqlite3_bind_blob(
                 sqliteStatement,
                 index,
                 $0.baseAddress,
                 CInt($0.count),
                 nil  // SQLITE_STATIC
             )
-            try checkBindingSuccess(code: code, sqliteStatement: sqliteStatement)
+            try unsafe checkBindingSuccess(code: code, sqliteStatement: sqliteStatement)
             return try body()
         }
     }
@@ -89,18 +89,18 @@ extension Data {
     )
         throws -> Data
     {
-        guard sqlite3_column_type(sqliteStatement, index) != SQLITE_NULL else {
-            throw RowDecodingError.valueMismatch(
+        guard unsafe sqlite3_column_type(sqliteStatement, index) != SQLITE_NULL else {
+            throw unsafe RowDecodingError.valueMismatch(
                 Data.self,
                 sqliteStatement: sqliteStatement,
                 index: index,
                 context: context()
             )
         }
-        guard let bytes = sqlite3_column_blob(sqliteStatement, index) else {
+        guard let bytes = unsafe sqlite3_column_blob(sqliteStatement, index) else {
             return Data()
         }
-        let count = Int(sqlite3_column_bytes(sqliteStatement, index))
-        return Data(bytesNoCopy: UnsafeMutableRawPointer(mutating: bytes), count: count, deallocator: .none)
+        let count = unsafe Int(sqlite3_column_bytes(sqliteStatement, index))
+        return unsafe Data(bytesNoCopy: UnsafeMutableRawPointer(mutating: bytes), count: count, deallocator: .none)
     }
 }

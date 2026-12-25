@@ -49,13 +49,13 @@ extension LineDumpFormat: DumpFormat {
         to stream: inout DumpStream
     ) {
         var lines: [(column: String, value: String)] = []
-        let sqliteStatement = statement.sqliteStatement
-        for index in 0..<sqlite3_column_count(sqliteStatement) {
+        let sqliteStatement = unsafe statement.sqliteStatement
+        for index in unsafe 0..<sqlite3_column_count(sqliteStatement) {
             // Don't log GRDB columns
-            let column = String(cString: sqlite3_column_name(sqliteStatement, index))
+            let column = unsafe String(cString: sqlite3_column_name(sqliteStatement, index))
             if column.starts(with: "grdb_") { continue }
 
-            lines.append(
+            unsafe lines.append(
                 (
                     column: column,
                     value: formattedValue(db, in: sqliteStatement, at: index)
@@ -99,18 +99,18 @@ extension LineDumpFormat: DumpFormat {
     )
         -> String
     {
-        switch sqlite3_column_type(sqliteStatement, index) {
+        switch unsafe sqlite3_column_type(sqliteStatement, index) {
         case SQLITE_NULL:
             return nullValue
 
         case SQLITE_INTEGER:
-            return Int64(sqliteStatement: sqliteStatement, index: index).description
+            return unsafe Int64(sqliteStatement: sqliteStatement, index: index).description
 
         case SQLITE_FLOAT:
-            return Double(sqliteStatement: sqliteStatement, index: index).description
+            return unsafe Double(sqliteStatement: sqliteStatement, index: index).description
 
         case SQLITE_BLOB, SQLITE_TEXT:
-            return String(sqliteStatement: sqliteStatement, index: index)
+            return unsafe String(sqliteStatement: sqliteStatement, index: index)
 
         default:
             return ""

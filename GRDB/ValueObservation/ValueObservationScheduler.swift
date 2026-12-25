@@ -1,4 +1,4 @@
-import Dispatch
+public import Dispatch
 import Foundation
 
 /// A type that determines when `ValueObservation` notifies its fresh values.

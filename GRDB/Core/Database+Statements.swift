@@ -399,7 +399,7 @@ extension SQLStatementCursor: Cursor {
 
             // Compile next statement
             var statementEnd: UnsafePointer<CChar>?
-            let statement = try Statement(
+            let statement = try unsafe Statement(
                 database: database,
                 statementStart: baseAddress + offset,
                 statementEnd: &statementEnd,
@@ -408,8 +408,8 @@ extension SQLStatementCursor: Cursor {
 
             // Advance to next statement
             // Never nil because statement compilation did not fail.
-            guard let statementEnd else { preconditionFailure("statement compilation sets the end") }
-            offset = statementEnd - baseAddress
+            guard let statementEnd = unsafe statementEnd else { preconditionFailure("statement compilation sets the end") }
+            offset = unsafe statementEnd - baseAddress
 
             guard let statement else {
                 // No statement found -> end of cursor.
@@ -543,7 +543,7 @@ extension Database {
         }
 
         // Throw compilation failure
-        throw DatabaseError(
+        throw unsafe DatabaseError(
             resultCode: resultCode,
             message: lastErrorMessage,
             sql: String(cString: statementStart)
@@ -551,7 +551,7 @@ extension Database {
     }
 
     private func checkForAutocommitTransition() {
-        if sqlite3_get_autocommit(sqliteConnection) == 0 {
+        if unsafe sqlite3_get_autocommit(sqliteConnection) == 0 {
             if autocommitState == .on {
                 // Record transaction date as soon as the connection leaves
                 // auto-commit mode.

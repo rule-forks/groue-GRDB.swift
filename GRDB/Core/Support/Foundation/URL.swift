@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 /// NSURL stores its absoluteString in the database.
 extension NSURL: DatabaseValueConvertible {

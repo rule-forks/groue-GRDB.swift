@@ -1,15 +1,15 @@
-import Foundation
+public import Foundation
 
 // Import C SQLite functions
 #if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
-    import SQLCipher
+    public import SQLCipher
 #elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
-    import SQLite3
+    public import SQLite3
 #elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
 #elseif SQLCipher
-    import SQLCipher
+    public import SQLCipher
 #else  // Default SPM trait must be the default. It impossible to detect from Xcode.
-    import GRDBSQLite
+    public import GRDBSQLite
 #endif
 
 /// NSDate is stored in the database using the format
@@ -135,12 +135,12 @@ extension Date: StatementColumnConvertible {
     @inline(__always)
     @inlinable
     public init?(sqliteStatement: SQLiteStatement, index: CInt) {
-        switch sqlite3_column_type(sqliteStatement, index) {
+        switch unsafe sqlite3_column_type(sqliteStatement, index) {
         case SQLITE_INTEGER, SQLITE_FLOAT:
-            self.init(timeIntervalSince1970: sqlite3_column_double(sqliteStatement, index))
+            unsafe self.init(timeIntervalSince1970: sqlite3_column_double(sqliteStatement, index))
 
         case SQLITE_TEXT:
-            guard let components = DatabaseDateComponents(sqliteStatement: sqliteStatement, index: index),
+            guard let components = unsafe DatabaseDateComponents(sqliteStatement: sqliteStatement, index: index),
                 let date = Date(databaseDateComponents: components)
             else {
                 return nil

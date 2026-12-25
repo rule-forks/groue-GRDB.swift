@@ -1,7 +1,7 @@
 import Foundation
 
 #if !canImport(Darwin)
-    @preconcurrency import Dispatch
+    @unsafe @preconcurrency import Dispatch
 #endif
 
 // MARK: - Public
@@ -88,6 +88,15 @@ extension Dictionary {
     }
 }
 
+extension [CodingUserInfoKey: Any] {
+    /// The same values for Foundation's JSON coders, which take only Sendable
+    /// ones. Nothing checks them: a coder of GRDB lives in one synchronous call.
+    var unchecked: [CodingUserInfoKey: any Sendable] {
+        // `as Any` keeps the value in its box; without it the call takes the value out.
+        mapValues { unsafe unsafeBitCast($0 as Any, to: (any Sendable).self) }
+    }
+}
+
 extension DispatchQueue {
     private static let mainKey: DispatchSpecificKey<Void> = {
         let key = DispatchSpecificKey<Void>()
@@ -121,7 +130,7 @@ extension Sequence {
 ///         finally: cleanup)
 func throwingFirstError<T>(execute: () throws -> T, finally: () throws -> Void) throws -> T {
     var result: T?
-    var firstError: Error?
+    var firstError: (any Swift.Error)?
     do {
         result = try execute()
     } catch {

@@ -1,18 +1,18 @@
-import Foundation
+public import Foundation
 internal import SQLite_Handle
 internal import SQLite_Handle_Error
 
 // Import C SQLite functions
 #if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
-    import SQLCipher
+    public import SQLCipher
 #elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
-    import SQLite3
+    public import SQLite3
 #elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
 #elseif SQLCipher
-    import SQLCipher
-    import GRDBSQLCipher
+    public import SQLCipher
+    public import GRDBSQLCipher
 #else  // Default SPM trait must be the default. It impossible to detect from Xcode.
-    import GRDBSQLite
+    public import GRDBSQLite
 #endif
 
 /// A raw SQLite connection, suitable for the SQLite C API.
@@ -21,7 +21,7 @@ public typealias SQLiteConnection = OpaquePointer
 /// A raw SQLite function argument.
 typealias SQLiteValue = OpaquePointer
 
-let SQLITE_TRANSIENT = unsafeBitCast(OpaquePointer(bitPattern: -1), to: sqlite3_destructor_type.self)
+let SQLITE_TRANSIENT = unsafe unsafeBitCast(OpaquePointer(bitPattern: -1), to: sqlite3_destructor_type.self)
 
 /// An SQLite connection.
 ///
@@ -145,7 +145,7 @@ let SQLITE_TRANSIENT = unsafeBitCast(OpaquePointer(bitPattern: -1), to: sqlite3_
 /// - ``StorageClass``
 /// - ``TraceEvent``
 /// - ``TracingOptions``
-public final class Database: CustomStringConvertible, CustomDebugStringConvertible {
+@safe public final class Database: CustomStringConvertible, CustomDebugStringConvertible {
     // The Database class is not thread-safe. An instance should always be
     // used through a SerializedDatabase.
 
@@ -185,10 +185,10 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     /// Related SQLite documentation: <https://www.sqlite.org/errlog.html>
     nonisolated(unsafe) public static var logError: LogErrorFunction? {
         didSet {
-            if logError != nil {
-                _registerErrorLogCallback { _, code, message in
-                    guard let logError = Database.logError else { return }
-                    guard let message = message.map(String.init) else { return }
+            if unsafe logError != nil {
+                unsafe _registerErrorLogCallback { _, code, message in
+                    guard let logError = unsafe Database.logError else { return }
+                    guard let message = unsafe message.map(String.init) else { return }
                     let resultCode = ResultCode(rawValue: code)
                     logError(resultCode, message)
                 }
@@ -232,7 +232,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     /// Related SQLite documentation: <https://www.sqlite.org/c3ref/last_insert_rowid.html>
     public var lastInsertedRowID: Int64 {
         SchedulingWatchdog.preconditionValidQueue(self)
-        return sqlite3_last_insert_rowid(sqliteConnection)
+        return unsafe sqlite3_last_insert_rowid(sqliteConnection)
     }
 
     /// The number of rows modified, inserted or deleted by the most recent
@@ -241,7 +241,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     /// Related SQLite documentation: <https://www.sqlite.org/c3ref/changes.html>
     public var changesCount: Int {
         SchedulingWatchdog.preconditionValidQueue(self)
-        return Int(sqlite3_changes(sqliteConnection))
+        return unsafe Int(sqlite3_changes(sqliteConnection))
     }
 
     /// The total number of rows modified, inserted or deleted by all successful
@@ -251,7 +251,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     /// Related SQLite documentation: <https://www.sqlite.org/c3ref/total_changes.html>
     public var totalChangesCount: Int {
         SchedulingWatchdog.preconditionValidQueue(self)
-        return Int(sqlite3_total_changes(sqliteConnection))
+        return unsafe Int(sqlite3_total_changes(sqliteConnection))
     }
 
     /// A Boolean value indicating whether the database connection is currently
@@ -274,15 +274,15 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         // > connection while this routine is running, then the return value
         // > is undefined.
         SchedulingWatchdog.preconditionValidQueue(self)
-        if sqliteConnection == nil { return false }  // Support for SerializedDatabase.deinit
-        return sqlite3_get_autocommit(sqliteConnection) == 0
+        if unsafe sqliteConnection == nil { return false }  // Support for SerializedDatabase.deinit
+        return unsafe sqlite3_get_autocommit(sqliteConnection) == 0
     }
 
     /// The last error code.
-    public var lastErrorCode: ResultCode { ResultCode(rawValue: sqlite3_errcode(sqliteConnection)) }
+    public var lastErrorCode: ResultCode { unsafe ResultCode(rawValue: sqlite3_errcode(sqliteConnection)) }
 
     /// The last error message.
-    public var lastErrorMessage: String? { String(cString: sqlite3_errmsg(sqliteConnection)) }
+    public var lastErrorMessage: String? { unsafe String(cString: sqlite3_errmsg(sqliteConnection)) }
 
     // MARK: - Internal properties
 
@@ -411,7 +411,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     ///
     /// Invariant: `transactionDateResult` is nil iff connection is not
     /// inside a transaction.
-    var transactionDateResult: Result<Date, Error>?
+    var transactionDateResult: Result<Date, any Swift.Error>?
 
     /// The date of the current transaction.
     ///
@@ -468,8 +468,8 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         configuration: Configuration
     ) throws {
         let handle = try Database.openConnection(path: path, flags: configuration.SQLiteOpenFlags)
-        self.sqliteConnection = handle.pointer
-        self.handle = consume handle
+        unsafe self.sqliteConnection = unsafe handle.pointer
+        unsafe self.handle = consume handle
         self.description = description
         self.configuration = configuration
         self.schemaSource = configuration.schemaSource
@@ -483,7 +483,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     }
 
     deinit {
-        assert(sqliteConnection == nil)
+        unsafe assert(sqliteConnection == nil)
     }
 
     // MARK: - Database Opening
@@ -514,14 +514,14 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         cString: inout UnsafePointer<CChar>,
         prepFlags: CUnsignedInt
     ) throws(SQLite.Error) -> SQLite.Statement? {
-        guard sqliteConnection != nil else { throw SQLite.Error(code: SQLITE_MISUSE) }
-        return try handle?.prepare(cString: &cString, options: SQLite.Statement.Options(rawValue: prepFlags))
+        guard unsafe sqliteConnection != nil else { throw SQLite.Error(code: SQLITE_MISUSE) }
+        return try unsafe handle?.prepare(cString: &cString, options: SQLite.Statement.Options(rawValue: prepFlags))
     }
 
     func prepareSQLiteStatement(sql: String) throws(SQLite.Error) -> SQLite.Statement? {
-        guard sqliteConnection != nil else { throw SQLite.Error(code: SQLITE_MISUSE) }
+        guard unsafe sqliteConnection != nil else { throw SQLite.Error(code: SQLITE_MISUSE) }
         var rest = sql[...]
-        return try handle?.prepare(&rest)
+        return try unsafe handle?.prepare(&rest)
     }
 
     func withSQLiteStatement<T>(sql: String, _ body: (SQLiteStatement?) throws -> T) rethrows -> T {
@@ -529,7 +529,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             return try body(nil)
         }
         return try withExtendedLifetime(statement) {
-            try body(statement.pointer)
+            try unsafe body(statement.pointer)
         }
     }
 
@@ -596,9 +596,9 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
 
     private func setupDoubleQuotedStringLiterals() {
         if configuration.acceptsDoubleQuotedStringLiterals {
-            _enableDoubleQuotedStringLiterals(sqliteConnection)
+            unsafe _enableDoubleQuotedStringLiterals(sqliteConnection)
         } else {
-            _disableDoubleQuotedStringLiterals(sqliteConnection)
+            unsafe _disableDoubleQuotedStringLiterals(sqliteConnection)
         }
     }
 
@@ -620,21 +620,21 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
 
         case .timeout(let duration):
             let milliseconds = CInt(duration * 1000)
-            sqlite3_busy_timeout(sqliteConnection, milliseconds)
+            unsafe sqlite3_busy_timeout(sqliteConnection, milliseconds)
 
         case .callback(let callback):
             busyCallback = callback
-            let dbPointer = Unmanaged.passUnretained(self).toOpaque()
-            sqlite3_busy_handler(
+            let dbPointer = unsafe Unmanaged.passUnretained(self).toOpaque()
+            unsafe sqlite3_busy_handler(
                 sqliteConnection,
                 { dbPointer, numberOfTries in
-                    guard let pointer = dbPointer else { preconditionFailure("SQLite passes the database back") }
-                    let db = Unmanaged<Database>.fromOpaque(pointer).takeUnretainedValue()
+                    guard let pointer = unsafe dbPointer else { preconditionFailure("SQLite passes the database back") }
+                    let db = unsafe Unmanaged<Database>.fromOpaque(pointer).takeUnretainedValue()
                     guard let busyCallback = db.busyCallback else { preconditionFailure("the busy handler is installed with a callback") }
                     let callback = busyCallback
                     return callback(Int(numberOfTries)) ? 1 : 0
                 },
-                dbPointer
+                unsafe dbPointer
             )
         }
     }
@@ -672,9 +672,9 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             // Nothing to do
             return
         }
-        let code = sqlite3_extended_result_codes(sqliteConnection, 1)
+        let code = unsafe sqlite3_extended_result_codes(sqliteConnection, 1)
         guard code == SQLITE_OK else {
-            throw DatabaseError(resultCode: code, message: String(cString: sqlite3_errmsg(sqliteConnection)))
+            throw unsafe DatabaseError(resultCode: code, message: String(cString: sqlite3_errmsg(sqliteConnection)))
         }
     }
 
@@ -694,12 +694,12 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     func close() throws {
         SchedulingWatchdog.preconditionValidQueue(self)
 
-        guard let sqliteConnection else {
+        guard let sqliteConnection = unsafe sqliteConnection else {
             // Already closed
             return
         }
 
-        configuration.SQLiteConnectionWillClose?(sqliteConnection)
+        unsafe configuration.SQLiteConnectionWillClose?(sqliteConnection)
 
         // Finalize all cached statements since they would prevent
         // immediate connection closing.
@@ -712,18 +712,18 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         // > sqlite3_close() will leave the database connection open and
         // > return SQLITE_BUSY.
         do {
-            try SQLite.Handle.close(&handle)
+            try unsafe SQLite.Handle.close(&handle)
         } catch {
             let code = CInt(error.extendedCode)
             // So there remain some unfinalized prepared statement somewhere.
-            if let log = Self.logError {
+            if let log = unsafe Self.logError {
                 if ResultCode(rawValue: code).primaryResultCode == .SQLITE_BUSY {
                     // Let the user know about unfinalized statements that did
                     // prevent the connection from closing properly.
-                    var stmt: SQLiteStatement? = sqlite3_next_stmt(sqliteConnection, nil)
-                    while stmt != nil {
-                        log(ResultCode(rawValue: code), "unfinalized statement: \(String(cString: sqlite3_sql(stmt)))")
-                        stmt = sqlite3_next_stmt(sqliteConnection, stmt)
+                    var stmt: SQLiteStatement? = unsafe sqlite3_next_stmt(sqliteConnection, nil)
+                    while unsafe stmt != nil {
+                        log(ResultCode(rawValue: code), unsafe "unfinalized statement: \(String(cString: sqlite3_sql(stmt)))")
+                        unsafe stmt = unsafe sqlite3_next_stmt(sqliteConnection, stmt)
                     }
                 }
             }
@@ -731,7 +731,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             throw DatabaseError(resultCode: code, message: lastErrorMessage)
         }
 
-        self.sqliteConnection = nil
+        unsafe self.sqliteConnection = nil
         configuration.SQLiteConnectionDidClose?()
     }
 
@@ -740,12 +740,12 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     func close_v2() {
         SchedulingWatchdog.preconditionValidQueue(self)
 
-        guard let sqliteConnection else {
+        guard let sqliteConnection = unsafe sqliteConnection else {
             // Already closed
             return
         }
 
-        configuration.SQLiteConnectionWillClose?(sqliteConnection)
+        unsafe configuration.SQLiteConnectionWillClose?(sqliteConnection)
 
         // Finalize all cached statements since they would prevent
         // immediate connection closing.
@@ -762,9 +762,9 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         // > The sqlite3_close_v2() interface is intended for use with host
         // > languages that are garbage collected, and where the order in which
         // > destructors are called is arbitrary.
-        handle = nil
+        unsafe handle = nil
 
-        self.sqliteConnection = nil
+        unsafe self.sqliteConnection = nil
         configuration.SQLiteConnectionDidClose?()
     }
 
@@ -787,7 +787,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     /// Related SQLite documentation: see `SQLITE_LIMIT_VARIABLE_NUMBER` in
     /// <https://www.sqlite.org/limits.html>.
     public var maximumStatementArgumentCount: Int {
-        Int(sqlite3_limit(sqliteConnection, SQLITE_LIMIT_VARIABLE_NUMBER, -1))
+        unsafe Int(sqlite3_limit(sqliteConnection, SQLITE_LIMIT_VARIABLE_NUMBER, -1))
     }
 
     // MARK: - Functions
@@ -835,16 +835,16 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     /// ```
     public func add(collation: DatabaseCollation) {
         collations[collation.id] = collation
-        let collationPointer = Unmanaged.passUnretained(collation).toOpaque()
-        let code = sqlite3_create_collation_v2(
+        let collationPointer = unsafe Unmanaged.passUnretained(collation).toOpaque()
+        let code = unsafe sqlite3_create_collation_v2(
             sqliteConnection,
             collation.name,
             SQLITE_UTF8,
             collationPointer,
             { collationPointer, length1, buffer1, length2, buffer2 in
-                guard let pointer = collationPointer else { preconditionFailure("SQLite passes the collation back") }
-                let collation = Unmanaged<DatabaseCollation>.fromOpaque(pointer).takeUnretainedValue()
-                return collation.xCompare(length1, buffer1.unsafelyUnwrapped, length2, buffer2.unsafelyUnwrapped)
+                guard let pointer = unsafe collationPointer else { preconditionFailure("SQLite passes the collation back") }
+                let collation = unsafe Unmanaged<DatabaseCollation>.fromOpaque(pointer).takeUnretainedValue()
+                return unsafe collation.xCompare(length1, buffer1.unsafelyUnwrapped, length2, buffer2.unsafelyUnwrapped)
             },
             nil
         )
@@ -857,7 +857,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     /// Removes a collation.
     public func remove(collation: DatabaseCollation) {
         collations.removeValue(forKey: collation.id)
-        sqlite3_create_collation_v2(
+        unsafe sqlite3_create_collation_v2(
             sqliteConnection,
             collation.name,
             SQLITE_UTF8,
@@ -1131,21 +1131,21 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         self.trace = trace
 
         if options.isEmpty || trace == nil {
-            sqlite3_trace_v2(sqliteConnection, 0, nil, nil)
+            unsafe sqlite3_trace_v2(sqliteConnection, 0, nil, nil)
             return
         }
 
-        let dbPointer = Unmanaged.passUnretained(self).toOpaque()
-        sqlite3_trace_v2(
+        let dbPointer = unsafe Unmanaged.passUnretained(self).toOpaque()
+        unsafe sqlite3_trace_v2(
             sqliteConnection,
             options.eventMask,
             { mask, dbPointer, p, x in
-                guard let pointer = dbPointer else { preconditionFailure("SQLite passes the database back") }
-                let db = Unmanaged<Database>.fromOpaque(pointer).takeUnretainedValue()
-                db.trace_v2(CInt(bitPattern: mask), p, x, sqlite3_expanded_sql)
+                guard let pointer = unsafe dbPointer else { preconditionFailure("SQLite passes the database back") }
+                let db = unsafe Unmanaged<Database>.fromOpaque(pointer).takeUnretainedValue()
+                unsafe db.trace_v2(CInt(bitPattern: mask), p, x, sqlite3_expanded_sql)
                 return SQLITE_OK
             },
-            dbPointer
+            unsafe dbPointer
         )
     }
 
@@ -1160,8 +1160,8 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
 
         switch mask {
         case SQLITE_TRACE_STMT:
-            if let sqliteStatement = p, let unexpandedSQL = x {
-                let statement = TraceEvent.Statement(
+            if let sqliteStatement = unsafe p, let unexpandedSQL = unsafe x {
+                let statement = unsafe TraceEvent.Statement(
                     sqliteStatement: OpaquePointer(sqliteStatement),
                     unexpandedSQL: UnsafePointer(unexpandedSQL.assumingMemoryBound(to: CChar.self)),
                     sqlite3_expanded_sql: sqlite3_expanded_sql,
@@ -1171,14 +1171,14 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             }
 
         case SQLITE_TRACE_PROFILE:
-            if let sqliteStatement = p, let durationP = x?.assumingMemoryBound(to: Int64.self) {
-                let statement = TraceEvent.Statement(
+            if let sqliteStatement = unsafe p, let durationP = unsafe x?.assumingMemoryBound(to: Int64.self) {
+                let statement = unsafe TraceEvent.Statement(
                     sqliteStatement: OpaquePointer(sqliteStatement),
                     unexpandedSQL: nil,
                     sqlite3_expanded_sql: sqlite3_expanded_sql,
                     publicStatementArguments: configuration.publicStatementArguments
                 )
-                let duration = TimeInterval(durationP.pointee) / 1.0e9
+                let duration = unsafe TimeInterval(durationP.pointee) / 1.0e9
 
                 trace(TraceEvent.profile(statement: statement, duration: duration))
             }
@@ -1211,7 +1211,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         SchedulingWatchdog.preconditionValidQueue(self)
         var walFrameCount: CInt = -1
         var checkpointedFrameCount: CInt = -1
-        let code = sqlite3_wal_checkpoint_v2(
+        let code = unsafe sqlite3_wal_checkpoint_v2(
             sqliteConnection,
             dbName,
             CInt(kind),
@@ -1234,8 +1234,8 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
 
     // See <https://www.sqlite.org/c3ref/interrupt.html>
     func interrupt() {
-        if let sqliteConnection {
-            sqlite3_interrupt(sqliteConnection)
+        if let sqliteConnection = unsafe sqliteConnection {
+            unsafe sqlite3_interrupt(sqliteConnection)
         }
     }
 
@@ -1316,10 +1316,10 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     var cancel: @Sendable () -> Void {
         // WHY: SQLiteConnection is an opaque pointer and not Sendable, and the closure only interrupts it.
         // WHEN TO REMOVE: When the connection has a Sendable handle to interrupt it.
-        struct Connection: @unchecked Sendable {
+        @safe struct Connection: @unchecked Sendable {
             var sqliteConnection: SQLiteConnection?
         }
-        let connection = Connection(sqliteConnection: sqliteConnection)
+        let connection = unsafe Connection(sqliteConnection: sqliteConnection)
 
         return { [suspensionMutex, connection] in
             let needsInterrupt = suspensionMutex.withLock { suspension in
@@ -1332,8 +1332,8 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
             }
 
             if needsInterrupt {
-                if let sqliteConnection = connection.sqliteConnection {
-                    sqlite3_interrupt(sqliteConnection)
+                if let sqliteConnection = unsafe connection.sqliteConnection {
+                    unsafe sqlite3_interrupt(sqliteConnection)
                 }
             }
         }
@@ -1397,12 +1397,12 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         // Don't return String.fetchOne(self, sql: "PRAGMA journal_mode"), so
         // that we don't create an infinite loop in checkForSuspensionViolation(from:)
         let sql = "PRAGMA journal_mode"
-        let journalMode = try withSQLiteStatement(sql: sql) { statement in
-            sqlite3_step(statement)
-            guard let cString = sqlite3_column_text(statement, 0) else {
+        let journalMode = try unsafe withSQLiteStatement(sql: sql) { statement in
+            unsafe sqlite3_step(statement)
+            guard let cString = unsafe sqlite3_column_text(statement, 0) else {
                 throw DatabaseError(resultCode: lastErrorCode, message: lastErrorMessage, sql: sql)
             }
-            return String(cString: cString)
+            return unsafe String(cString: cString)
         }
         journalModeCache = journalMode
         return journalMode
@@ -1539,7 +1539,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     )
         throws
     {
-        if isInsideTransactionBlock && sqlite3_get_autocommit(sqliteConnection) != 0 {
+        if unsafe isInsideTransactionBlock && sqlite3_get_autocommit(sqliteConnection) != 0 {
             throw DatabaseError(
                 resultCode: .SQLITE_ABORT,
                 message: "Transaction was aborted",
@@ -1595,7 +1595,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         // Now that transaction has begun, we'll rollback in case of error.
         // But we'll throw the first caught error, so that user knows
         // what happened.
-        var firstError: Error?
+        var firstError: (any Swift.Error)?
         let needsRollback: Bool
         do {
             let completion = try operations()
@@ -1641,7 +1641,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     ///
     /// - parameter readOnly: If true, writes are forbidden.
     func isolated<T>(readOnly: Bool = false, _ block: () throws -> T) throws -> T {
-        guard sqlite3_get_autocommit(sqliteConnection) == 0 else {
+        guard unsafe sqlite3_get_autocommit(sqliteConnection) == 0 else {
             var result: T?
             if readOnly {
                 // Enter read-only mode before starting a transaction, so that the
@@ -1738,7 +1738,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         // Now that savepoint has begun, we'll rollback in case of error.
         // But we'll throw the first caught error, so that user knows
         // what happened.
-        var firstError: Error?
+        var firstError: (any Swift.Error)?
         let needsRollback: Bool
         do {
             let completion = try operations()
@@ -1754,7 +1754,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
                 isInsideTransactionBlock = wasInsideTransactionBlock
 
                 try execute(sql: "RELEASE SAVEPOINT grdb")
-                assert(sqlite3_get_autocommit(sqliteConnection) == 0)
+                unsafe assert(sqlite3_get_autocommit(sqliteConnection) == 0)
                 needsRollback = false
 
             case .rollback:
@@ -1806,7 +1806,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
         // See <https://github.com/groue/GRDB.swift/issues/1483>.
         let kind = kind ?? (isReadOnly ? .deferred : .immediate)
         try execute(sql: "BEGIN \(kind.rawValue) TRANSACTION")
-        assert(sqlite3_get_autocommit(sqliteConnection) == 0)
+        unsafe assert(sqlite3_get_autocommit(sqliteConnection) == 0)
     }
 
     /// Rolls back a database transaction.
@@ -1876,7 +1876,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     /// - throws: A ``DatabaseError`` whenever an SQLite error occurs.
     public func commit() throws {
         try execute(sql: "COMMIT TRANSACTION")
-        assert(sqlite3_get_autocommit(sqliteConnection) != 0)
+        unsafe assert(sqlite3_get_autocommit(sqliteConnection) != 0)
     }
 
     /// Resets all prepared statements.
@@ -1885,10 +1885,10 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     /// for https://sqlite.org/forum/forumpost/137c7662b3, discovered
     /// in https://github.com/groue/GRDB.swift/issues/1838.
     func resetAllPreparedStatements() {
-        var stmt: SQLiteStatement? = sqlite3_next_stmt(sqliteConnection, nil)
-        while stmt != nil {
-            sqlite3_reset(stmt)
-            stmt = sqlite3_next_stmt(sqliteConnection, stmt)
+        var stmt: SQLiteStatement? = unsafe sqlite3_next_stmt(sqliteConnection, nil)
+        while unsafe stmt != nil {
+            unsafe sqlite3_reset(stmt)
+            unsafe stmt = unsafe sqlite3_next_stmt(sqliteConnection, stmt)
         }
     }
 
@@ -1897,8 +1897,8 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     /// Frees as much memory as possible.
     public func releaseMemory() {
         SchedulingWatchdog.preconditionValidQueue(self)
-        if let sqliteConnection {
-            sqlite3_db_release_memory(sqliteConnection)
+        if let sqliteConnection = unsafe sqliteConnection {
+            unsafe sqlite3_db_release_memory(sqliteConnection)
         }
         schemaCache.clear()
         internalStatementCache.clear()
@@ -1985,7 +1985,7 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     )
         throws
     {
-        guard let backup = sqlite3_backup_init(destDb.sqliteConnection, "main", sqliteConnection, "main") else {
+        guard let backup = unsafe sqlite3_backup_init(destDb.sqliteConnection, "main", sqliteConnection, "main") else {
             throw DatabaseError(resultCode: destDb.lastErrorCode, message: destDb.lastErrorMessage)
         }
         guard Int(bitPattern: backup) != Int(SQLITE_ERROR) else {
@@ -1996,9 +1996,9 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
 
         do {
             backupLoop: while true {
-                let rc = sqlite3_backup_step(backup, pagesPerStep)
-                let totalPageCount = Int(sqlite3_backup_pagecount(backup))
-                let remainingPageCount = Int(sqlite3_backup_remaining(backup))
+                let rc = unsafe sqlite3_backup_step(backup, pagesPerStep)
+                let totalPageCount = unsafe Int(sqlite3_backup_pagecount(backup))
+                let remainingPageCount = unsafe Int(sqlite3_backup_remaining(backup))
                 let progress = DatabaseBackupProgress(
                     remainingPageCount: remainingPageCount,
                     totalPageCount: totalPageCount,
@@ -2017,11 +2017,11 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
                 }
             }
         } catch {
-            sqlite3_backup_finish(backup)
+            unsafe sqlite3_backup_finish(backup)
             throw error
         }
 
-        switch sqlite3_backup_finish(backup) {
+        switch unsafe sqlite3_backup_finish(backup) {
         case SQLITE_OK:
             break
 
@@ -2325,7 +2325,7 @@ extension Database {
     public enum TraceEvent: CustomStringConvertible {
 
         /// Information about an executed statement.
-        public struct Statement: CustomStringConvertible {
+        @safe public struct Statement: CustomStringConvertible {
             var sqliteStatement: SQLiteStatement
             var unexpandedSQL: UnsafePointer<CChar>?
             var sqlite3_expanded_sql: @convention(c) (OpaquePointer?) -> UnsafeMutablePointer<CChar>?
@@ -2339,10 +2339,10 @@ extension Database {
             /// SELECT * FROM player WHERE email = ?
             /// ```
             public var sql: String {
-                guard let unexpandedSQL else {
-                    return String(cString: sqlite3_sql(sqliteStatement)).trimmedSQLStatement
+                guard let unexpandedSQL = unsafe unexpandedSQL else {
+                    return unsafe String(cString: sqlite3_sql(sqliteStatement)).trimmedSQLStatement
                 }
-                let sql = String(cString: unexpandedSQL)
+                let sql = unsafe String(cString: unexpandedSQL)
                 return sql.hasPrefix("--") ? sql : sql.trimmedSQLStatement
             }
 
@@ -2358,15 +2358,15 @@ extension Database {
             ///   information from leaking in unexpected locations, so use this
             ///   property with care.
             public var expandedSQL: String {
-                if let unexpandedSQL {
-                    let sql = String(cString: unexpandedSQL)
+                if let unexpandedSQL = unsafe unexpandedSQL {
+                    let sql = unsafe String(cString: unexpandedSQL)
                     if sql.hasPrefix("--") { return sql }
                 }
-                guard let cString = sqlite3_expanded_sql(sqliteStatement) else {
+                guard let cString = unsafe sqlite3_expanded_sql(sqliteStatement) else {
                     return ""
                 }
-                defer { sqlite3_free(cString) }
-                return String(cString: cString).trimmedSQLStatement
+                defer { unsafe sqlite3_free(cString) }
+                return unsafe String(cString: cString).trimmedSQLStatement
             }
 
             public var description: String {

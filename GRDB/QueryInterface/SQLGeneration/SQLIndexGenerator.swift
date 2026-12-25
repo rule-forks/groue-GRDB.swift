@@ -39,7 +39,7 @@ extension SQLIndexGenerator {
             sql += " WHERE \(condition)"
         }
 
-        let context = SQLGenerationContext(db, argumentsSink: .literalValues)
+        let context = unsafe SQLGenerationContext(db, argumentsSink: .literalValues)
         return try sql.sql(context)
     }
 }

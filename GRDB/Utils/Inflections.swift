@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 extension String {
     /// "player" -> "Player"
@@ -12,13 +12,13 @@ extension String {
     /// "player" -> "players"
     /// "players" -> "players"
     var pluralized: String {
-        Inflections.default.pluralize(self)
+        unsafe Inflections.default.pluralize(self)
     }
 
     /// "player" -> "player"
     /// "players" -> "player"
     var singularized: String {
-        Inflections.default.singularize(self)
+        unsafe Inflections.default.singularize(self)
     }
 
     /// "bar" -> "bar"

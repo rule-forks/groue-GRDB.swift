@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 // Import C SQLite functions
 #if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
@@ -78,11 +78,11 @@ extension JSONDumpFormat: DumpFormat {
             stream.write("  ")
         }
         stream.write("{")
-        let sqliteStatement = statement.sqliteStatement
+        let sqliteStatement = unsafe statement.sqliteStatement
         var first = true
-        for index in 0..<sqlite3_column_count(sqliteStatement) {
+        for index in unsafe 0..<sqlite3_column_count(sqliteStatement) {
             // Don't log GRDB columns
-            let column = String(cString: sqlite3_column_name(sqliteStatement, index))
+            let column = unsafe String(cString: sqlite3_column_name(sqliteStatement, index))
             if column.starts(with: "grdb_") {
                 continue
             }
@@ -98,7 +98,7 @@ extension JSONDumpFormat: DumpFormat {
             }
             try stream.write(formattedValue(column))
             stream.write(":")
-            try stream.write(formattedValue(db, in: sqliteStatement, at: index))
+            try unsafe stream.write(formattedValue(db, in: sqliteStatement, at: index))
         }
         if encoder.outputFormatting.contains(.prettyPrinted) {
             stream.write("\n  ")
@@ -125,21 +125,21 @@ extension JSONDumpFormat: DumpFormat {
     }
 
     private func formattedValue(_ db: Database, in sqliteStatement: SQLiteStatement, at index: CInt) throws -> String {
-        switch sqlite3_column_type(sqliteStatement, index) {
+        switch unsafe sqlite3_column_type(sqliteStatement, index) {
         case SQLITE_NULL:
             return "null"
 
         case SQLITE_INTEGER:
-            return try formattedValue(Int64(sqliteStatement: sqliteStatement, index: index))
+            return try unsafe formattedValue(Int64(sqliteStatement: sqliteStatement, index: index))
 
         case SQLITE_FLOAT:
-            return try formattedValue(Double(sqliteStatement: sqliteStatement, index: index))
+            return try unsafe formattedValue(Double(sqliteStatement: sqliteStatement, index: index))
 
         case SQLITE_BLOB:
-            return try formattedValue(Data(sqliteStatement: sqliteStatement, index: index))
+            return try unsafe formattedValue(Data(sqliteStatement: sqliteStatement, index: index))
 
         case SQLITE_TEXT:
-            return try formattedValue(String(sqliteStatement: sqliteStatement, index: index))
+            return try unsafe formattedValue(String(sqliteStatement: sqliteStatement, index: index))
 
         default:
             return ""

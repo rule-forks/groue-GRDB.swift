@@ -87,7 +87,7 @@ extension RecordEncoder: SingleValueEncodingContainer {
     }
 
     func encode<T>(_ value: T) throws where T: Encodable {
-        if let record = value as? EncodableRecord {
+        if let record = value as? any EncodableRecord {
             try record.encode(to: &_persistenceContainer)
         } else {
             try value.encode(to: self)
@@ -143,11 +143,11 @@ extension RecordEncoder {
         return KeyedEncodingContainer(container)
     }
 
-    func unkeyedContainer() -> UnkeyedEncodingContainer {
+    func unkeyedContainer() -> any UnkeyedEncodingContainer {
         fatalError("unkeyed encoding is not supported")
     }
 
-    func singleValueContainer() -> SingleValueEncodingContainer {
+    func singleValueContainer() -> any SingleValueEncodingContainer {
         self
     }
 
@@ -213,15 +213,15 @@ extension RecordEncoder {
             fatalError("Not implemented")
         }
 
-        func nestedUnkeyedContainer(forKey key: Key) -> UnkeyedEncodingContainer {
+        func nestedUnkeyedContainer(forKey key: Key) -> any UnkeyedEncodingContainer {
             fatalError("Not implemented")
         }
 
-        func superEncoder() -> Encoder {
+        func superEncoder() -> any Encoder {
             recordEncoder
         }
 
-        func superEncoder(forKey key: Key) -> Encoder {
+        func superEncoder(forKey key: Key) -> any Encoder {
             recordEncoder
         }
     }
@@ -294,7 +294,7 @@ extension ColumnEncoder {
         return KeyedEncodingContainer(container)
     }
 
-    func unkeyedContainer() -> UnkeyedEncodingContainer {
+    func unkeyedContainer() -> any UnkeyedEncodingContainer {
         // We need to perform JSON encoding. Unfortunately we can't access the
         // inner container of Foundation's JSONEncoder. At this point we must
         // throw an error so that the caller can retry encoding from scratch.
@@ -304,5 +304,5 @@ extension ColumnEncoder {
         return JSONRequiredEncoder(codingPath: codingPath)
     }
 
-    func singleValueContainer() -> SingleValueEncodingContainer { self }
+    func singleValueContainer() -> any SingleValueEncodingContainer { self }
 }

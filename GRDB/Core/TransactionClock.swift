@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 /// A type that provides the moment of a transaction.
 ///

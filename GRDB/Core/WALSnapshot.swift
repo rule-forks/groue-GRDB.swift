@@ -19,7 +19,7 @@
     /// become public.
     ///
     /// See <https://www.sqlite.org/c3ref/snapshot.html>.
-    final class WALSnapshot: @unchecked Sendable {
+    @safe final class WALSnapshot: @unchecked Sendable {
         // @unchecked because sqlite3_snapshot has no threading requirements.
         // <https://www.sqlite.org/c3ref/snapshot.html>
         let sqliteSnapshot: UnsafeMutablePointer<sqlite3_snapshot>
@@ -27,7 +27,7 @@
         init(_ db: Database) throws {
             var sqliteSnapshot: UnsafeMutablePointer<sqlite3_snapshot>?
             let code = withUnsafeMutablePointer(to: &sqliteSnapshot) {
-                return sqlite3_snapshot_get(db.sqliteConnection, "main", $0)
+                return unsafe sqlite3_snapshot_get(db.sqliteConnection, "main", $0)
             }
             guard code == SQLITE_OK else {
                 // <https://www.sqlite.org/c3ref/snapshot_get.html>
@@ -47,7 +47,7 @@
                 // >    be written to it first.
 
                 // Test condition 1:
-                if sqlite3_get_autocommit(db.sqliteConnection) != 0 {
+                if unsafe sqlite3_get_autocommit(db.sqliteConnection) != 0 {
                     throw DatabaseError(
                         resultCode: code,
                         message: """
@@ -79,14 +79,14 @@
                         """
                 )
             }
-            guard let sqliteSnapshot else {
+            guard let sqliteSnapshot = unsafe sqliteSnapshot else {
                 throw DatabaseError(resultCode: .SQLITE_INTERNAL)  // WTF SQLite?
             }
-            self.sqliteSnapshot = sqliteSnapshot
+            unsafe self.sqliteSnapshot = unsafe sqliteSnapshot
         }
 
         deinit {
-            sqlite3_snapshot_free(sqliteSnapshot)
+            unsafe sqlite3_snapshot_free(sqliteSnapshot)
         }
     }
 
@@ -98,7 +98,7 @@
         ///
         /// See <https://www.sqlite.org/c3ref/snapshot_cmp.html>.
         func compare(_ other: WALSnapshot) -> CInt {
-            sqlite3_snapshot_cmp(sqliteSnapshot, other.sqliteSnapshot)
+            unsafe sqlite3_snapshot_cmp(sqliteSnapshot, other.sqliteSnapshot)
         }
     }
 #endif

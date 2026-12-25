@@ -39,7 +39,7 @@ extension String {
     }
 }
 
-public final class Statement {
+@safe public final class Statement {
     enum TransactionEffect: Equatable {
         case beginTransaction
         case commitTransaction
@@ -59,8 +59,8 @@ public final class Statement {
 
         init(sqliteStatement: SQLiteStatement, reprepareCount: CInt) {
             self.reprepareCount = reprepareCount
-            self.columnNames = (0..<sqlite3_column_count(sqliteStatement)).map {
-                String(cString: sqlite3_column_name(sqliteStatement, $0))
+            self.columnNames = unsafe (0..<sqlite3_column_count(sqliteStatement)).map {
+                unsafe String(cString: sqlite3_column_name(sqliteStatement, $0))
             }
             self.columnIndexes = Dictionary(
                 columnNames.enumerated().map { ($0.element.lowercased(), $0.offset) },
@@ -80,7 +80,7 @@ public final class Statement {
         SchedulingWatchdog.preconditionValidQueue(database)
 
         // trim white space and semicolon for homogeneous output
-        return String(cString: sqlite3_sql(sqliteStatement)).trimmedSQLStatement
+        return unsafe String(cString: sqlite3_sql(sqliteStatement)).trimmedSQLStatement
     }
 
     /// The column names, ordered from left to right.
@@ -126,7 +126,7 @@ public final class Statement {
     ///
     /// Related SQLite documentation: <https://www.sqlite.org/c3ref/stmt_readonly.html>.
     public var isReadonly: Bool {
-        sqlite3_stmt_readonly(sqliteStatement) != 0
+        unsafe sqlite3_stmt_readonly(sqliteStatement) != 0
     }
 
     /// A boolean value indicating if the statement can delete some rows.
@@ -152,11 +152,11 @@ public final class Statement {
     /// the result columns (think `SELECT *` after a column was added).
     /// So the cache is rebuilt whenever the statement is recompiled.
     private var columnCache: ColumnCache {
-        let reprepareCount = sqlite3_stmt_status(sqliteStatement, SQLITE_STMTSTATUS_REPREPARE, 0)
+        let reprepareCount = unsafe sqlite3_stmt_status(sqliteStatement, SQLITE_STMTSTATUS_REPREPARE, 0)
         if let _columnCache, _columnCache.reprepareCount == reprepareCount {
             return _columnCache
         }
-        let columnCache = ColumnCache(sqliteStatement: sqliteStatement, reprepareCount: reprepareCount)
+        let columnCache = unsafe ColumnCache(sqliteStatement: sqliteStatement, reprepareCount: reprepareCount)
         _columnCache = columnCache
         return columnCache
     }
@@ -184,22 +184,22 @@ public final class Statement {
         let authorizer = database.authorizer
         authorizer.reset()
 
-        var rest = statementStart
+        var rest = unsafe statementStart
         let prepared: SQLite.Statement?
         do {
-            prepared = try database.prepareSQLiteStatement(cString: &rest, prepFlags: prepFlags)
+            prepared = try unsafe database.prepareSQLiteStatement(cString: &rest, prepFlags: prepFlags)
         } catch {
-            try database.statementCompilationDidFail(at: statementStart, withResultCode: error.extendedCode.rawValue)
+            try unsafe database.statementCompilationDidFail(at: statementStart, withResultCode: error.extendedCode.rawValue)
         }
-        statementEnd.pointee = rest
+        unsafe statementEnd.pointee = unsafe rest
 
         guard let prepared else {
             return nil
         }
 
         self.database = database
-        self.sqliteStatement = prepared.pointer
-        self.prepared = prepared
+        unsafe self.sqliteStatement = unsafe prepared.pointer
+        unsafe self.prepared = prepared
         self.databaseRegion = authorizer.selectedRegion
         self.invalidatesDatabaseSchemaCache = authorizer.invalidatesDatabaseSchemaCache
         self.transactionEffect = authorizer.transactionEffect
@@ -261,16 +261,16 @@ public final class Statement {
     private var _arguments = StatementArguments()
 
     lazy var sqliteArgumentCount: Int = {
-        Int(sqlite3_bind_parameter_count(sqliteStatement))
+        unsafe Int(sqlite3_bind_parameter_count(sqliteStatement))
     }()
 
     // Returns ["id", nil, "name"] for "INSERT INTO table VALUES (:id, ?, :name)"
     fileprivate lazy var sqliteArgumentNames: [String?] = {
         (1..<CInt(sqliteArgumentCount + 1)).map {
-            guard let cString = sqlite3_bind_parameter_name(sqliteStatement, $0) else {
+            guard let cString = unsafe sqlite3_bind_parameter_name(sqliteStatement, $0) else {
                 return nil
             }
-            return String(cString: cString + 1)  // Drop initial ":", "@", "$"
+            return unsafe String(cString: cString + 1)  // Drop initial ":", "@", "$"
         }
     }()
 
@@ -451,7 +451,7 @@ public final class Statement {
             clearBindings()
         }
 
-        return try withBindings(bindings, to: sqliteStatement, do: body)
+        return try unsafe withBindings(bindings, to: sqliteStatement, do: body)
     }
 
     // 1-based index
@@ -461,28 +461,28 @@ public final class Statement {
         do {
             let index = Ordinal(UInt(clamping: index))
             switch value.storage {
-            case .null: try prepared.bind(null: index)
-            case .int64(let int64): try prepared.bind(integer: int64, at: index)
-            case .double(let double): try prepared.bind(real: double, at: index)
-            case .string(let string): try prepared.bind(text: string, at: index)
-            case .blob(let data): try prepared.bind(blob: data.bytes, at: index)
+            case .null: try unsafe prepared.bind(null: index)
+            case .int64(let int64): try unsafe prepared.bind(integer: int64, at: index)
+            case .double(let double): try unsafe prepared.bind(real: double, at: index)
+            case .string(let string): try unsafe prepared.bind(text: string, at: index)
+            case .blob(let data): try unsafe prepared.bind(blob: data.bytes, at: index)
             }
         } catch {
-            let code = (error as? SQLite.Error).map { CInt($0.extendedCode) } ?? SQLITE_ERROR
+            let code = CInt(error.extendedCode)
             fatalError(DatabaseError(resultCode: code, message: database.lastErrorMessage, sql: sql))
         }
     }
 
     // Don't make this one public unless we keep the arguments property in sync.
     func clearBindings() {
-        prepared.unbind()
+        unsafe prepared.unbind()
     }
 
     // MARK: Execution
 
     func reset() throws {
         SchedulingWatchdog.preconditionValidQueue(database)
-        if let failure = prepared.reset() {
+        if let failure = unsafe prepared.reset() {
             throw DatabaseError(
                 resultCode: CInt(failure.extendedCode),
                 message: database.lastErrorMessage,
@@ -614,7 +614,7 @@ public final class Statement {
     }
 
     private func stepCode() -> CInt {
-        Statement.code(stepping: &prepared)
+        unsafe Statement.code(stepping: &prepared)
     }
 
     private static func code(stepping statement: inout SQLite.Statement) -> CInt {
@@ -655,7 +655,7 @@ public final class Statement {
     func forEachStep(_ body: (SQLiteStatement) throws -> Void) throws {
         SchedulingWatchdog.preconditionValidQueue(database)
 
-        if sqlite3_stmt_busy(sqliteStatement) == 0 {
+        if unsafe sqlite3_stmt_busy(sqliteStatement) == 0 {
             try database.statementWillExecute(self)
         }
 
@@ -666,7 +666,7 @@ public final class Statement {
                 return
 
             case SQLITE_ROW:
-                try body(sqliteStatement)
+                try unsafe body(sqliteStatement)
 
             case let code:
                 try database.statementDidFail(self, withResultCode: code)
@@ -677,7 +677,7 @@ public final class Statement {
     /// Calls the given closure after one successful call to `sqlite3_step()`.
     @usableFromInline
     func step<T>(_ body: (SQLiteStatement) throws -> T) throws -> T? {
-        if sqlite3_stmt_busy(sqliteStatement) == 0 {
+        if unsafe sqlite3_stmt_busy(sqliteStatement) == 0 {
             try database.statementWillExecute(self)
         }
 
@@ -687,7 +687,7 @@ public final class Statement {
             return nil
 
         case SQLITE_ROW:
-            return try body(sqliteStatement)
+            return try unsafe body(sqliteStatement)
 
         case let code:
             try database.statementDidFail(self, withResultCode: code)
@@ -711,7 +711,7 @@ extension Statement: CustomStringConvertible {
 extension Statement {
     /// The number of columns in the resulting rows.
     public var columnCount: Int {
-        Int(sqlite3_column_count(self.sqliteStatement))
+        unsafe Int(sqlite3_column_count(self.sqliteStatement))
     }
 
     /// Returns the index of the leftmost column with the given name.
@@ -819,7 +819,7 @@ extension DatabaseCursor {
         if _isDone {
             return nil
         }
-        if let element = try _statement.step(_element) {
+        if let element = try unsafe _statement.step(_element) {
             return element
         }
         _isDone = true
@@ -831,8 +831,8 @@ extension DatabaseCursor {
     @inlinable
     public func forEach(_ body: (Element) throws -> Void) throws {
         if _isDone { return }
-        try _statement.forEachStep {
-            try body(_element(sqliteStatement: $0))
+        try unsafe _statement.forEachStep {
+            try unsafe body(_element(sqliteStatement: $0))
         }
         _isDone = true
     }
@@ -914,8 +914,8 @@ public protocol StatementBinding {
 /// Helper function for `withBinding(to:at:do:)` methods.
 func checkBindingSuccess(code: CInt, sqliteStatement: SQLiteStatement) throws {
     if code == SQLITE_OK { return }
-    let message = String(cString: sqlite3_errmsg(sqlite3_db_handle(sqliteStatement)))
-    let sql = String(cString: sqlite3_sql(sqliteStatement)).trimmedSQLStatement
+    let message = unsafe String(cString: sqlite3_errmsg(sqlite3_db_handle(sqliteStatement)))
+    let sql = unsafe String(cString: sqlite3_sql(sqliteStatement)).trimmedSQLStatement
     throw DatabaseError(resultCode: code, message: message, sql: sql)
 }
 
@@ -939,8 +939,8 @@ func withBindings<T>(
         return try body()
     }
 
-    return try binding.withBinding(to: sqliteStatement, at: index) {
-        try withBindings(
+    return try unsafe binding.withBinding(to: sqliteStatement, at: index) {
+        try unsafe withBindings(
             bindings.dropFirst(),
             to: sqliteStatement,
             from: index + 1,

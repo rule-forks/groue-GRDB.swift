@@ -1227,7 +1227,7 @@ extension SQLExpression {
     ///
     ///     try "foo'bar".databaseValue.quotedSQL(db) // "'foo''bar'"
     func quotedSQL(_ db: Database) throws -> String {
-        let context = SQLGenerationContext(db, argumentsSink: .literalValues)
+        let context = unsafe SQLGenerationContext(db, argumentsSink: .literalValues)
         return try sql(context)
     }
 

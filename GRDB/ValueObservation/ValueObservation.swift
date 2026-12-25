@@ -1,8 +1,10 @@
-import Dispatch
 import Foundation
 
 #if canImport(Combine)
-    import Combine
+    public import Combine
+    public import Dispatch
+#else
+    import Dispatch
 #endif
 
 public struct ValueObservation<Reducer: ValueReducer>: Sendable {
@@ -79,13 +81,13 @@ struct ValueObservationEvents: Refinable {
     var willStart: (@Sendable () -> Void)?
     var willTrackRegion: (@Sendable (DatabaseRegion) -> Void)?
     var databaseDidChange: (@Sendable () -> Void)?
-    var didFail: (@Sendable (Error) -> Void)?
+    var didFail: (@Sendable (any Swift.Error) -> Void)?
     var didCancel: (@Sendable () -> Void)?
 }
 
 typealias ValueObservationStart<T> =
     @Sendable (
-        _ onError: @escaping @Sendable (Error) -> Void,
+        _ onError: @escaping @Sendable (any Swift.Error) -> Void,
         _ onChange: @escaping @Sendable (T) -> Void
     )
     -> AnyDatabaseCancellable
@@ -126,7 +128,7 @@ extension ValueObservation: Refinable {
     @preconcurrency public func start(
         in reader: any DatabaseReader,
         scheduling scheduler: some ValueObservationScheduler,
-        onError: @escaping @Sendable (Error) -> Void,
+        onError: @escaping @Sendable (any Swift.Error) -> Void,
         onChange: @escaping @Sendable (Reducer.Value) -> Void
     )
         -> AnyDatabaseCancellable
@@ -187,7 +189,7 @@ extension ValueObservation: Refinable {
     @preconcurrency @MainActor public func start(
         in reader: any DatabaseReader,
         scheduling scheduler: some ValueObservationMainActorScheduler = .mainActor,
-        onError: @escaping @MainActor (Error) -> Void,
+        onError: @escaping @MainActor (any Swift.Error) -> Void,
         onChange: @escaping @MainActor (Reducer.Value) -> Void
     )
         -> AnyDatabaseCancellable
@@ -236,7 +238,7 @@ extension ValueObservation: Refinable {
         willTrackRegion: (@Sendable (DatabaseRegion) -> Void)? = nil,
         databaseDidChange: (@Sendable () -> Void)? = nil,
         didReceiveValue: (@Sendable (Reducer.Value) -> Void)? = nil,
-        didFail: (@Sendable (Error) -> Void)? = nil,
+        didFail: (@Sendable (any Swift.Error) -> Void)? = nil,
         didCancel: (@Sendable () -> Void)? = nil
     )
         -> ValueObservation<ValueReducers.Trace<Reducer>>
@@ -289,7 +291,7 @@ extension ValueObservation: Refinable {
     ///   used to log messages to other destinations.
     public func print(
         _ prefix: String = "",
-        to stream: sending TextOutputStream? = nil
+        to stream: sending (any TextOutputStream)? = nil
     )
         -> ValueObservation<ValueReducers.Trace<Reducer>>
     {
@@ -389,7 +391,7 @@ extension ValueObservation {
 /// You build an `AsyncValueObservation` from ``ValueObservation`` or
 /// ``SharedValueObservation``.
 public struct AsyncValueObservation<Element: Sendable>: AsyncSequence, Sendable {
-    public typealias BufferingPolicy = AsyncThrowingStream<Element, Error>.Continuation.BufferingPolicy
+    public typealias BufferingPolicy = AsyncThrowingStream<Element, any Swift.Error>.Continuation.BufferingPolicy
     public typealias AsyncIterator = Iterator
 
     // AsyncThrowingStream.Continuation.BufferingPolicy is obviously
@@ -405,7 +407,7 @@ public struct AsyncValueObservation<Element: Sendable>: AsyncSequence, Sendable 
         // cancel the observation when the Swift async runtime releases
         // the iterator.
         var cancellable: AnyDatabaseCancellable?
-        let stream = AsyncThrowingStream(Element.self, bufferingPolicy: bufferingPolicy) { continuation in
+        let stream = unsafe AsyncThrowingStream(Element.self, bufferingPolicy: bufferingPolicy) { continuation in
             cancellable = start(
                 // onError
                 { error in
@@ -437,10 +439,10 @@ public struct AsyncValueObservation<Element: Sendable>: AsyncSequence, Sendable 
     }
 
     public struct Iterator: AsyncIteratorProtocol {
-        var iterator: AsyncThrowingStream<Element, Error>.AsyncIterator
+        var iterator: AsyncThrowingStream<Element, any Swift.Error>.AsyncIterator
         let cancellable: AnyDatabaseCancellable
 
-        public mutating func next() async throws -> Element? {
+        @concurrent public mutating func next() async throws -> Element? {
             try await iterator.next()
         }
     }
@@ -516,7 +518,7 @@ public struct AsyncValueObservation<Element: Sendable>: AsyncSequence, Sendable 
         /// You build such a publisher from ``ValueObservation``
         /// or ``SharedValueObservation``.
         public struct Value<Output>: Publisher {
-            public typealias Failure = Error
+            public typealias Failure = any Swift.Error
             private let start: ValueObservationStart<Output>
 
             init(start: @escaping ValueObservationStart<Output>) {
@@ -541,7 +543,7 @@ public struct AsyncValueObservation<Element: Sendable>: AsyncSequence, Sendable 
             Subscription, @unchecked Sendable
         where
             Downstream: Subscriber & GRDBSendableMetatype,
-            Downstream.Failure == Error
+            Downstream.Failure == any Swift.Error
         {
             // @unchecked Sendable because `cancellable` and `state` are
             // protected by `lock`.
@@ -651,7 +653,7 @@ public struct AsyncValueObservation<Element: Sendable>: AsyncSequence, Sendable 
                 }
             }
 
-            private func receiveCompletion(_ completion: Subscribers.Completion<Error>) {
+            private func receiveCompletion(_ completion: Subscribers.Completion<any Swift.Error>) {
                 lock.synchronized { sideEffect in
                     if case .observing(let info) = state {
                         cancellable = nil

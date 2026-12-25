@@ -1,6 +1,6 @@
 // Changed by rule-forks from the original. The changes are in the history of this repository.
 
-import Foundation
+public import Foundation
 
 /// A type that can decode itself from a database row.
 ///
@@ -268,7 +268,7 @@ extension FetchableRecord {
         decoder.dataDecodingStrategy = .base64
         decoder.dateDecodingStrategy = .millisecondsSince1970
         decoder.nonConformingFloatDecodingStrategy = .throw
-        decoder.userInfo = databaseDecodingUserInfo
+        decoder.userInfo = databaseDecodingUserInfo.unchecked
         return decoder
     }
 
@@ -1102,7 +1102,7 @@ public enum DatabaseColumnDecodingStrategy: Sendable {
     case convertFromSnakeCase
 
     /// A key decoding strategy defined by the closure you supply.
-    case custom(@Sendable (String) -> CodingKey)
+    case custom(@Sendable (String) -> any CodingKey)
 }
 
 extension RecordCursor {
