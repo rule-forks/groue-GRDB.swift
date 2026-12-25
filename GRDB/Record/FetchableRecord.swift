@@ -326,8 +326,9 @@ extension FetchableRecord {
     public static func fetchCursor(
         _ statement: Statement,
         arguments: StatementArguments? = nil,
-        adapter: (any RowAdapter)? = nil)
-    throws -> RecordCursor<Self>
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> RecordCursor<Self>
     {
         try RecordCursor(statement: statement, arguments: arguments, adapter: adapter)
     }
@@ -354,8 +355,9 @@ extension FetchableRecord {
     public static func fetchAll(
         _ statement: Statement,
         arguments: StatementArguments? = nil,
-        adapter: (any RowAdapter)? = nil)
-    throws -> [Self]
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> [Self]
     {
         try Array(fetchCursor(statement, arguments: arguments, adapter: adapter))
     }
@@ -382,8 +384,9 @@ extension FetchableRecord {
     public static func fetchOne(
         _ statement: Statement,
         arguments: StatementArguments? = nil,
-        adapter: (any RowAdapter)? = nil)
-    throws -> Self?
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> Self?
     {
         try fetchCursor(statement, arguments: arguments, adapter: adapter).next()
     }
@@ -412,8 +415,9 @@ extension FetchableRecord where Self: Hashable {
     public static func fetchSet(
         _ statement: Statement,
         arguments: StatementArguments? = nil,
-        adapter: (any RowAdapter)? = nil)
-    throws -> Set<Self>
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> Set<Self>
     {
         try Set(fetchCursor(statement, arguments: arguments, adapter: adapter))
     }
@@ -455,8 +459,9 @@ extension FetchableRecord {
         _ db: Database,
         sql: String,
         arguments: StatementArguments = StatementArguments(),
-        adapter: (any RowAdapter)? = nil)
-    throws -> RecordCursor<Self>
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> RecordCursor<Self>
     {
         try fetchCursor(db, SQLRequest(sql: sql, arguments: arguments, adapter: adapter))
     }
@@ -484,8 +489,9 @@ extension FetchableRecord {
         _ db: Database,
         sql: String,
         arguments: StatementArguments = StatementArguments(),
-        adapter: (any RowAdapter)? = nil)
-    throws -> [Self]
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> [Self]
     {
         try fetchAll(db, SQLRequest(sql: sql, arguments: arguments, adapter: adapter))
     }
@@ -513,8 +519,9 @@ extension FetchableRecord {
         _ db: Database,
         sql: String,
         arguments: StatementArguments = StatementArguments(),
-        adapter: (any RowAdapter)? = nil)
-    throws -> Self?
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> Self?
     {
         try fetchOne(db, SQLRequest(sql: sql, arguments: arguments, adapter: adapter))
     }
@@ -544,8 +551,9 @@ extension FetchableRecord where Self: Hashable {
         _ db: Database,
         sql: String,
         arguments: StatementArguments = StatementArguments(),
-        adapter: (any RowAdapter)? = nil)
-    throws -> Set<Self>
+        adapter: (any RowAdapter)? = nil
+    )
+        throws -> Set<Self>
     {
         try fetchSet(db, SQLRequest(sql: sql, arguments: arguments, adapter: adapter))
     }
@@ -646,13 +654,12 @@ extension FetchableRecord {
     /// - throws: A ``DatabaseError`` whenever an SQLite error occurs.
     public static func fetchAll(_ db: Database, _ request: some FetchRequest) throws -> [Self] {
         let request = try request.makePreparedRequest(db, forSingleResult: false)
-        if let supplementaryFetch = request.supplementaryFetch {
-            let rows = try Row.fetchAll(request.statement, adapter: request.adapter)
-            try supplementaryFetch(db, rows, nil)
-            return try rows.map(Self.init(row:))
-        } else {
+        guard let supplementaryFetch = request.supplementaryFetch else {
             return try fetchAll(request.statement, adapter: request.adapter)
         }
+        let rows = try Row.fetchAll(request.statement, adapter: request.adapter)
+        try supplementaryFetch(db, rows, nil)
+        return try rows.map(Self.init(row:))
     }
 
     /// Returns a single record fetched from a fetch request.
@@ -693,15 +700,14 @@ extension FetchableRecord {
     /// - throws: A ``DatabaseError`` whenever an SQLite error occurs.
     public static func fetchOne(_ db: Database, _ request: some FetchRequest) throws -> Self? {
         let request = try request.makePreparedRequest(db, forSingleResult: true)
-        if let supplementaryFetch = request.supplementaryFetch {
-            guard let row = try Row.fetchOne(request.statement, adapter: request.adapter) else {
-                return nil
-            }
-            try supplementaryFetch(db, [row], nil)
-            return try .init(row: row)
-        } else {
+        guard let supplementaryFetch = request.supplementaryFetch else {
             return try fetchOne(request.statement, adapter: request.adapter)
         }
+        guard let row = try Row.fetchOne(request.statement, adapter: request.adapter) else {
+            return nil
+        }
+        try supplementaryFetch(db, [row], nil)
+        return try .init(row: row)
     }
 }
 
@@ -745,13 +751,12 @@ extension FetchableRecord where Self: Hashable {
     /// - throws: A ``DatabaseError`` whenever an SQLite error occurs.
     public static func fetchSet(_ db: Database, _ request: some FetchRequest) throws -> Set<Self> {
         let request = try request.makePreparedRequest(db, forSingleResult: false)
-        if let supplementaryFetch = request.supplementaryFetch {
-            let rows = try Row.fetchAll(request.statement, adapter: request.adapter)
-            try supplementaryFetch(db, rows, nil)
-            return try Set(rows.lazy.map(Self.init(row:)))
-        } else {
+        guard let supplementaryFetch = request.supplementaryFetch else {
             return try fetchSet(request.statement, adapter: request.adapter)
         }
+        let rows = try Row.fetchAll(request.statement, adapter: request.adapter)
+        try supplementaryFetch(db, rows, nil)
+        return try Set(rows.lazy.map(Self.init(row:)))
     }
 }
 
@@ -950,12 +955,11 @@ extension FetchRequest where RowDecoder: FetchableRecord & Hashable {
 /// }
 /// ```
 public final class RecordCursor<Record: FetchableRecord>: DatabaseCursor {
-    public typealias Element = Record
     public let _statement: Statement
     public var _isDone = false
     @usableFromInline
-    let _row: Row // Instantiated once, reused for performance
-    
+    let _row: Row  // Instantiated once, reused for performance
+
     init(statement: Statement, arguments: StatementArguments? = nil, adapter: (any RowAdapter)? = nil) throws {
         self._statement = statement
         _row = try Row(statement: statement).adapted(with: adapter, layout: statement)
@@ -969,17 +973,12 @@ public final class RecordCursor<Record: FetchableRecord>: DatabaseCursor {
         // Just ignore reset error.
         try? _statement.reset()
     }
-
-    @inlinable
-    public func _element(sqliteStatement: SQLiteStatement) throws -> Record {
-        try Record(row: _row)
-    }
 }
 
 // Explicit non-conformance to Sendable: database cursors must be used from
 // a serialized database access dispatch queue.
 @available(*, unavailable)
-extension RecordCursor: Sendable { }
+extension RecordCursor: Sendable {}
 
 // MARK: - DatabaseDataDecodingStrategy
 
@@ -1104,6 +1103,18 @@ public enum DatabaseColumnDecodingStrategy: Sendable {
 
     /// A key decoding strategy defined by the closure you supply.
     case custom(@Sendable (String) -> CodingKey)
+}
+
+extension RecordCursor {
+    public typealias Element = Record
+
+    @inlinable
+    public func _element(sqliteStatement: SQLiteStatement) throws -> Record {
+        try Record(row: _row)
+    }
+}
+
+extension DatabaseColumnDecodingStrategy {
 
     func key<K: CodingKey>(forColumn column: String) -> K? {
         switch self {
@@ -1112,7 +1123,8 @@ public enum DatabaseColumnDecodingStrategy: Sendable {
 
         case .convertFromSnakeCase:
             return K(stringValue: Self._convertFromSnakeCase(column))
-        case let .custom(key):
+
+        case .custom(let key):
             return K(stringValue: key(column).stringValue)
         }
     }
@@ -1120,7 +1132,7 @@ public enum DatabaseColumnDecodingStrategy: Sendable {
     // Copied straight from
     // https://github.com/apple/swift-corelibs-foundation/blob/8d6398d76eaf886a214e0bb2bd7549d968f7b40e/Sources/Foundation/JSONDecoder.swift#L103
     static func _convertFromSnakeCase(_ stringKey: String) -> String {
-        //===----------------------------------------------------------------------===//
+        // ===----------------------------------------------------------------------===//
         //
         // This function is part of the Swift.org open source project
         //
@@ -1130,7 +1142,7 @@ public enum DatabaseColumnDecodingStrategy: Sendable {
         // See https://swift.org/LICENSE.txt for license information
         // See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
         //
-        //===----------------------------------------------------------------------===//
+        // ===----------------------------------------------------------------------===//
         guard !stringKey.isEmpty else { return stringKey }
 
         // Find the first non-underscore character
@@ -1164,7 +1176,8 @@ public enum DatabaseColumnDecodingStrategy: Sendable {
             result = joinedString
         } else if !leadingUnderscoreRange.isEmpty && !trailingUnderscoreRange.isEmpty {
             // Both leading and trailing underscores
-            result = String(stringKey[leadingUnderscoreRange])
+            result =
+                String(stringKey[leadingUnderscoreRange])
                 + joinedString
                 + String(stringKey[trailingUnderscoreRange])
         } else if !leadingUnderscoreRange.isEmpty {

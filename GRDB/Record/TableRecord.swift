@@ -418,7 +418,8 @@ extension TableRecord {
         // The alias makes it possible to count the columns in `SELECT *`:
         let alias = TableAlias(tableName: databaseTableName)
         let context = SQLGenerationContext(db)
-        return try databaseSelection
+        return
+            try databaseSelection
             .map { $0.sqlSelection.qualified(with: alias) }
             .columnCount(context)
     }
@@ -569,7 +570,7 @@ extension TableRecord {
     @discardableResult
     public static func deleteAll(
         _ db: Database,
-        keys: some Collection<some DatabaseValueConvertible>
+        keys: some Swift.Collection<some DatabaseValueConvertible>
     ) throws -> Int {
         if keys.isEmpty {
             // Avoid hitting the database
@@ -640,7 +641,7 @@ extension TableRecord where Self: Identifiable, ID: DatabaseValueConvertible {
     @discardableResult
     public static func deleteAll(
         _ db: Database,
-        ids: some Collection<ID>
+        ids: some Swift.Collection<ID>
     ) throws -> Int {
         if ids.isEmpty {
             // Avoid hitting the database
@@ -850,8 +851,9 @@ extension TableRecord {
     public static func updateAll(
         _ db: Database,
         onConflict conflictResolution: Database.ConflictResolution? = nil,
-        _ assignments: [ColumnAssignment])
-    throws -> Int
+        _ assignments: [ColumnAssignment]
+    )
+        throws -> Int
     {
         try all().updateAll(db, onConflict: conflictResolution, assignments)
     }
@@ -879,8 +881,9 @@ extension TableRecord {
     public static func updateAll(
         _ db: Database,
         onConflict conflictResolution: Database.ConflictResolution? = nil,
-        _ assignments: ColumnAssignment...)
-    throws -> Int
+        _ assignments: ColumnAssignment...
+    )
+        throws -> Int
     {
         try updateAll(db, onConflict: conflictResolution, assignments)
     }
@@ -914,7 +917,7 @@ extension TableRecord {
 ///
 /// You can create `RecordError` instances with the
 /// ``TableRecord/recordNotFound(_:id:)`` method and its variants.
-public enum RecordError: Error {
+public enum RecordError: Swift.Error {
     /// A record does not exist in the database.
     ///
     /// This error can be thrown from methods that update, such as
@@ -935,8 +938,8 @@ public enum RecordError: Error {
 extension RecordError: CustomStringConvertible {
     public var description: String {
         switch self {
-        case let .recordNotFound(databaseTableName: databaseTableName, key: key):
-            let row = Row(key) // For nice output
+        case .recordNotFound(let databaseTableName, let key):
+            let row = Row(key)  // For nice output
             return "Key not found in table \(databaseTableName): \(row.description)"
         }
     }
@@ -947,12 +950,13 @@ extension TableRecord {
     ///
     /// - returns: ``RecordError/recordNotFound(databaseTableName:key:)``, or
     ///   any error that prevented the `RecordError` from being constructed.
-    public static func recordNotFound(_ db: Database, key: some DatabaseValueConvertible) -> any Error {
+    public static func recordNotFound(_ db: Database, key: some DatabaseValueConvertible) -> any Swift.Error {
         do {
             let column = try db.filteringPrimaryKeyColumn(databaseTableName)
             return RecordError.recordNotFound(
                 databaseTableName: databaseTableName,
-                key: [column: key.databaseValue])
+                key: [column: key.databaseValue]
+            )
         } catch {
             return error
         }
@@ -962,7 +966,8 @@ extension TableRecord {
     public static func recordNotFound(key: [String: (any DatabaseValueConvertible)?]) -> RecordError {
         RecordError.recordNotFound(
             databaseTableName: databaseTableName,
-            key: key.mapValues { $0?.databaseValue ?? .null })
+            key: key.mapValues { $0?.databaseValue ?? .null }
+        )
     }
 }
 
@@ -972,18 +977,21 @@ extension TableRecord where Self: EncodableRecord {
     ///
     /// - returns: ``RecordError/recordNotFound(databaseTableName:key:)``, or
     ///   any error that prevented the `RecordError` from being constructed.
-    public func recordNotFound(_ db: Database) -> any Error {
+    public func recordNotFound(_ db: Database) -> any Swift.Error {
         do {
             let databaseTableName = type(of: self).databaseTableName
             let primaryKey = try db.primaryKey(databaseTableName)
 
             let container = try PersistenceContainer(db, self)
-            let key = Dictionary(uniqueKeysWithValues: primaryKey.columns.map {
-                ($0, container.databaseValue(at: $0))
-            })
+            let key = Dictionary(
+                uniqueKeysWithValues: primaryKey.columns.map {
+                    ($0, container.databaseValue(at: $0))
+                }
+            )
             return RecordError.recordNotFound(
                 databaseTableName: databaseTableName,
-                key: key)
+                key: key
+            )
         } catch {
             return error
         }
@@ -995,7 +1003,7 @@ extension TableRecord where Self: Identifiable, ID: DatabaseValueConvertible {
     ///
     /// - returns: ``RecordError/recordNotFound(databaseTableName:key:)``, or
     ///   any error that prevented the `RecordError` from being constructed.
-    public static func recordNotFound(_ db: Database, id: Self.ID) -> any Error {
+    public static func recordNotFound(_ db: Database, id: Self.ID) -> any Swift.Error {
         recordNotFound(db, key: id)
     }
 }

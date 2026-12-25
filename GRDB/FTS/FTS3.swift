@@ -45,10 +45,10 @@ public struct FTS3 {
             /// the `remove_diacritics=2` tokenizer argument.
             case remove
         #else
-        /// Remove diacritics from Latin script characters. This option matches
-        /// the `remove_diacritics=2` tokenizer argument.
-        @available(iOS 14, macOS 10.16, tvOS 14, *) // SQLite 3.27+
-        case remove
+            /// Remove diacritics from Latin script characters. This option matches
+            /// the `remove_diacritics=2` tokenizer argument.
+            @available(iOS 14, macOS 10.16, tvOS 14, *)  // SQLite 3.27+
+            case remove
         #endif
     }
 
@@ -64,8 +64,8 @@ public struct FTS3 {
     /// ```
     ///
     /// See ``Database/create(virtualTable:options:using:_:)``
-    public init() { }
-    
+    public init() {}
+
     /// Returns an array of tokens found in the string argument.
     ///
     /// For example:
@@ -96,8 +96,9 @@ public struct FTS3 {
     /// - throws: A ``DatabaseError`` whenever an SQLite error occurs.
     public static func tokenize(
         _ string: String,
-        withTokenizer tokenizer: FTS3TokenizerDescriptor = .simple)
-    throws -> [String]
+        withTokenizer tokenizer: FTS3TokenizerDescriptor = .simple
+    )
+        throws -> [String]
     {
         try DatabaseQueue().inDatabase { db in
             var tokenizerChunks: [String] = []
@@ -107,9 +108,13 @@ public struct FTS3 {
             }
             let tokenizerSQL = tokenizerChunks.joined(separator: ", ")
             try db.execute(sql: "CREATE VIRTUAL TABLE tokens USING fts3tokenize(\(tokenizerSQL))")
-            return try String.fetchAll(db, sql: """
-                SELECT token FROM tokens WHERE input = ? ORDER BY position
-                """, arguments: [string])
+            return try String.fetchAll(
+                db,
+                sql: """
+                    SELECT token FROM tokens WHERE input = ? ORDER BY position
+                    """,
+                arguments: [string]
+            )
         }
     }
 }
@@ -128,15 +133,17 @@ extension FTS3: VirtualTableModule {
                 arguments.append("tokenize=\(tokenizer.name)")
             } else {
                 arguments.append(
-                    "tokenize=\(tokenizer.name) " + tokenizer.arguments
+                    "tokenize=\(tokenizer.name) "
+                        + tokenizer.arguments
                         .map { "\"\($0)\"" as String }
-                        .joined(separator: " "))
+                        .joined(separator: " ")
+                )
             }
         }
         return arguments
     }
-    
-    public func database(_ db: Database, didCreate tableName: String, using definition: FTS3TableDefinition) { }
+
+    public func database(_ db: Database, didCreate tableName: String, using definition: FTS3TableDefinition) {}
 }
 
 /// An `FTS3TableDefinition` lets you define the components of an FTS3
@@ -187,4 +194,4 @@ public final class FTS3TableDefinition {
 // Explicit non-conformance to Sendable: `FTS3TableDefinition` is a mutable
 // class and there is no known reason for making it thread-safe.
 @available(*, unavailable)
-extension FTS3TableDefinition: Sendable { }
+extension FTS3TableDefinition: Sendable {}

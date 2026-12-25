@@ -45,10 +45,12 @@ public struct FTS3Pattern: Sendable {
         // that pattern.
         do {
             try DatabaseQueue().inDatabase { db in
-                try db.execute(literal: """
-                    CREATE VIRTUAL TABLE documents USING fts3();
-                    SELECT * FROM documents WHERE content MATCH \(rawPattern);
-                    """)
+                try db.execute(
+                    literal: """
+                        CREATE VIRTUAL TABLE documents USING fts3();
+                        SELECT * FROM documents WHERE content MATCH \(rawPattern);
+                        """
+                )
             }
         } catch let error as DatabaseError {
             // Remove private SQL & arguments from the thrown error

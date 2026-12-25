@@ -32,7 +32,7 @@ public struct FTS4 {
     /// ```
     ///
     /// See ``Database/create(virtualTable:options:using:_:)``
-    public init() { }
+    public init() {}
 }
 
 extension FTS4: VirtualTableModule {
@@ -61,9 +61,11 @@ extension FTS4: VirtualTableModule {
                 arguments.append("tokenize=\(tokenizer.name)")
             } else {
                 arguments.append(
-                    "tokenize=\(tokenizer.name) " + tokenizer.arguments
+                    "tokenize=\(tokenizer.name) "
+                        + tokenizer.arguments
                         .map { "\"\($0)\"" as String }
-                        .joined(separator: " "))
+                        .joined(separator: " ")
+                )
             }
         }
 
@@ -128,26 +130,29 @@ extension FTS4: VirtualTableModule {
                 .joined(separator: ", ")
 
             let oldRowID = "old.\(rowIDColumn.quotedDatabaseIdentifier)"
-            
-            let ifNotExists = definition.configuration.ifNotExists
+
+            let ifNotExists =
+                definition.configuration.ifNotExists
                 ? "IF NOT EXISTS "
                 : ""
 
             // swiftlint:disable line_length
-            try db.execute(sql: """
-                CREATE TRIGGER \(ifNotExists)\("__\(tableName)_bu".quotedDatabaseIdentifier) BEFORE UPDATE ON \(content) BEGIN
-                    DELETE FROM \(ftsTable) WHERE docid=\(oldRowID);
-                END;
-                CREATE TRIGGER \(ifNotExists)\("__\(tableName)_bd".quotedDatabaseIdentifier) BEFORE DELETE ON \(content) BEGIN
-                    DELETE FROM \(ftsTable) WHERE docid=\(oldRowID);
-                END;
-                CREATE TRIGGER \(ifNotExists)\("__\(tableName)_au".quotedDatabaseIdentifier) AFTER UPDATE ON \(content) BEGIN
-                    INSERT INTO \(ftsTable)(\(ftsColumns)) VALUES(\(newContentColumns));
-                END;
-                CREATE TRIGGER \(ifNotExists)\("__\(tableName)_ai".quotedDatabaseIdentifier) AFTER INSERT ON \(content) BEGIN
-                    INSERT INTO \(ftsTable)(\(ftsColumns)) VALUES(\(newContentColumns));
-                END;
-                """)
+            try db.execute(
+                sql: """
+                    CREATE TRIGGER \(ifNotExists)\("__\(tableName)_bu".quotedDatabaseIdentifier) BEFORE UPDATE ON \(content) BEGIN
+                        DELETE FROM \(ftsTable) WHERE docid=\(oldRowID);
+                    END;
+                    CREATE TRIGGER \(ifNotExists)\("__\(tableName)_bd".quotedDatabaseIdentifier) BEFORE DELETE ON \(content) BEGIN
+                        DELETE FROM \(ftsTable) WHERE docid=\(oldRowID);
+                    END;
+                    CREATE TRIGGER \(ifNotExists)\("__\(tableName)_au".quotedDatabaseIdentifier) AFTER UPDATE ON \(content) BEGIN
+                        INSERT INTO \(ftsTable)(\(ftsColumns)) VALUES(\(newContentColumns));
+                    END;
+                    CREATE TRIGGER \(ifNotExists)\("__\(tableName)_ai".quotedDatabaseIdentifier) AFTER INSERT ON \(content) BEGIN
+                        INSERT INTO \(ftsTable)(\(ftsColumns)) VALUES(\(newContentColumns));
+                    END;
+                    """
+            )
             // swiftlint:enable line_length
 
             // https://www.sqlite.org/fts3.html#*fts4rebuidcmd
@@ -329,7 +334,7 @@ public final class FTS4TableDefinition {
 // Explicit non-conformance to Sendable: `FTS4TableDefinition` is a mutable
 // class and there is no known reason for making it thread-safe.
 @available(*, unavailable)
-extension FTS4TableDefinition: Sendable { }
+extension FTS4TableDefinition: Sendable {}
 
 /// Describes a column in an ``FTS4`` virtual table.
 ///
@@ -398,18 +403,20 @@ public final class FTS4ColumnDefinition {
 // Explicit non-conformance to Sendable: `FTS4ColumnDefinition` is a mutable
 // class and there is no known reason for making it thread-safe.
 @available(*, unavailable)
-extension FTS4ColumnDefinition: Sendable { }
+extension FTS4ColumnDefinition: Sendable {}
 
 extension Database {
     /// Deletes the synchronization triggers for a synchronized FTS4 table.
     ///
     /// See ``FTS4TableDefinition/synchronize(withTable:)``.
     public func dropFTS4SynchronizationTriggers(forTable tableName: String) throws {
-        try execute(sql: """
-            DROP TRIGGER IF EXISTS \("__\(tableName)_bu".quotedDatabaseIdentifier);
-            DROP TRIGGER IF EXISTS \("__\(tableName)_bd".quotedDatabaseIdentifier);
-            DROP TRIGGER IF EXISTS \("__\(tableName)_au".quotedDatabaseIdentifier);
-            DROP TRIGGER IF EXISTS \("__\(tableName)_ai".quotedDatabaseIdentifier);
-            """)
+        try execute(
+            sql: """
+                DROP TRIGGER IF EXISTS \("__\(tableName)_bu".quotedDatabaseIdentifier);
+                DROP TRIGGER IF EXISTS \("__\(tableName)_bd".quotedDatabaseIdentifier);
+                DROP TRIGGER IF EXISTS \("__\(tableName)_au".quotedDatabaseIdentifier);
+                DROP TRIGGER IF EXISTS \("__\(tableName)_ai".quotedDatabaseIdentifier);
+                """
+        )
     }
 }

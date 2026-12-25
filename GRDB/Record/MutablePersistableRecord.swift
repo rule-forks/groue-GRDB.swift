@@ -329,7 +329,8 @@ extension MutablePersistableRecord {
         // infrequently. That's why we gently throw SQLITE_MISUSE.
         throw DatabaseError(
             resultCode: .SQLITE_MISUSE,
-            message: message)
+            message: message
+        )
     }
 }
 
@@ -346,96 +347,7 @@ extension MutablePersistableRecord {
             // Nil primary key
             return false
         }
-        return try Bool.fetchOne(statement)!
-    }
-}
-
-/// The `MutablePersistableRecord` protocol uses this type in order to handle
-/// SQLite conflicts when records are inserted or updated.
-///
-/// See `MutablePersistableRecord.persistenceConflictPolicy`.
-///
-/// See <https://www.sqlite.org/lang_conflict.html>
-public struct PersistenceConflictPolicy: Sendable {
-    /// The conflict resolution algorithm for insertions
-    public let conflictResolutionForInsert: Database.ConflictResolution
-
-    /// The conflict resolution algorithm for updates
-    public let conflictResolutionForUpdate: Database.ConflictResolution
-
-    /// Creates a policy
-    public init(insert: Database.ConflictResolution = .abort, update: Database.ConflictResolution = .abort) {
-        self.conflictResolutionForInsert = insert
-        self.conflictResolutionForUpdate = update
-    }
-}
-
-/// The result of a successful record insertion.
-///
-/// `InsertionSuccess` gives the auto-incremented id after a successful
-/// record insertion. For example:
-///
-/// ```swift
-/// struct Player: Encodable, MutablePersistableRecord {
-///     var id: Int64?
-///     var name: String
-///
-///     mutating func didInsert(_ inserted: InsertionSuccess) {
-///         id = inserted.rowID
-///     }
-/// }
-///
-/// try dbQueue.write { db in
-///     var player = Player(id: nil, name: "Alice")
-///     try player.insert(db)
-///     print(player.id) // The inserted id
-/// }
-/// ```
-public struct InsertionSuccess {
-    /// The rowid of the inserted record.
-    ///
-    /// For example:
-    ///
-    /// ```swift
-    /// struct Player: Encodable, MutablePersistableRecord {
-    ///     var id: Int64?
-    ///     var name: String
-    ///
-    ///     mutating func didInsert(_ inserted: InsertionSuccess) {
-    ///         id = inserted.rowID
-    ///     }
-    /// }
-    /// ```
-    ///
-    /// To learn about rowids, see <https://www.sqlite.org/lang_createtable.html#rowids_and_the_integer_primary_key>.
-    public var rowID: Int64
-
-    /// The name of the INTEGER PRIMARY KEY column, if any.
-    public var rowIDColumn: String?
-
-    // Used by the Record class in order to manage its `hasDatabaseChanges` flag.
-    /// The persistence container that was inserted.
-    ///
-    /// If the database table has a rowid column, the persistence container
-    /// contains the rowid of the inserted record.
-    public var persistenceContainer: PersistenceContainer
-}
-
-/// The result of a successful record persistence (insert or update).
-public struct PersistenceSuccess {
-    // Used by the Record class in order to manage its `hasDatabaseChanges` flag.
-    /// The persistence container that was saved.
-    ///
-    /// After an insert, and if the database table has a rowid column, the
-    /// persistence container contains the rowid of the inserted record.
-    public var persistenceContainer: PersistenceContainer
-
-    init(persistenceContainer: PersistenceContainer) {
-        self.persistenceContainer = persistenceContainer
-    }
-
-    @usableFromInline
-    init(_ inserted: InsertionSuccess) {
-        self.init(persistenceContainer: inserted.persistenceContainer)
+        guard let exists = try Bool.fetchOne(statement) else { preconditionFailure("SELECT EXISTS returns a row") }
+        return exists
     }
 }

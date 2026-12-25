@@ -101,31 +101,12 @@
 /// ### Supporting Types
 ///
 /// - ``AnySQLJSONExpressible``
-public protocol SQLJSONExpressible: SQLSpecificExpressible { }
+public protocol SQLJSONExpressible: SQLSpecificExpressible {}
 
 extension ColumnExpression where Self: SQLJSONExpressible {
     /// Returns an SQL column that is interpreted as a JSON value.
     public var sqlExpression: SQLExpression {
         .column(name).withPreferredJSONInterpretation(.jsonValue)
-    }
-}
-
-// This type only grants access to `SQLJSONExpressible` apis. The fact that
-// it is a JSON value is embedded in its
-// `sqlExpression.preferredJSONInterpretation`.
-/// A type-erased ``SQLJSONExpressible``.
-public struct AnySQLJSONExpressible: SQLJSONExpressible {
-    /// An SQL expression that is interpreted as a JSON value.
-    public let sqlExpression: SQLExpression
-
-    public init(_ base: some SQLJSONExpressible) {
-        self.init(sqlExpression: base.sqlExpression)
-    }
-
-    /// - Precondition: `sqlExpression` is a JSON value
-    init(sqlExpression: SQLExpression) {
-        assert(sqlExpression.preferredJSONInterpretation == .jsonValue)
-        self.sqlExpression = sqlExpression
     }
 }
 
@@ -155,257 +136,257 @@ extension SQLSpecificExpressible {
 }
 
 #if GRDBCUSTOMSQLITE || SQLITE_HAS_CODEC
-extension SQLJSONExpressible {
-    /// The `->>` SQL operator.
-    ///
-    /// For example:
-    ///
-    /// ```swift
-    /// struct Player: TableRecord {
-    ///     enum Columns {
-    ///         static let info = JSONColumn("info")
-    ///     }
-    /// }
-    ///
-    /// // SELECT info ->> 'firstName' FROM player
-    /// // → 'Arthur'
-    /// let firstName = try Player
-    ///     .select({ $0.info["firstName"] }, as: String.self)
-    ///     .fetchOne(db)
-    ///
-    /// // SELECT info ->> 'address' FROM player
-    /// // → '{"street":"Rue de Belleville","city":"Paris"}'
-    /// let address = try Player
-    ///     .select({ $0.info["address"] }, as: String.self)
-    ///     .fetchOne(db)
-    /// ```
-    ///
-    /// Related SQL documentation: <https://www.sqlite.org/json1.html#jptr>
-    ///
-    /// - parameter path: A [JSON path](https://www.sqlite.org/json1.html#path_arguments),
-    ///   or a JSON object field label, or an array index.
-    public subscript(_ path: some SQLExpressible) -> SQLExpression {
-        .binary(.jsonExtractSQL, sqlExpression, path.sqlExpression)
+    extension SQLJSONExpressible {
+        /// The `->>` SQL operator.
+        ///
+        /// For example:
+        ///
+        /// ```swift
+        /// struct Player: TableRecord {
+        ///     enum Columns {
+        ///         static let info = JSONColumn("info")
+        ///     }
+        /// }
+        ///
+        /// // SELECT info ->> 'firstName' FROM player
+        /// // → 'Arthur'
+        /// let firstName = try Player
+        ///     .select({ $0.info["firstName"] }, as: String.self)
+        ///     .fetchOne(db)
+        ///
+        /// // SELECT info ->> 'address' FROM player
+        /// // → '{"street":"Rue de Belleville","city":"Paris"}'
+        /// let address = try Player
+        ///     .select({ $0.info["address"] }, as: String.self)
+        ///     .fetchOne(db)
+        /// ```
+        ///
+        /// Related SQL documentation: <https://www.sqlite.org/json1.html#jptr>
+        ///
+        /// - parameter path: A [JSON path](https://www.sqlite.org/json1.html#path_arguments),
+        ///   or a JSON object field label, or an array index.
+        public subscript(_ path: some SQLExpressible) -> SQLExpression {
+            .binary(.jsonExtractSQL, sqlExpression, path.sqlExpression)
+        }
+
+        /// The `JSON_EXTRACT` SQL function.
+        ///
+        /// For example:
+        ///
+        /// ```swift
+        /// struct Player: TableRecord {
+        ///     enum Columns {
+        ///         static let info = JSONColumn("info")
+        ///     }
+        /// }
+        ///
+        /// // SELECT JSON_EXTRACT(info, '$.firstName') FROM player
+        /// // → 'Arthur'
+        /// let firstName = try Player
+        ///     .select({ $0.info.jsonExtract(atPath: "$.firstName") }, as: String.self)
+        ///     .fetchOne(db)
+        ///
+        /// // SELECT JSON_EXTRACT(info, '$.address') FROM player
+        /// // → '{"street":"Rue de Belleville","city":"Paris"}'
+        /// let address = try Player
+        ///     .select({ $0.info.jsonExtract(atPath: "$.address") }, as: String.self)
+        ///     .fetchOne(db)
+        /// ```
+        ///
+        /// Related SQL documentation: <https://www.sqlite.org/json1.html#jex>
+        ///
+        /// - parameter path: A [JSON path](https://www.sqlite.org/json1.html#path_arguments).
+        public func jsonExtract(atPath path: some SQLExpressible) -> SQLExpression {
+            Database.jsonExtract(self, atPath: path)
+        }
+
+        /// The `JSON_EXTRACT` SQL function.
+        ///
+        /// For example:
+        ///
+        /// ```swift
+        /// struct Player: TableRecord {
+        ///     enum Columns {
+        ///         static let info = JSONColumn("info")
+        ///     }
+        /// }
+        ///
+        /// // SELECT JSON_EXTRACT(info, '$.firstName', '$.lastName') FROM player
+        /// // → '["Arthur","Miller"]'
+        /// let nameComponents = try Player
+        ///     .select({ $0.info.jsonExtract(atPaths: ["$.firstName", "$.lastName"]) }, as: String.self)
+        ///     .fetchOne(db)
+        /// ```
+        ///
+        /// Related SQL documentation: <https://www.sqlite.org/json1.html#jex>
+        ///
+        /// - parameter paths: A collection of [JSON paths](https://www.sqlite.org/json1.html#path_arguments).
+        public func jsonExtract(
+            atPaths paths: some Swift.Collection<some SQLExpressible>
+        ) -> SQLExpression {
+            Database.jsonExtract(self, atPaths: paths)
+        }
+
+        /// Returns a valid JSON string with the `->` SQL operator.
+        ///
+        /// For example:
+        ///
+        /// ```swift
+        /// struct Player: TableRecord {
+        ///     enum Columns {
+        ///         static let info = JSONColumn("info")
+        ///     }
+        /// }
+        ///
+        /// // SELECT info -> 'firstName' FROM player
+        /// // → '"Arthur"'
+        /// let name = try Player
+        ///     .select({ $0.info.jsonRepresentation(atPath: "firstName") }, as: String.self)
+        ///     .fetchOne(db)
+        ///
+        /// // SELECT info -> 'address' FROM player
+        /// // → '{"street":"Rue de Belleville","city":"Paris"}'
+        /// let address = try Player
+        ///     .select({ $0.info.jsonRepresentation(atPath: "address") }, as: String.self)
+        ///     .fetchOne(db)
+        /// ```
+        ///
+        /// Related SQL documentation: <https://www.sqlite.org/json1.html#jptr>
+        ///
+        /// - parameter path: A [JSON path](https://www.sqlite.org/json1.html#path_arguments),
+        ///   or a JSON object field label, or an array index.
+        public func jsonRepresentation(atPath path: some SQLExpressible) -> SQLExpression {
+            .binary(.jsonExtractJSON, sqlExpression, path.sqlExpression)
+        }
     }
-    
-    /// The `JSON_EXTRACT` SQL function.
-    ///
-    /// For example:
-    ///
-    /// ```swift
-    /// struct Player: TableRecord {
-    ///     enum Columns {
-    ///         static let info = JSONColumn("info")
-    ///     }
-    /// }
-    ///
-    /// // SELECT JSON_EXTRACT(info, '$.firstName') FROM player
-    /// // → 'Arthur'
-    /// let firstName = try Player
-    ///     .select({ $0.info.jsonExtract(atPath: "$.firstName") }, as: String.self)
-    ///     .fetchOne(db)
-    ///
-    /// // SELECT JSON_EXTRACT(info, '$.address') FROM player
-    /// // → '{"street":"Rue de Belleville","city":"Paris"}'
-    /// let address = try Player
-    ///     .select({ $0.info.jsonExtract(atPath: "$.address") }, as: String.self)
-    ///     .fetchOne(db)
-    /// ```
-    ///
-    /// Related SQL documentation: <https://www.sqlite.org/json1.html#jex>
-    ///
-    /// - parameter path: A [JSON path](https://www.sqlite.org/json1.html#path_arguments).
-    public func jsonExtract(atPath path: some SQLExpressible) -> SQLExpression {
-        Database.jsonExtract(self, atPath: path)
-    }
-    
-    /// The `JSON_EXTRACT` SQL function.
-    ///
-    /// For example:
-    ///
-    /// ```swift
-    /// struct Player: TableRecord {
-    ///     enum Columns {
-    ///         static let info = JSONColumn("info")
-    ///     }
-    /// }
-    ///
-    /// // SELECT JSON_EXTRACT(info, '$.firstName', '$.lastName') FROM player
-    /// // → '["Arthur","Miller"]'
-    /// let nameComponents = try Player
-    ///     .select({ $0.info.jsonExtract(atPaths: ["$.firstName", "$.lastName"]) }, as: String.self)
-    ///     .fetchOne(db)
-    /// ```
-    ///
-    /// Related SQL documentation: <https://www.sqlite.org/json1.html#jex>
-    ///
-    /// - parameter paths: A collection of [JSON paths](https://www.sqlite.org/json1.html#path_arguments).
-    public func jsonExtract(
-        atPaths paths: some Collection<some SQLExpressible>
-    ) -> SQLExpression {
-        Database.jsonExtract(self, atPaths: paths)
-    }
-    
-    /// Returns a valid JSON string with the `->` SQL operator.
-    ///
-    /// For example:
-    ///
-    /// ```swift
-    /// struct Player: TableRecord {
-    ///     enum Columns {
-    ///         static let info = JSONColumn("info")
-    ///     }
-    /// }
-    ///
-    /// // SELECT info -> 'firstName' FROM player
-    /// // → '"Arthur"'
-    /// let name = try Player
-    ///     .select({ $0.info.jsonRepresentation(atPath: "firstName") }, as: String.self)
-    ///     .fetchOne(db)
-    ///
-    /// // SELECT info -> 'address' FROM player
-    /// // → '{"street":"Rue de Belleville","city":"Paris"}'
-    /// let address = try Player
-    ///     .select({ $0.info.jsonRepresentation(atPath: "address") }, as: String.self)
-    ///     .fetchOne(db)
-    /// ```
-    ///
-    /// Related SQL documentation: <https://www.sqlite.org/json1.html#jptr>
-    ///
-    /// - parameter path: A [JSON path](https://www.sqlite.org/json1.html#path_arguments),
-    ///   or a JSON object field label, or an array index.
-    public func jsonRepresentation(atPath path: some SQLExpressible) -> SQLExpression {
-        .binary(.jsonExtractJSON, sqlExpression, path.sqlExpression)
-    }
-}
 #else
-extension SQLJSONExpressible {
-    /// The `->>` SQL operator.
-    ///
-    /// For example:
-    ///
-    /// ```swift
-    /// struct Player: TableRecord {
-    ///     enum Columns {
-    ///         static let info = JSONColumn("info")
-    ///     }
-    /// }
-    ///
-    /// // SELECT info ->> 'firstName' FROM player
-    /// // → 'Arthur'
-    /// let firstName = try Player
-    ///     .select({ $0.info["firstName"] }, as: String.self)
-    ///     .fetchOne(db)
-    ///
-    /// // SELECT info ->> 'address' FROM player
-    /// // → '{"street":"Rue de Belleville","city":"Paris"}'
-    /// let address = try Player
-    ///     .select({ $0.info["address"] }, as: String.self)
-    ///     .fetchOne(db)
-    /// ```
-    ///
-    /// Related SQL documentation: <https://www.sqlite.org/json1.html#jptr>
-    ///
-    /// - parameter path: A [JSON path](https://www.sqlite.org/json1.html#path_arguments),
-    ///   or a JSON object field label, or an array index.
-    @available(iOS 16, macOS 13.2, tvOS 17, watchOS 9, *) // SQLite 3.38+
-    public subscript(_ path: some SQLExpressible) -> SQLExpression {
-        .binary(.jsonExtractSQL, sqlExpression, path.sqlExpression)
+    extension SQLJSONExpressible {
+        /// The `->>` SQL operator.
+        ///
+        /// For example:
+        ///
+        /// ```swift
+        /// struct Player: TableRecord {
+        ///     enum Columns {
+        ///         static let info = JSONColumn("info")
+        ///     }
+        /// }
+        ///
+        /// // SELECT info ->> 'firstName' FROM player
+        /// // → 'Arthur'
+        /// let firstName = try Player
+        ///     .select({ $0.info["firstName"] }, as: String.self)
+        ///     .fetchOne(db)
+        ///
+        /// // SELECT info ->> 'address' FROM player
+        /// // → '{"street":"Rue de Belleville","city":"Paris"}'
+        /// let address = try Player
+        ///     .select({ $0.info["address"] }, as: String.self)
+        ///     .fetchOne(db)
+        /// ```
+        ///
+        /// Related SQL documentation: <https://www.sqlite.org/json1.html#jptr>
+        ///
+        /// - parameter path: A [JSON path](https://www.sqlite.org/json1.html#path_arguments),
+        ///   or a JSON object field label, or an array index.
+        @available(iOS 16, macOS 13.2, tvOS 17, watchOS 9, *)  // SQLite 3.38+
+        public subscript(_ path: some SQLExpressible) -> SQLExpression {
+            .binary(.jsonExtractSQL, sqlExpression, path.sqlExpression)
+        }
+
+        /// The `JSON_EXTRACT` SQL function.
+        ///
+        /// For example:
+        ///
+        /// ```swift
+        /// struct Player: TableRecord {
+        ///     enum Columns {
+        ///         static let info = JSONColumn("info")
+        ///     }
+        /// }
+        ///
+        /// // SELECT JSON_EXTRACT(info, '$.firstName') FROM player
+        /// // → 'Arthur'
+        /// let firstName = try Player
+        ///     .select({ $0.info.jsonExtract(atPath: "$.firstName") }, as: String.self)
+        ///     .fetchOne(db)
+        ///
+        /// // SELECT JSON_EXTRACT(info, '$.address') FROM player
+        /// // → '{"street":"Rue de Belleville","city":"Paris"}'
+        /// let address = try Player
+        ///     .select({ $0.info.jsonExtract(atPath: "$.address") }, as: String.self)
+        ///     .fetchOne(db)
+        /// ```
+        ///
+        /// Related SQL documentation: <https://www.sqlite.org/json1.html#jex>
+        ///
+        /// - parameter path: A [JSON path](https://www.sqlite.org/json1.html#path_arguments).
+        @available(iOS 16, tvOS 17, watchOS 9, *)  // SQLite 3.38+ with exceptions for macOS
+        public func jsonExtract(atPath path: some SQLExpressible) -> SQLExpression {
+            Database.jsonExtract(self, atPath: path)
+        }
+
+        /// The `JSON_EXTRACT` SQL function.
+        ///
+        /// For example:
+        ///
+        /// ```swift
+        /// struct Player: TableRecord {
+        ///     enum Columns {
+        ///         static let info = JSONColumn("info")
+        ///     }
+        /// }
+        ///
+        /// // SELECT JSON_EXTRACT(info, '$.firstName', '$.lastName') FROM player
+        /// // → '["Arthur","Miller"]'
+        /// let nameComponents = try Player
+        ///     .select({ $0.info.jsonExtract(atPaths: ["$.firstName", "$.lastName"]) }, as: String.self)
+        ///     .fetchOne(db)
+        /// ```
+        ///
+        /// Related SQL documentation: <https://www.sqlite.org/json1.html#jex>
+        ///
+        /// - parameter paths: A collection of [JSON paths](https://www.sqlite.org/json1.html#path_arguments).
+        @available(iOS 16, tvOS 17, watchOS 9, *)  // SQLite 3.38+ with exceptions for macOS
+        public func jsonExtract(
+            atPaths paths: some Swift.Collection<some SQLExpressible>
+        ) -> SQLExpression {
+            Database.jsonExtract(self, atPaths: paths)
+        }
+
+        /// Returns a valid JSON string with the `->` SQL operator.
+        ///
+        /// For example:
+        ///
+        /// ```swift
+        /// struct Player: TableRecord {
+        ///     enum Columns {
+        ///         static let info = JSONColumn("info")
+        ///     }
+        /// }
+        ///
+        /// // SELECT info -> 'firstName' FROM player
+        /// // → '"Arthur"'
+        /// let name = try Player
+        ///     .select({ $0.info.jsonRepresentation(atPath: "firstName") }, as: String.self)
+        ///     .fetchOne(db)
+        ///
+        /// // SELECT info -> 'address' FROM player
+        /// // → '{"street":"Rue de Belleville","city":"Paris"}'
+        /// let address = try Player
+        ///     .select({ $0.info.jsonRepresentation(atPath: "address") }, as: String.self)
+        ///     .fetchOne(db)
+        /// ```
+        ///
+        /// Related SQL documentation: <https://www.sqlite.org/json1.html#jptr>
+        ///
+        /// - parameter path: A [JSON path](https://www.sqlite.org/json1.html#path_arguments),
+        ///   or a JSON object field label, or an array index.
+        @available(iOS 16, macOS 13.2, tvOS 17, watchOS 9, *)  // SQLite 3.38+
+        public func jsonRepresentation(atPath path: some SQLExpressible) -> SQLExpression {
+            .binary(.jsonExtractJSON, sqlExpression, path.sqlExpression)
+        }
     }
-    
-    /// The `JSON_EXTRACT` SQL function.
-    ///
-    /// For example:
-    ///
-    /// ```swift
-    /// struct Player: TableRecord {
-    ///     enum Columns {
-    ///         static let info = JSONColumn("info")
-    ///     }
-    /// }
-    ///
-    /// // SELECT JSON_EXTRACT(info, '$.firstName') FROM player
-    /// // → 'Arthur'
-    /// let firstName = try Player
-    ///     .select({ $0.info.jsonExtract(atPath: "$.firstName") }, as: String.self)
-    ///     .fetchOne(db)
-    ///
-    /// // SELECT JSON_EXTRACT(info, '$.address') FROM player
-    /// // → '{"street":"Rue de Belleville","city":"Paris"}'
-    /// let address = try Player
-    ///     .select({ $0.info.jsonExtract(atPath: "$.address") }, as: String.self)
-    ///     .fetchOne(db)
-    /// ```
-    ///
-    /// Related SQL documentation: <https://www.sqlite.org/json1.html#jex>
-    ///
-    /// - parameter path: A [JSON path](https://www.sqlite.org/json1.html#path_arguments).
-    @available(iOS 16, tvOS 17, watchOS 9, *) // SQLite 3.38+ with exceptions for macOS
-    public func jsonExtract(atPath path: some SQLExpressible) -> SQLExpression {
-        Database.jsonExtract(self, atPath: path)
-    }
-    
-    /// The `JSON_EXTRACT` SQL function.
-    ///
-    /// For example:
-    ///
-    /// ```swift
-    /// struct Player: TableRecord {
-    ///     enum Columns {
-    ///         static let info = JSONColumn("info")
-    ///     }
-    /// }
-    ///
-    /// // SELECT JSON_EXTRACT(info, '$.firstName', '$.lastName') FROM player
-    /// // → '["Arthur","Miller"]'
-    /// let nameComponents = try Player
-    ///     .select({ $0.info.jsonExtract(atPaths: ["$.firstName", "$.lastName"]) }, as: String.self)
-    ///     .fetchOne(db)
-    /// ```
-    ///
-    /// Related SQL documentation: <https://www.sqlite.org/json1.html#jex>
-    ///
-    /// - parameter paths: A collection of [JSON paths](https://www.sqlite.org/json1.html#path_arguments).
-    @available(iOS 16, tvOS 17, watchOS 9, *) // SQLite 3.38+ with exceptions for macOS
-    public func jsonExtract(
-        atPaths paths: some Collection<some SQLExpressible>
-    ) -> SQLExpression {
-        Database.jsonExtract(self, atPaths: paths)
-    }
-    
-    /// Returns a valid JSON string with the `->` SQL operator.
-    ///
-    /// For example:
-    ///
-    /// ```swift
-    /// struct Player: TableRecord {
-    ///     enum Columns {
-    ///         static let info = JSONColumn("info")
-    ///     }
-    /// }
-    ///
-    /// // SELECT info -> 'firstName' FROM player
-    /// // → '"Arthur"'
-    /// let name = try Player
-    ///     .select({ $0.info.jsonRepresentation(atPath: "firstName") }, as: String.self)
-    ///     .fetchOne(db)
-    ///
-    /// // SELECT info -> 'address' FROM player
-    /// // → '{"street":"Rue de Belleville","city":"Paris"}'
-    /// let address = try Player
-    ///     .select({ $0.info.jsonRepresentation(atPath: "address") }, as: String.self)
-    ///     .fetchOne(db)
-    /// ```
-    ///
-    /// Related SQL documentation: <https://www.sqlite.org/json1.html#jptr>
-    ///
-    /// - parameter path: A [JSON path](https://www.sqlite.org/json1.html#path_arguments),
-    ///   or a JSON object field label, or an array index.
-    @available(iOS 16, macOS 13.2, tvOS 17, watchOS 9, *) // SQLite 3.38+
-    public func jsonRepresentation(atPath path: some SQLExpressible) -> SQLExpression {
-        .binary(.jsonExtractJSON, sqlExpression, path.sqlExpression)
-    }
-}
 
 // TODO: Enable when those apis are ready.
 // extension ColumnExpression where Self: SQLJSONExpressible {

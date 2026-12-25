@@ -3,8 +3,8 @@
 extension MutablePersistableRecord {
     @inline(__always)
     @inlinable
-    public func willDelete(_ db: Database) throws { }
-    
+    public func willDelete(_ db: Database) throws {}
+
     @inline(__always)
     @inlinable
     public func aroundDelete(_ db: Database, delete: () throws -> Bool) throws {
@@ -13,7 +13,7 @@ extension MutablePersistableRecord {
 
     @inline(__always)
     @inlinable
-    public func didDelete(deleted: Bool) { }
+    public func didDelete(deleted: Bool) {}
 }
 
 // MARK: - Delete
@@ -25,14 +25,15 @@ extension MutablePersistableRecord {
     /// - returns: Whether a database row was deleted.
     /// - throws: A ``DatabaseError`` whenever an SQLite error occurs.
     @discardableResult
-    @inlinable // allow specialization so that empty callbacks are removed
+    @inlinable  // allow specialization so that empty callbacks are removed
     public func delete(_ db: Database) throws -> Bool {
         try willDelete(db)
 
         var deleted: Bool?
         try aroundDelete(db) {
             deleted = try deleteWithoutCallbacks(db)
-            return deleted!
+            guard let deleted else { preconditionFailure("the write block sets the result") }
+            return deleted
         }
 
         guard let deleted else {

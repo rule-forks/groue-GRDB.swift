@@ -28,6 +28,9 @@ public struct FTS3TokenizerDescriptor: Sendable {
         self.name = name
         self.arguments = arguments
     }
+}
+
+extension FTS3TokenizerDescriptor {
 
     /// The simple tokenizer.
     ///
@@ -77,8 +80,9 @@ public struct FTS3TokenizerDescriptor: Sendable {
     public static func unicode61(
         diacritics: FTS3.Diacritics = .removeLegacy,
         separators: Set<Character> = [],
-        tokenCharacters: Set<Character> = [])
-    -> FTS3TokenizerDescriptor
+        tokenCharacters: Set<Character> = []
+    )
+        -> FTS3TokenizerDescriptor
     {
         _unicode61(diacritics: diacritics, separators: separators, tokenCharacters: tokenCharacters)
     }
@@ -86,8 +90,9 @@ public struct FTS3TokenizerDescriptor: Sendable {
     private static func _unicode61(
         diacritics: FTS3.Diacritics,
         separators: Set<Character> = [],
-        tokenCharacters: Set<Character> = [])
-    -> FTS3TokenizerDescriptor
+        tokenCharacters: Set<Character> = []
+    )
+        -> FTS3TokenizerDescriptor
     {
         var arguments: [String] = []
         switch diacritics {

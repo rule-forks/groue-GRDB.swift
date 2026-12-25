@@ -44,8 +44,8 @@ open class Record {
     // MARK: - Initializers
 
     /// Creates a Record.
-    public init() { }
-    
+    public init() {}
+
     /// Creates a Record from a row.
     public required init(row: Row) throws {
         if row.isFetched {
@@ -137,8 +137,8 @@ open class Record {
     ///
     /// - throws: An error is thrown if the record can't be encoded to its
     ///   database representation.
-    open func encode(to container: inout PersistenceContainer) throws { }
-    
+    open func encode(to container: inout PersistenceContainer) throws {}
+
     // MARK: - Compare with Previous Versions
 
     /// A boolean value indicating whether the record has changes that have not
@@ -230,8 +230,8 @@ open class Record {
     /// your implementation.
     ///
     /// - parameter db: A database connection.
-    open func willInsert(_ db: Database) throws { }
-    
+    open func willInsert(_ db: Database) throws {}
+
     /// Called around the record insertion.
     ///
     /// If you override this method, you must call `super` at some point in
@@ -277,8 +277,8 @@ open class Record {
     /// your implementation.
     ///
     /// - parameter inserted: Information about the inserted row.
-    open func didInsert(_ inserted: InsertionSuccess) { }
-    
+    open func didInsert(_ inserted: InsertionSuccess) {}
+
     /// Called before the record is updated.
     ///
     /// If you override this method, you must call `super` at some point in
@@ -286,8 +286,8 @@ open class Record {
     ///
     /// - parameter db: A database connection.
     /// - parameter columns: The updated columns.
-    open func willUpdate(_ db: Database, columns: Set<String>) throws { }
-    
+    open func willUpdate(_ db: Database, columns: Set<String>) throws {}
+
     /// Called around the record update.
     ///
     /// If you override this method, you must call `super` at some point in
@@ -325,16 +325,16 @@ open class Record {
     /// your implementation.
     ///
     /// - parameter updated: Reserved for GRDB usage.
-    open func didUpdate(_ updated: PersistenceSuccess) { }
-    
+    open func didUpdate(_ updated: PersistenceSuccess) {}
+
     /// Called before the record is updated or inserted.
     ///
     /// If you override this method, you must call `super` at some point in
     /// your implementation.
     ///
     /// - parameter db: A database connection.
-    open func willSave(_ db: Database) throws { }
-    
+    open func willSave(_ db: Database) throws {}
+
     /// Called around the record update or insertion.
     ///
     /// If you override this method, you must call `super` at some point in
@@ -365,7 +365,7 @@ open class Record {
     /// your implementation.
     ///
     /// - parameter saved: Reserved for GRDB usage.
-    open func didSave(_ saved: PersistenceSuccess) { }
+    open func didSave(_ saved: PersistenceSuccess) {}
 
     /// Called before the record is deleted.
     ///
@@ -373,8 +373,8 @@ open class Record {
     /// your implementation.
     ///
     /// - parameter db: A database connection.
-    open func willDelete(_ db: Database) throws { }
-    
+    open func willDelete(_ db: Database) throws {}
+
     /// Called around the destruction of the record.
     ///
     /// If you override this method, you must call `super` at some point in
@@ -406,8 +406,8 @@ open class Record {
     /// your implementation.
     ///
     /// - parameter deleted: Whether a row was deleted in the database.
-    open func didDelete(deleted: Bool) { }
-    
+    open func didDelete(deleted: Bool) {}
+
     // MARK: - CRUD
 
     /// If the record has been changed, executes an `UPDATE` statement so that
@@ -424,21 +424,20 @@ open class Record {
     @discardableResult
     public final func updateChanges(_ db: Database) throws -> Bool {
         let changedColumns = try Set(databaseChanges.keys)
-        if changedColumns.isEmpty {
-            return false
-        } else {
+        guard changedColumns.isEmpty else {
             try update(db, columns: changedColumns)
             return true
         }
+        return false
     }
 }
 
-extension Record: TableRecord { }
-extension Record: PersistableRecord { }
-extension Record: FetchableRecord { }
+extension Record: TableRecord {}
+extension Record: PersistableRecord {}
+extension Record: FetchableRecord {}
 
 // Explicit non-conformance to Sendable, because persistence methods mutate
 // the instance (`referenceRow`). Nothing prevents a single Record instance
 // from being concurrencly persisted in two distinct database connections.
 @available(*, unavailable)
-extension Record: Sendable { }
+extension Record: Sendable {}

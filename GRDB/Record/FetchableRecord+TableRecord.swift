@@ -130,7 +130,7 @@ extension FetchableRecord where Self: TableRecord {
     /// - throws: A ``DatabaseError`` whenever an SQLite error occurs.
     public static func fetchCursor(
         _ db: Database,
-        keys: some Collection<some DatabaseValueConvertible>
+        keys: some Swift.Collection<some DatabaseValueConvertible>
     ) throws -> RecordCursor<Self> {
         try filter(keys: keys).fetchCursor(db)
     }
@@ -156,7 +156,7 @@ extension FetchableRecord where Self: TableRecord {
     /// - throws: A ``DatabaseError`` whenever an SQLite error occurs.
     public static func fetchAll(
         _ db: Database,
-        keys: some Collection<some DatabaseValueConvertible>
+        keys: some Swift.Collection<some DatabaseValueConvertible>
     ) throws -> [Self] {
         if keys.isEmpty {
             // Avoid hitting the database
@@ -249,7 +249,7 @@ extension FetchableRecord where Self: TableRecord & Identifiable, ID: DatabaseVa
     /// - throws: A ``DatabaseError`` whenever an SQLite error occurs.
     public static func fetchCursor(
         _ db: Database,
-        ids: some Collection<ID>
+        ids: some Swift.Collection<ID>
     ) throws -> RecordCursor<Self> {
         try filter(ids: ids).fetchCursor(db)
     }
@@ -275,7 +275,7 @@ extension FetchableRecord where Self: TableRecord & Identifiable, ID: DatabaseVa
     /// - throws: A ``DatabaseError`` whenever an SQLite error occurs.
     public static func fetchAll(
         _ db: Database,
-        ids: some Collection<ID>
+        ids: some Swift.Collection<ID>
     ) throws -> [Self] {
         if ids.isEmpty {
             // Avoid hitting the database
@@ -347,7 +347,7 @@ extension FetchableRecord where Self: TableRecord & Hashable {
     /// - throws: A ``DatabaseError`` whenever an SQLite error occurs.
     public static func fetchSet(
         _ db: Database,
-        keys: some Collection<some DatabaseValueConvertible>
+        keys: some Swift.Collection<some DatabaseValueConvertible>
     ) throws -> Set<Self> {
         if keys.isEmpty {
             // Avoid hitting the database
@@ -376,7 +376,7 @@ extension FetchableRecord where Self: TableRecord & Hashable & Identifiable, ID:
     /// - throws: A ``DatabaseError`` whenever an SQLite error occurs.
     public static func fetchSet(
         _ db: Database,
-        ids: some Collection<ID>
+        ids: some Swift.Collection<ID>
     ) throws -> Set<Self> {
         if ids.isEmpty {
             // Avoid hitting the database
@@ -420,8 +420,11 @@ extension FetchableRecord where Self: TableRecord {
     ///     - keys: An array of key dictionaries.
     /// - returns: A ``RecordCursor`` over fetched records.
     /// - throws: A ``DatabaseError`` whenever an SQLite error occurs.
-    public static func fetchCursor(_ db: Database, keys: [[String: (any DatabaseValueConvertible)?]])
-    throws -> RecordCursor<Self>
+    public static func fetchCursor(
+        _ db: Database,
+        keys: [[String: (any DatabaseValueConvertible)?]]
+    )
+        throws -> RecordCursor<Self>
     {
         try filter(keys: keys).fetchCursor(db)
     }

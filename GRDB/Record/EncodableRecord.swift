@@ -1,6 +1,6 @@
 // Changed by rule-forks from the original. The changes are in the history of this repository.
 
-import Foundation // For JSONEncoder
+import Foundation  // For JSONEncoder
 
 /// A type that can encode itself in a database row.
 ///
@@ -312,8 +312,10 @@ extension EncodableRecord {
     ///
     /// - throws: An error is thrown if one record can't be encoded to its
     ///   database representation.
-    public func databaseChanges(from record: some EncodableRecord)
-    throws -> [String: DatabaseValue]
+    public func databaseChanges(
+        from record: some EncodableRecord
+    )
+        throws -> [String: DatabaseValue]
     {
         let changes = try PersistenceContainer(self).changesIterator(from: PersistenceContainer(record))
         return Dictionary(uniqueKeysWithValues: changes)
@@ -341,8 +343,10 @@ extension EncodableRecord {
     /// ```
     ///
     /// - parameter modify: A closure that modifies the record.
-    public mutating func databaseChanges(modify: (inout Self) throws -> Void)
-    throws -> [String: DatabaseValue]
+    public mutating func databaseChanges(
+        modify: (inout Self) throws -> Void
+    )
+        throws -> [String: DatabaseValue]
     {
         let container = try PersistenceContainer(self)
         try modify(&self)
@@ -361,32 +365,6 @@ public struct PersistenceContainer: Sendable {
     // The ordering of the OrderedDictionary helps always generate the same
     // SQL queries, and hit the statement cache.
     private var storage: OrderedDictionary<CaseInsensitiveIdentifier, DatabaseValue>
-
-    /// The value associated with the given column.
-    ///
-    /// The getter may not return the exact same value that has been
-    /// previously set. The only guarantee is that both are encoded
-    /// identically in the database.
-    public subscript(_ column: String) -> (any DatabaseValueConvertible)? {
-        get {
-            storage[CaseInsensitiveIdentifier(rawValue: column)]
-        }
-        set {
-            storage.updateValue(
-                newValue?.databaseValue ?? .null,
-                forKey: CaseInsensitiveIdentifier(rawValue: column))
-        }
-    }
-
-    /// The value associated with the given column.
-    ///
-    /// The getter may not return the exact same value that has been
-    /// previously set. The only guarantee is that both are encoded
-    /// identically in the database.
-    public subscript(_ column: some ColumnExpression) -> (any DatabaseValueConvertible)? {
-        get { self[column.name] }
-        set { self[column.name] = newValue }
-    }
 
     init() {
         storage = OrderedDictionary()
@@ -407,34 +385,8 @@ public struct PersistenceContainer: Sendable {
     init(_ db: Database, _ record: some EncodableRecord & TableRecord) throws {
         let databaseTableName = type(of: record).databaseTableName
         let columnCount = try db.columns(in: databaseTableName).count
-        self.init(minimumCapacity: columnCount) // Optimization
+        self.init(minimumCapacity: columnCount)  // Optimization
         try record.encode(to: &self)
-    }
-
-    /// Columns stored in the container, ordered like values.
-    var columns: [String] { storage.keys.map(\.rawValue) }
-
-    /// Values stored in the container, ordered like columns.
-    var values: [DatabaseValue] { storage.values }
-
-    /// Returns ``DatabaseValue/null`` if column is not defined
-    func databaseValue(at column: String) -> DatabaseValue {
-        storage[CaseInsensitiveIdentifier(rawValue: column)] ?? .null
-    }
-
-    @usableFromInline
-    func changesIterator(from container: PersistenceContainer) -> AnyIterator<(String, DatabaseValue)> {
-        var newValueIterator = storage.makeIterator()
-        return AnyIterator {
-            // Loop until we find a change, or exhaust columns:
-            while let (column, newDbValue) = newValueIterator.next() {
-                let oldDbValue = container.storage[column] ?? .null
-                if newDbValue != oldDbValue {
-                    return (column.rawValue, oldDbValue)
-                }
-            }
-            return nil
-        }
     }
 }
 
@@ -447,7 +399,7 @@ extension PersistenceContainer: RandomAccessCollection {
     /// Returns the (column, value) pair at given index.
     public subscript(position: Int) -> (String, DatabaseValue) {
         let element = storage[position]
-        return (element.key.rawValue, element.value)
+        return (String(element.key), element.value)
     }
 }
 
@@ -489,24 +441,6 @@ public enum DatabaseDataEncodingStrategy: Sendable {
 
     /// Encodes `Data` columns as the result of the user-provided function.
     case custom(@Sendable (Data) -> (any DatabaseValueConvertible)?)
-
-    func encode(_ data: Data) throws -> DatabaseValue {
-        switch self {
-        case .deferredToData:
-            return data.databaseValue
-
-        case .text:
-            guard let string = String(data: data, encoding: .utf8) else {
-                throw EncodingError.invalidValue(data, EncodingError.Context(
-                    codingPath: [],
-                    debugDescription: "Non-UTF8 data can't be encoded as text in the database"))
-            }
-            return string.databaseValue
-
-        case .custom(let format):
-            return format(data)?.databaseValue ?? .null
-        }
-    }
 }
 
 // MARK: - DatabaseDateEncodingStrategy
@@ -564,6 +498,150 @@ public enum DatabaseDateEncodingStrategy: @unchecked Sendable {
 
     /// Encodes the result of the user-provided function
     case custom(@Sendable (Date) -> (any DatabaseValueConvertible)?)
+}
+
+// MARK: - DatabaseUUIDEncodingStrategy
+
+/// `DatabaseUUIDEncodingStrategy` specifies how `EncodableRecord` types that
+/// also adopt the standard `Encodable` protocol encode their `UUID` properties
+/// in the default <doc:/documentation/GRDB/EncodableRecord/encode(to:)-1mrt>
+/// implementation.
+///
+/// For example:
+///
+/// ```swift
+/// struct Player: EncodableRecord, Encodable {
+///     static func databaseUUIDEncodingStrategy(for column: String) -> DatabaseUUIDEncodingStrategy {
+///         .uppercaseString
+///     }
+///
+///     // Encoded in a string like "E621E1F8-C36C-495A-93FC-0C247A3E6E5F"
+///     var uuid: UUID
+/// }
+/// ```
+public enum DatabaseUUIDEncodingStrategy: Sendable {
+    /// The strategy that uses formatting from the UUID type.
+    ///
+    /// It encodes UUIDs as 16-byte data blobs.
+    case deferredToUUID
+
+    /// Encodes UUIDs as uppercased strings such as "E621E1F8-C36C-495A-93FC-0C247A3E6E5F"
+    case uppercaseString
+
+    /// Encodes UUIDs as lowercased strings such as "e621e1f8-c36c-495a-93fc-0c247a3e6e5f"
+    case lowercaseString
+}
+
+// MARK: - DatabaseColumnEncodingStrategy
+
+/// `DatabaseColumnEncodingStrategy` specifies how `EncodableRecord` types that
+/// also adopt the standard `Encodable` protocol encode their coding keys into
+/// database columns in the default <doc:/documentation/GRDB/EncodableRecord/encode(to:)-1mrt>
+/// implementation.
+///
+/// For example:
+///
+/// ```swift
+/// struct Player: EncodableRecord, Encodable {
+///     static let databaseColumnEncodingStrategy = DatabaseColumnEncodingStrategy.convertToSnakeCase
+///
+///     // Encoded in the 'player_id' column
+///     var playerID: String
+/// }
+/// ```
+public enum DatabaseColumnEncodingStrategy: Sendable {
+    /// A key encoding strategy that doesn’t change key names during encoding.
+    case useDefaultKeys
+
+    /// A key encoding strategy that converts camel-case keys to snake-case keys.
+    case convertToSnakeCase
+
+    /// A key encoding strategy defined by the closure you supply.
+    case custom(@Sendable (any CodingKey) -> String)
+}
+
+extension PersistenceContainer {
+
+    /// The value associated with the given column.
+    ///
+    /// The getter may not return the exact same value that has been
+    /// previously set. The only guarantee is that both are encoded
+    /// identically in the database.
+    public subscript(_ column: String) -> (any DatabaseValueConvertible)? {
+        get {
+            storage[CaseInsensitiveIdentifier(rawValue: column)]
+        }
+        set {
+            storage.updateValue(
+                newValue?.databaseValue ?? .null,
+                forKey: CaseInsensitiveIdentifier(rawValue: column)
+            )
+        }
+    }
+
+    /// The value associated with the given column.
+    ///
+    /// The getter may not return the exact same value that has been
+    /// previously set. The only guarantee is that both are encoded
+    /// identically in the database.
+    public subscript(_ column: some ColumnExpression) -> (any DatabaseValueConvertible)? {
+        get { self[column.name] }
+        set { self[column.name] = newValue }
+    }
+
+    /// Columns stored in the container, ordered like values.
+    var columns: [String] { storage.keys.map(\.rawValue) }
+
+    /// Values stored in the container, ordered like columns.
+    var values: [DatabaseValue] { storage.values }
+
+    /// Returns ``DatabaseValue/null`` if column is not defined
+    func databaseValue(at column: String) -> DatabaseValue {
+        storage[CaseInsensitiveIdentifier(rawValue: column)] ?? .null
+    }
+
+    @usableFromInline
+    func changesIterator(from container: PersistenceContainer) -> AnyIterator<(String, DatabaseValue)> {
+        var newValueIterator = storage.makeIterator()
+        return AnyIterator {
+            // Loop until we find a change, or exhaust columns:
+            while let (column, newDbValue) = newValueIterator.next() {
+                let oldDbValue = container.storage[column] ?? .null
+                if newDbValue != oldDbValue {
+                    return (String(column), oldDbValue)
+                }
+            }
+            return nil
+        }
+    }
+}
+
+extension DatabaseDataEncodingStrategy {
+
+    func encode(_ data: Data) throws -> DatabaseValue {
+        switch self {
+        case .deferredToData:
+            return data.databaseValue
+
+        case .text:
+            guard let string = String(data: data, encoding: .utf8) else {
+                throw EncodingError.invalidValue(
+                    data,
+                    EncodingError.Context(
+                        codingPath: [],
+                        debugDescription: "Non-UTF8 data can't be encoded as text in the database"
+                    )
+                )
+            }
+            return string.databaseValue
+
+        case .custom(let format):
+            return format(data)?.databaseValue ?? .null
+        }
+    }
+}
+
+extension DatabaseDateEncodingStrategy {
 
     // Assume this non-Sendable instance can be used from multiple threads concurrently.
     nonisolated(unsafe) private static let iso8601Formatter: ISO8601DateFormatter = {
@@ -601,36 +679,7 @@ public enum DatabaseDateEncodingStrategy: @unchecked Sendable {
     }
 }
 
-// MARK: - DatabaseUUIDEncodingStrategy
-
-/// `DatabaseUUIDEncodingStrategy` specifies how `EncodableRecord` types that
-/// also adopt the standard `Encodable` protocol encode their `UUID` properties
-/// in the default <doc:/documentation/GRDB/EncodableRecord/encode(to:)-1mrt>
-/// implementation.
-///
-/// For example:
-///
-/// ```swift
-/// struct Player: EncodableRecord, Encodable {
-///     static func databaseUUIDEncodingStrategy(for column: String) -> DatabaseUUIDEncodingStrategy {
-///         .uppercaseString
-///     }
-///
-///     // Encoded in a string like "E621E1F8-C36C-495A-93FC-0C247A3E6E5F"
-///     var uuid: UUID
-/// }
-/// ```
-public enum DatabaseUUIDEncodingStrategy: Sendable {
-    /// The strategy that uses formatting from the UUID type.
-    ///
-    /// It encodes UUIDs as 16-byte data blobs.
-    case deferredToUUID
-
-    /// Encodes UUIDs as uppercased strings such as "E621E1F8-C36C-495A-93FC-0C247A3E6E5F"
-    case uppercaseString
-
-    /// Encodes UUIDs as lowercased strings such as "e621e1f8-c36c-495a-93fc-0c247a3e6e5f"
-    case lowercaseString
+extension DatabaseUUIDEncodingStrategy {
 
     func encode(_ uuid: UUID) -> DatabaseValue {
         switch self {
@@ -646,32 +695,7 @@ public enum DatabaseUUIDEncodingStrategy: Sendable {
     }
 }
 
-// MARK: - DatabaseColumnEncodingStrategy
-
-/// `DatabaseColumnEncodingStrategy` specifies how `EncodableRecord` types that
-/// also adopt the standard `Encodable` protocol encode their coding keys into
-/// database columns in the default <doc:/documentation/GRDB/EncodableRecord/encode(to:)-1mrt>
-/// implementation.
-///
-/// For example:
-///
-/// ```swift
-/// struct Player: EncodableRecord, Encodable {
-///     static let databaseColumnEncodingStrategy = DatabaseColumnEncodingStrategy.convertToSnakeCase
-///
-///     // Encoded in the 'player_id' column
-///     var playerID: String
-/// }
-/// ```
-public enum DatabaseColumnEncodingStrategy: Sendable {
-    /// A key encoding strategy that doesn’t change key names during encoding.
-    case useDefaultKeys
-
-    /// A key encoding strategy that converts camel-case keys to snake-case keys.
-    case convertToSnakeCase
-
-    /// A key encoding strategy defined by the closure you supply.
-    case custom(@Sendable (any CodingKey) -> String)
+extension DatabaseColumnEncodingStrategy {
 
     func column(forKey key: some CodingKey) -> String {
         switch self {
@@ -680,7 +704,8 @@ public enum DatabaseColumnEncodingStrategy: Sendable {
 
         case .convertToSnakeCase:
             return Self._convertToSnakeCase(key.stringValue)
-        case let .custom(column):
+
+        case .custom(let column):
             return column(key)
         }
     }
@@ -688,7 +713,7 @@ public enum DatabaseColumnEncodingStrategy: Sendable {
     // Copied straight from
     // https://github.com/apple/swift-corelibs-foundation/blob/8d6398d76eaf886a214e0bb2bd7549d968f7b40e/Sources/Foundation/JSONEncoder.swift#L127
     static func _convertToSnakeCase(_ stringKey: String) -> String {
-        //===----------------------------------------------------------------------===//
+        // ===----------------------------------------------------------------------===//
         //
         // This function is part of the Swift.org open source project
         //
@@ -698,7 +723,7 @@ public enum DatabaseColumnEncodingStrategy: Sendable {
         // See https://swift.org/LICENSE.txt for license information
         // See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
         //
-        //===----------------------------------------------------------------------===//
+        // ===----------------------------------------------------------------------===//
         guard !stringKey.isEmpty else { return stringKey }
 
         var words: [Range<String.Index>] = []
@@ -716,18 +741,21 @@ public enum DatabaseColumnEncodingStrategy: Sendable {
 
         // Find next uppercase character
         while let upperCaseRange = stringKey.rangeOfCharacter(
-                from: CharacterSet.uppercaseLetters,
-                options: [], range: searchRange)
-        {
+            from: CharacterSet.uppercaseLetters,
+            options: [],
+            range: searchRange
+        ) {
             let untilUpperCase = wordStart..<upperCaseRange.lowerBound
             words.append(untilUpperCase)
 
             // Find next lowercase character
             searchRange = upperCaseRange.lowerBound..<searchRange.upperBound
-            guard let lowerCaseRange = stringKey.rangeOfCharacter(
+            guard
+                let lowerCaseRange = stringKey.rangeOfCharacter(
                     from: CharacterSet.lowercaseLetters,
                     options: [],
-                    range: searchRange)
+                    range: searchRange
+                )
             else {
                 // There are no more lower case letters. Just end here.
                 wordStart = searchRange.lowerBound
@@ -755,9 +783,16 @@ public enum DatabaseColumnEncodingStrategy: Sendable {
             searchRange = lowerCaseRange.upperBound..<searchRange.upperBound
         }
         words.append(wordStart..<searchRange.upperBound)
-        let result = words
-            .map { (range) in stringKey[range].lowercased() }
+        return
+            words
+            .map { range in stringKey[range].lowercased() }
             .joined(separator: "_")
-        return result
+    }
+}
+
+extension String {
+    /// The column name as the record wrote it.
+    fileprivate init(_ identifier: CaseInsensitiveIdentifier) {
+        self = identifier.rawValue
     }
 }
