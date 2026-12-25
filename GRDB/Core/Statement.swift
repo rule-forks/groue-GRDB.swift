@@ -1,5 +1,6 @@
 import Foundation
 internal import SQLite_Handle
+internal import SQLite_Handle_Error
 
 // Import C SQLite functions
 #if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
@@ -458,7 +459,7 @@ public final class Statement {
         // It looks like sqlite3_bind_xxx() functions do not access the file system.
         // They should thus succeed, unless a GRDB bug: there is no point throwing any error.
         do {
-            let index = Int(index)
+            let index = Ordinal(UInt(clamping: index))
             switch value.storage {
             case .null: try prepared.bind(null: index)
             case .int64(let int64): try prepared.bind(integer: int64, at: index)

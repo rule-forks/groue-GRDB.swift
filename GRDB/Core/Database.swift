@@ -1,5 +1,6 @@
 import Foundation
 internal import SQLite_Handle
+internal import SQLite_Handle_Error
 
 // Import C SQLite functions
 #if GRDBCIPHER  // CocoaPods (SQLCipher subspec)

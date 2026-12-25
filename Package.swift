@@ -61,7 +61,7 @@ let package = Package(
         // system's on Apple platforms, a compiled copy elsewhere.
         .target(
             name: "GRDBSQLite",
-            dependencies: [.product(name: "SQLite C Library Shims", package: "sqlite-handle")],
+            dependencies: [.product(name: "SQLite Handle C Library Shims", package: "sqlite-handle")],
             cSettings: cSettings
         ),
         .target(
@@ -69,6 +69,7 @@ let package = Package(
             dependencies: [
                 .target(name: "GRDBSQLite"),
                 .product(name: "SQLite Handle", package: "sqlite-handle"),
+                .product(name: "SQLite Handle Error", package: "sqlite-handle"),
             ],
             path: "GRDB",
             resources: [.copy("PrivacyInfo.xcprivacy")],
@@ -116,7 +117,7 @@ let package = Package(
     package.targets.append(
         .target(
             name: "SQLite3",
-            dependencies: [.product(name: "SQLite C Library Shims", package: "sqlite-handle")]
+            dependencies: [.product(name: "SQLite Handle C Library Shims", package: "sqlite-handle")]
         )
     )
     package.targets.first { $0.name == "GRDBTests" }?.dependencies.append(.target(name: "SQLite3"))
