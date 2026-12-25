@@ -42,8 +42,9 @@ public protocol DumpFormat {
     mutating func writeRow(
         _ db: Database,
         statement: Statement,
-        to stream: inout DumpStream) throws
-    
+        to stream: inout DumpStream
+    ) throws
+
     /// All rows from the statement have been printed.
     ///
     /// - Parameters:
@@ -53,43 +54,8 @@ public protocol DumpFormat {
     mutating func finalize(
         _ db: Database,
         statement: Statement,
-        to stream: inout DumpStream)
-}
-
-/// A TextOutputStream that prints to standard output
-struct StandardOutputStream: TextOutputStream {
-    func write(_ string: String) {
-        print(string, terminator: "")
-    }
-}
-
-/// A text output stream suited for printing database content.
-///
-/// [**🔥 EXPERIMENTAL**](https://github.com/groue/GRDB.swift/blob/master/README.md#what-are-experimental-features)
-public struct DumpStream {
-    var base: any TextOutputStream
-    var needsMarginLine = false
-
-    init(_ base: (any TextOutputStream)?) {
-        self.base = base ?? StandardOutputStream()
-    }
-
-    /// Will write `"\n"` before the next non-empty string.
-    public mutating func margin() {
-        needsMarginLine = true
-    }
-}
-
-extension DumpStream: TextOutputStream {
-    public mutating func write(_ string: String) {
-        if needsMarginLine && !string.isEmpty {
-            needsMarginLine = false
-            if string.first != "\n" {
-                base.write("\n")
-            }
-        }
-        base.write(string)
-    }
+        to stream: inout DumpStream
+    )
 }
 
 extension TextOutputStream {
@@ -102,11 +68,10 @@ extension TextOutputStream {
 extension String {
     func leftPadding(toLength newLength: Int, withPad padString: String) -> String {
         precondition(padString.count == 1)
-        if count < newLength {
+        guard count >= newLength else {
             return String(repeating: padString, count: newLength - count) + self
-        } else {
-            let startIndex = index(startIndex, offsetBy: count - newLength)
-            return String(self[startIndex...])
         }
+        let startIndex = index(startIndex, offsetBy: count - newLength)
+        return String(self[startIndex...])
     }
 }

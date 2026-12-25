@@ -1,16 +1,16 @@
-// Import C SQLite functions
-#if GRDBCIPHER // CocoaPods (SQLCipher subspec)
-import SQLCipher
-#elseif GRDBFRAMEWORK // GRDB.xcodeproj or CocoaPods (standard subspec)
-import SQLite3
-#elseif GRDBCUSTOMSQLITE // GRDBCustom Framework
-#elseif SQLCipher
-import SQLCipher
-#else // Default SPM trait must be the default. It impossible to detect from Xcode.
-import GRDBSQLite
-#endif
-
 import Foundation
+
+// Import C SQLite functions
+#if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
+    import SQLCipher
+#elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
+    import SQLite3
+#elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
+#elseif SQLCipher
+    import SQLCipher
+#else  // Default SPM trait must be the default. It impossible to detect from Xcode.
+    import GRDBSQLite
+#endif
 
 /// A format that prints database rows as a JSON array.
 ///
@@ -40,29 +40,6 @@ import Foundation
 /// try db.dumpRequest(Player.all(), format: .json(encoder: encoder))
 /// ```
 public struct JSONDumpFormat: Sendable {
-    /// The default `JSONEncoder` for database values.
-    ///
-    /// It is configured so that blob values (`Data`) are encoded in the
-    /// base64 format, and non-conforming floats are encoded as "inf",
-    /// "-inf" and "nan".
-    ///
-    /// It uses the output formatting option
-    /// `JSONEncoder.OutputFormatting.withoutEscapingSlashes` when available.
-    ///
-    /// Modifying the returned encoder does not affect any encoder returned
-    /// by future calls to this method. It is always safe to use the
-    /// returned encoder as a starting point for additional customization.
-    public static var defaultEncoder: JSONEncoder {
-        // This encoder MUST NOT CHANGE, because some people rely on this format.
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = .withoutEscapingSlashes
-        encoder.nonConformingFloatEncodingStrategy = .convertToString(
-            positiveInfinity: "inf",
-            negativeInfinity: "-inf",
-            nan: "nan")
-        encoder.dataEncodingStrategy = .base64
-        return encoder
-    }
 
     /// The JSONEncoder that formats individual database values.
     public var encoder: JSONEncoder
@@ -83,8 +60,10 @@ extension JSONDumpFormat: DumpFormat {
     public mutating func writeRow(
         _ db: Database,
         statement: Statement,
-        to stream: inout DumpStream)
-    throws {
+        to stream: inout DumpStream
+    )
+        throws
+    {
         if firstRow {
             firstRow = false
             stream.write("[")
@@ -130,8 +109,8 @@ extension JSONDumpFormat: DumpFormat {
     public mutating func finalize(
         _ db: Database,
         statement: Statement,
-        to stream: inout DumpStream)
-    {
+        to stream: inout DumpStream
+    ) {
         if firstRow {
             if !statement.columnNames.isEmpty {
                 stream.writeln("[]")
@@ -207,5 +186,32 @@ extension DumpFormat where Self == JSONDumpFormat {
     ///   `.prettyPrinted`, the printed array has one value per line.
     public static func json(encoder: JSONEncoder = JSONDumpFormat.defaultEncoder) -> Self {
         JSONDumpFormat(encoder: encoder)
+    }
+}
+
+extension JSONDumpFormat {
+    /// The default `JSONEncoder` for database values.
+    ///
+    /// It is configured so that blob values (`Data`) are encoded in the
+    /// base64 format, and non-conforming floats are encoded as "inf",
+    /// "-inf" and "nan".
+    ///
+    /// It uses the output formatting option
+    /// `JSONEncoder.OutputFormatting.withoutEscapingSlashes` when available.
+    ///
+    /// Modifying the returned encoder does not affect any encoder returned
+    /// by future calls to this method. It is always safe to use the
+    /// returned encoder as a starting point for additional customization.
+    public static var defaultEncoder: JSONEncoder {
+        // This encoder MUST NOT CHANGE, because some people rely on this format.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .withoutEscapingSlashes
+        encoder.nonConformingFloatEncodingStrategy = .convertToString(
+            positiveInfinity: "inf",
+            negativeInfinity: "-inf",
+            nan: "nan"
+        )
+        encoder.dataEncodingStrategy = .base64
+        return encoder
     }
 }

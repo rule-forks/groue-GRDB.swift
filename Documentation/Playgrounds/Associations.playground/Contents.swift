@@ -75,14 +75,16 @@ print("Populate the database")
 try dbQueue.write { db in
     var melville = Author(id: nil, name: "Hermann Melville")
     try melville.insert(db)
-    var mobyDick = Book(id: nil, authorId: melville.id!, title: "Moby-Dick")
+    guard let melvilleId = melville.id else { fatalError("insert sets the id") }
+    var mobyDick = Book(id: nil, authorId: melvilleId, title: "Moby-Dick")
     try mobyDick.insert(db)
 
     var genet = Author(id: nil, name: "Jean Genet")
     try genet.insert(db)
-    var querelle = Book(id: nil, authorId: genet.id!, title: "Querelle de Brest")
+    guard let genetId = genet.id else { fatalError("insert sets the id") }
+    var querelle = Book(id: nil, authorId: genetId, title: "Querelle de Brest")
     try querelle.insert(db)
-    var lesBonnes = Book(id: nil, authorId: genet.id!, title: "Les Bonnes")
+    var lesBonnes = Book(id: nil, authorId: genetId, title: "Les Bonnes")
     try lesBonnes.insert(db)
 }
 
@@ -117,7 +119,8 @@ struct BookInfo: FetchableRecord, Codable {
 }
 let bookId = 1
 let bookInfo: BookInfo? = try dbQueue.read { db in
-    let request = Book
+    let request =
+        Book
         .filter(key: bookId)
         .including(required: Book.author)
     return try BookInfo.fetchOne(db, request)

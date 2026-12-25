@@ -1,5 +1,6 @@
-import Testing
 import GRDB
+import Testing
+
 @testable import GRDBDemo
 
 struct AppDatabaseTests {

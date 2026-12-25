@@ -12,8 +12,6 @@ struct OrderedDictionary<Key: Hashable, Value> {
     private(set) var keys: [Key]
     private(set) var dictionary: [Key: Value]
 
-    var values: [Value] { keys.map { dictionary[$0]! } }
-
     private init(keys: [Key], dictionary: [Key: Value]) {
         assert(Set(keys) == Set(dictionary.keys))
         self.keys = keys
@@ -31,6 +29,62 @@ struct OrderedDictionary<Key: Hashable, Value> {
         keys = []
         keys.reserveCapacity(minimumCapacity)
         dictionary = Dictionary(minimumCapacity: minimumCapacity)
+    }
+}
+
+extension OrderedDictionary: Swift.Collection {
+    typealias Index = Int
+
+    var startIndex: Int { 0 }
+    var endIndex: Int { keys.count }
+
+    func index(after i: Int) -> Int { i + 1 }
+
+    subscript(position: Int) -> (key: Key, value: Value) {
+        let key = keys[position]
+        guard let value = dictionary[key] else { preconditionFailure("each key has a value") }
+        return (key: key, value: value)
+    }
+}
+
+extension OrderedDictionary: ExpressibleByDictionaryLiteral {
+    init(dictionaryLiteral elements: (Key, Value)...) {
+        self.keys = elements.map { $0.0 }
+        self.dictionary = Dictionary(uniqueKeysWithValues: elements)
+    }
+}
+
+extension OrderedDictionary: Equatable where Value: Equatable {
+    static func == (lhs: OrderedDictionary, rhs: OrderedDictionary) -> Bool {
+        (lhs.keys == rhs.keys) && (lhs.dictionary == rhs.dictionary)
+    }
+}
+
+extension OrderedDictionary: CustomStringConvertible {
+    var description: String {
+        let chunks = map { key, value in
+            "\(String(reflecting: key)): \(String(reflecting: value))"
+        }
+        guard !chunks.isEmpty else { return "[:]" }
+        return "[\(chunks.joined(separator: ", "))]"
+    }
+}
+
+extension OrderedDictionary: Sendable where Key: Sendable, Value: Sendable {}
+
+extension Dictionary {
+    init(_ orderedDictionary: OrderedDictionary<Key, Value>) {
+        self = orderedDictionary.dictionary
+    }
+}
+
+extension OrderedDictionary {
+
+    var values: [Value] {
+        keys.map { key in
+            guard let value = dictionary[key] else { preconditionFailure("each key has a value") }
+            return value
+        }
     }
 
     /// Returns the value associated with key, or nil.
@@ -83,7 +137,9 @@ struct OrderedDictionary<Key: Hashable, Value> {
         guard let value = dictionary.removeValue(forKey: key) else {
             return nil
         }
-        let index = keys.firstIndex { $0 == key }!
+        guard let index = keys.firstIndex(where: { $0 == key }) else {
+            preconditionFailure("each key of the dictionary is in keys")
+        }
         keys.remove(at: index)
         return value
     }
@@ -115,7 +171,7 @@ struct OrderedDictionary<Key: Hashable, Value> {
     }
 
     mutating func merge(
-        _ other: some Sequence<(Key, Value)>,
+        _ other: some Swift.Sequence<(Key, Value)>,
         uniquingKeysWith combine: (Value, Value) throws -> Value
     ) rethrows {
         for (key, value) in other {
@@ -128,7 +184,7 @@ struct OrderedDictionary<Key: Hashable, Value> {
     }
 
     mutating func merge(
-        _ other: some Sequence<(key: Key, value: Value)>,
+        _ other: some Swift.Sequence<(key: Key, value: Value)>,
         uniquingKeysWith combine: (Value, Value) throws -> Value
     ) rethrows {
         for (key, value) in other {
@@ -141,7 +197,7 @@ struct OrderedDictionary<Key: Hashable, Value> {
     }
 
     func merging(
-        _ other: some Sequence<(Key, Value)>,
+        _ other: some Swift.Sequence<(Key, Value)>,
         uniquingKeysWith combine: (Value, Value) throws -> Value
     ) rethrows -> OrderedDictionary<Key, Value> {
         var result = self
@@ -150,59 +206,11 @@ struct OrderedDictionary<Key: Hashable, Value> {
     }
 
     func merging(
-        _ other: some Sequence<(key: Key, value: Value)>,
+        _ other: some Swift.Sequence<(key: Key, value: Value)>,
         uniquingKeysWith combine: (Value, Value) throws -> Value
     ) rethrows -> OrderedDictionary<Key, Value> {
         var result = self
         try result.merge(other, uniquingKeysWith: combine)
         return result
-    }
-}
-
-extension OrderedDictionary: Collection {
-    typealias Index = Int
-
-    var startIndex: Int { 0 }
-    var endIndex: Int { keys.count }
-
-    func index(after i: Int) -> Int { i + 1 }
-
-    subscript(position: Int) -> (key: Key, value: Value) {
-        let key = keys[position]
-        return (key: key, value: dictionary[key]!)
-    }
-}
-
-extension OrderedDictionary: ExpressibleByDictionaryLiteral {
-    init(dictionaryLiteral elements: (Key, Value)...) {
-        self.keys = elements.map { $0.0 }
-        self.dictionary = Dictionary(uniqueKeysWithValues: elements)
-    }
-}
-
-extension OrderedDictionary: Equatable where Value: Equatable {
-    static func == (lhs: OrderedDictionary, rhs: OrderedDictionary) -> Bool {
-        (lhs.keys == rhs.keys) && (lhs.dictionary == rhs.dictionary)
-    }
-}
-
-extension OrderedDictionary: CustomStringConvertible {
-    var description: String {
-        let chunks = map { (key, value) in
-            "\(String(reflecting: key)): \(String(reflecting: value))"
-        }
-        if chunks.isEmpty {
-            return "[:]"
-        } else {
-            return "[\(chunks.joined(separator: ", "))]"
-        }
-    }
-}
-
-extension OrderedDictionary: Sendable where Key: Sendable, Value: Sendable { }
-
-extension Dictionary {
-    init(_ orderedDictionary: OrderedDictionary<Key, Value>) {
-        self = orderedDictionary.dictionary
     }
 }

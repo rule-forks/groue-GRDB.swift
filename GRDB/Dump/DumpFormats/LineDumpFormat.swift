@@ -1,16 +1,16 @@
-// Import C SQLite functions
-#if GRDBCIPHER // CocoaPods (SQLCipher subspec)
-import SQLCipher
-#elseif GRDBFRAMEWORK // GRDB.xcodeproj or CocoaPods (standard subspec)
-import SQLite3
-#elseif GRDBCUSTOMSQLITE // GRDBCustom Framework
-#elseif SQLCipher
-import SQLCipher
-#else // Default SPM trait must be the default. It impossible to detect from Xcode.
-import GRDBSQLite
-#endif
-
 import Foundation
+
+// Import C SQLite functions
+#if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
+    import SQLCipher
+#elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
+    import SQLite3
+#elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
+#elseif SQLCipher
+    import SQLCipher
+#else  // Default SPM trait must be the default. It impossible to detect from Xcode.
+    import GRDBSQLite
+#endif
 
 /// A format that prints one line per database value. All blob values
 /// are interpreted as strings.
@@ -36,8 +36,8 @@ public struct LineDumpFormat: Sendable {
     /// - Parameters:
     ///   - nullValue: The string to print for NULL values.
     public init(
-        nullValue: String = "")
-    {
+        nullValue: String = ""
+    ) {
         self.nullValue = nullValue
     }
 }
@@ -46,18 +46,21 @@ extension LineDumpFormat: DumpFormat {
     public mutating func writeRow(
         _ db: Database,
         statement: Statement,
-        to stream: inout DumpStream)
-    {
+        to stream: inout DumpStream
+    ) {
         var lines: [(column: String, value: String)] = []
         let sqliteStatement = statement.sqliteStatement
         for index in 0..<sqlite3_column_count(sqliteStatement) {
             // Don't log GRDB columns
             let column = String(cString: sqlite3_column_name(sqliteStatement, index))
             if column.starts(with: "grdb_") { continue }
-            
-            lines.append((
-                column: column,
-                value: formattedValue(db, in: sqliteStatement, at: index)))
+
+            lines.append(
+                (
+                    column: column,
+                    value: formattedValue(db, in: sqliteStatement, at: index)
+                )
+            )
         }
 
         if lines.isEmpty { return }
@@ -68,7 +71,9 @@ extension LineDumpFormat: DumpFormat {
             stream.write("\n")
         }
 
-        let columnWidth = lines.map(\.column.count).max()!
+        guard let columnWidth = lines.map(\.column.count).max() else {
+            preconditionFailure("lines is not empty")
+        }
         for line in lines {
             stream.write(line.column.leftPadding(toLength: columnWidth, withPad: " "))
             stream.write(" = ")
@@ -79,8 +84,8 @@ extension LineDumpFormat: DumpFormat {
     public mutating func finalize(
         _ db: Database,
         statement: Statement,
-        to stream: inout DumpStream)
-    {
+        to stream: inout DumpStream
+    ) {
         if firstRow == false {
             stream.margin()
         }
@@ -90,8 +95,9 @@ extension LineDumpFormat: DumpFormat {
     func formattedValue(
         _ db: Database,
         in sqliteStatement: SQLiteStatement,
-        at index: CInt)
-    -> String
+        at index: CInt
+    )
+        -> String
     {
         switch sqlite3_column_type(sqliteStatement, index) {
         case SQLITE_NULL:
@@ -130,8 +136,9 @@ extension DumpFormat where Self == LineDumpFormat {
     /// - Parameters:
     ///   - nullValue: The string to print for NULL values.
     public static func line(
-        nullValue: String = "")
-    -> Self
+        nullValue: String = ""
+    )
+        -> Self
     {
         LineDumpFormat(nullValue: nullValue)
     }

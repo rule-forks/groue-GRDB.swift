@@ -119,10 +119,10 @@ extension ValueObservation {
     public func shared(
         in reader: any DatabaseReader,
         scheduling scheduler: some ValueObservationScheduler = .async(onQueue: .main),
-        extent: SharedValueObservationExtent = .whileObserved)
-    -> SharedValueObservation<Reducer.Value>
-    where Reducer: ValueReducer
-    {
+        extent: SharedValueObservationExtent = .whileObserved
+    )
+        -> SharedValueObservation<Reducer.Value>
+    where Reducer: ValueReducer {
         SharedValueObservation(scheduling: scheduler, extent: extent) { onError, onChange in
             self.start(in: reader, scheduling: scheduler, onError: onError, onChange: onChange)
         }
@@ -175,8 +175,73 @@ public final class SharedValueObservation<Element: Sendable>: @unchecked Sendabl
 
     // protected by lock
     private var clients: [Client]
-    private var currentSubscription: ValueObservationSubscription? // nil when not observing
+    private var currentSubscription: ValueObservationSubscription?  // nil when not observing
     private var lastResult: Result<Element, Error>?
+
+    fileprivate init(
+        scheduling scheduler: some ValueObservationScheduler,
+        extent: SharedValueObservationExtent,
+        startObservation: @escaping ValueObservationStart<Element>
+    ) {
+        self.scheduler = scheduler
+        self.extent = extent
+        self.startObservation = startObservation
+        self.clients = []
+    }
+
+    #if canImport(Combine)
+        /// Returns a publisher of observed values.
+        ///
+        /// For example:
+        ///
+        /// ```swift
+        /// let observation = ValueObservation
+        ///     .tracking { db in try Player.fetchAll(db) }
+        ///     .shared(in: dbQueue)
+        ///
+        /// let publisher = observation.publisher()
+        ///
+        /// let cancellable = publisher.sink { completion in
+        ///     // handle completion
+        /// } receiveValue: { (players: [Player]) in
+        ///     print("fresh players: \(players)")
+        /// }
+        /// ```
+        public func publisher() -> DatabasePublishers.Value<Element> {
+            DatabasePublishers.Value { onError, onChange in
+                self.start(onError: onError, onChange: onChange)
+            }
+        }
+    #endif
+}
+
+extension SharedValueObservation {
+    // MARK: - Asynchronous Observation
+    /// Returns an asynchronous sequence of observed values.
+    ///
+    /// For example:
+    ///
+    /// ```swift
+    /// let sharedObservation = ValueObservation
+    ///     .tracking { db in try Player.fetchAll(db) }
+    ///     .shared(in: dbQueue)
+    ///
+    /// for try await players in sharedObservation.values() {
+    ///     print("Fresh players: \(players)")
+    /// }
+    /// ```
+    public func values(
+        bufferingPolicy: AsyncValueObservation<Element>.BufferingPolicy = .unbounded
+    )
+        -> AsyncValueObservation<Element>
+    {
+        AsyncValueObservation(bufferingPolicy: bufferingPolicy) { onError, onChange in
+            self.start(onError: onError, onChange: onChange)
+        }
+    }
+}
+
+extension SharedValueObservation {
 
     /// A subscription to the upstream ValueObservation.
     ///
@@ -214,9 +279,10 @@ public final class SharedValueObservation<Element: Sendable>: @unchecked Sendabl
         func notifyInitial(_ result: Result<Element, Error>) {
             guard shouldNotifyInitialResult() else { return }
             switch result {
-            case let .failure(error):
+            case .failure(let error):
                 onError(error)
-            case let .success(value):
+
+            case .success(let value):
                 onChange(value)
             }
         }
@@ -258,17 +324,6 @@ public final class SharedValueObservation<Element: Sendable>: @unchecked Sendabl
         }
     }
 
-    fileprivate init(
-        scheduling scheduler: some ValueObservationScheduler,
-        extent: SharedValueObservationExtent,
-        startObservation: @escaping ValueObservationStart<Element>)
-    {
-        self.scheduler = scheduler
-        self.extent = extent
-        self.startObservation = startObservation
-        self.clients = []
-    }
-
     /// Starts observing the database.
     ///
     /// The observation lasts until the returned cancellable is cancelled
@@ -294,8 +349,9 @@ public final class SharedValueObservation<Element: Sendable>: @unchecked Sendabl
     /// - returns: A DatabaseCancellable that can stop the observation.
     @preconcurrency public func start(
         onError: @escaping @Sendable (Error) -> Void,
-        onChange: @escaping @Sendable (Element) -> Void)
-    -> AnyDatabaseCancellable
+        onChange: @escaping @Sendable (Element) -> Void
+    )
+        -> AnyDatabaseCancellable
     {
         let client = Client(onError: onError, onChange: onChange)
         let (newSubscription, lastResult) = lock.withLock {
@@ -330,8 +386,9 @@ public final class SharedValueObservation<Element: Sendable>: @unchecked Sendabl
                 { [weak self, weak newSubscription] element in
                     guard let newSubscription else { return }
                     self?.handleChange(element, from: newSubscription)
-                })
-            
+                }
+            )
+
             // The upstream observation may have been stopped, and maybe
             // replaced, while it was starting (for example, if the initial
             // fetch fails). In this case, discard its cancellable.
@@ -357,32 +414,7 @@ public final class SharedValueObservation<Element: Sendable>: @unchecked Sendabl
             self.handleCancel(client)
         }
     }
-    
-#if canImport(Combine)
-    /// Returns a publisher of observed values.
-    ///
-    /// For example:
-    ///
-    /// ```swift
-    /// let observation = ValueObservation
-    ///     .tracking { db in try Player.fetchAll(db) }
-    ///     .shared(in: dbQueue)
-    ///
-    /// let publisher = observation.publisher()
-    ///
-    /// let cancellable = publisher.sink { completion in
-    ///     // handle completion
-    /// } receiveValue: { (players: [Player]) in
-    ///     print("fresh players: \(players)")
-    /// }
-    /// ```
-    public func publisher() -> DatabasePublishers.Value<Element> {
-        DatabasePublishers.Value { onError, onChange in
-            self.start(onError: onError, onChange: onChange)
-        }
-    }
-#endif
-    
+
     private func handleError(_ error: Error, from source: ValueObservationSubscription) {
         let (notifiedClients, stoppedCancellable) = lock.withLock {
             guard source === currentSubscription else {
@@ -453,29 +485,5 @@ public final class SharedValueObservation<Element: Sendable>: @unchecked Sendabl
         currentSubscription = nil
         lastResult = nil
         return stoppedCancellable
-    }
-}
-
-extension SharedValueObservation {
-    // MARK: - Asynchronous Observation
-    /// Returns an asynchronous sequence of observed values.
-    ///
-    /// For example:
-    ///
-    /// ```swift
-    /// let sharedObservation = ValueObservation
-    ///     .tracking { db in try Player.fetchAll(db) }
-    ///     .shared(in: dbQueue)
-    ///
-    /// for try await players in sharedObservation.values() {
-    ///     print("Fresh players: \(players)")
-    /// }
-    /// ```
-    public func values(bufferingPolicy: AsyncValueObservation<Element>.BufferingPolicy = .unbounded)
-    -> AsyncValueObservation<Element>
-    {
-        AsyncValueObservation(bufferingPolicy: bufferingPolicy) { onError, onChange in
-            self.start(onError: onError, onChange: onChange)
-        }
     }
 }

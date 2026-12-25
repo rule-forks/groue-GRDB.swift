@@ -1,6 +1,6 @@
 import Foundation
-import Observation
 import GRDB
+import Observation
 
 /// The observable model that drives the main navigation view.
 ///
@@ -47,10 +47,12 @@ import GRDB
 
             case .byScore:
                 try Player
-                    .order { [
-                        $0.score.desc,
-                        $0.name.collating(.localizedCaseInsensitiveCompare),
-                    ] }
+                    .order {
+                        [
+                            $0.score.desc,
+                            $0.name.collating(.localizedCaseInsensitiveCompare),
+                        ]
+                    }
                     .fetchAll(db)
             }
         }
@@ -78,7 +80,7 @@ import GRDB
     }
 
     /// Refresh all players (by performing some random changes, for demo purposes).
-    func refreshPlayers() async throws  {
+    func refreshPlayers() async throws {
         try await appDatabase.refreshPlayers()
     }
 
@@ -90,7 +92,7 @@ import GRDB
                     try await AppDatabase.shared.refreshPlayers()
                 }
             }
-            for try await _ in group { }
+            for try await _ in group {}
         }
     }
 }

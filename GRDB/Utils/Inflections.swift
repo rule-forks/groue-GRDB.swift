@@ -36,14 +36,17 @@ public struct Inflections: Sendable {
     private var singularizeRules: [(NSRegularExpression, String)] = []
     private var uncountablesRegularExpressions: [String: NSRegularExpression] = [:]
 
-    // For testability
-    var uncountables: Set<String> {
-        Set(uncountablesRegularExpressions.keys)
-    }
-
     // MARK: - Initialization
 
     public init() {
+    }
+}
+
+extension Inflections {
+
+    // For testability
+    var uncountables: Set<String> {
+        Set(uncountablesRegularExpressions.keys)
     }
 
     // MARK: - Configuration
@@ -62,9 +65,9 @@ public struct Inflections: Sendable {
     public mutating func plural(
         _ pattern: String,
         options: NSRegularExpression.Options = [.caseInsensitive],
-        _ template: String)
-    {
-        let reg = try! NSRegularExpression(pattern: pattern, options: options)
+        _ template: String
+    ) {
+        let reg = trappingTry { try NSRegularExpression(pattern: pattern, options: options) }
         pluralizeRules.append((reg, template))
     }
 
@@ -82,9 +85,9 @@ public struct Inflections: Sendable {
     public mutating func singular(
         _ pattern: String,
         options: NSRegularExpression.Options = [.caseInsensitive],
-        _ template: String)
-    {
-        let reg = try! NSRegularExpression(pattern: pattern, options: options)
+        _ template: String
+    ) {
+        let reg = trappingTry { try NSRegularExpression(pattern: pattern, options: options) }
         singularizeRules.append((reg, template))
     }
 
@@ -113,10 +116,11 @@ public struct Inflections: Sendable {
     ///     - singular: The singular form.
     ///     - plural: The plural form.
     public mutating func irregularSuffix(_ singular: String, _ plural: String) {
-        let s0 = singular.first!
+        guard let s0 = singular.first, let p0 = plural.first else {
+            preconditionFailure("an irregular suffix has a singular and a plural form")
+        }
         let srest = singular.dropFirst()
 
-        let p0 = plural.first!
         let prest = plural.dropFirst()
 
         if s0.uppercased() == p0.uppercased() {
@@ -163,9 +167,12 @@ public struct Inflections: Sendable {
     ///     inflections.pluralize("bar") // "bars"
     private mutating func uncountableWord(_ word: String) {
         let escWord = NSRegularExpression.escapedPattern(for: word)
-        uncountablesRegularExpressions[word] = try! NSRegularExpression(
-            pattern: "\\b\(escWord)\\Z",
-            options: [.caseInsensitive])
+        uncountablesRegularExpressions[word] = trappingTry {
+            try NSRegularExpression(
+                pattern: "\\b\(escWord)\\Z",
+                options: [.caseInsensitive]
+            )
+        }
     }
 
     private func isUncountable(_ string: String) -> Bool {
@@ -234,14 +241,21 @@ public struct Inflections: Sendable {
     /// "foo12" -> "foo"
     static func endIndexOfDigitlessRadical(_ string: String) -> String.Index {
         let digits: ClosedRange<Character> = "0"..."9"
-        return string                               // "foo12"
-            .reversed()                             // "21oof"
-            .prefix(while: { digits.contains($0) }) // "21"
-            .endIndex                               // reversed(foo^12)
-            .base                                   // foo^12
+        return
+            string  // "foo12"
+            .reversed()  // "21oof"
+            .prefix(while: { digits.contains($0) })  // "21"
+            .endIndex  // reversed(foo^12)
+            .base  // foo^12
     }
 
-    private static let wordBoundaryReg = try! NSRegularExpression(pattern: "\\b\\w+$", options: [])
-    private static let underscoreBoundaryReg = try! NSRegularExpression(pattern: "_[^_]+$", options: [])
-    private static let caseBoundaryReg = try! NSRegularExpression(pattern: "[^A-Z][A-Z]+[a-z1-9]+$", options: [])
+    private static let wordBoundaryReg = trappingTry {
+        try NSRegularExpression(pattern: "\\b\\w+$", options: [])
+    }
+    private static let underscoreBoundaryReg = trappingTry {
+        try NSRegularExpression(pattern: "_[^_]+$", options: [])
+    }
+    private static let caseBoundaryReg = trappingTry {
+        try NSRegularExpression(pattern: "[^A-Z][A-Z]+[a-z1-9]+$", options: [])
+    }
 }

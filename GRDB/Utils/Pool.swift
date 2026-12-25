@@ -36,6 +36,41 @@ import Dispatch
 ///     got 1
 ///     got 3
 final class Pool<T: Sendable>: Sendable {
+
+    private let makeElement: @Sendable (Int) throws -> T
+    private let contentLock = ReadWriteLock(Content(items: [], createdCount: 0))
+    private let itemsSemaphore: DispatchSemaphore  // limits the number of elements
+    private let itemsGroup: DispatchGroup  // knows when no element is used
+    private let barrierQueue: DispatchQueue
+    private let barrierActor: DispatchQueueActor
+    private let semaphoreWaitingQueue: DispatchQueue  // Inspired by https://khanlou.com/2016/04/the-GCD-handbook/
+    private let semaphoreWaitingActor: DispatchQueueActor
+
+    /// Creates a Pool.
+    ///
+    /// - parameters:
+    ///     - maximumCount: The maximum number of elements.
+    ///     - qos: The quality of service of asynchronous accesses.
+    ///     - makeElement: A function that creates an element. It is called
+    ///       on demand. Its argument is the index of the created elements
+    ///       (1, then 2, etc).
+    init(
+        maximumCount: Int,
+        qos: DispatchQoS = .unspecified,
+        makeElement: @escaping @Sendable (_ index: Int) throws -> T
+    ) {
+        GRDBPrecondition(maximumCount > 0, "Pool size must be at least 1")
+        self.makeElement = makeElement
+        self.itemsSemaphore = DispatchSemaphore(value: maximumCount)
+        self.itemsGroup = DispatchGroup()
+        self.barrierQueue = DispatchQueue(label: "GRDB.Pool.barrier", qos: qos, attributes: [.concurrent])
+        self.barrierActor = DispatchQueueActor(queue: barrierQueue, flags: [.barrier])
+        self.semaphoreWaitingQueue = DispatchQueue(label: "GRDB.Pool.wait", qos: qos)
+        self.semaphoreWaitingActor = DispatchQueueActor(queue: semaphoreWaitingQueue)
+    }
+}
+
+extension Pool {
     private class Item: @unchecked Sendable {
         // @unchecked Sendable because `isAvailable` is protected by `contentLock`.
         let element: T
@@ -58,38 +93,6 @@ final class Pool<T: Sendable>: Sendable {
 
     typealias ElementAndRelease = (element: T, release: @Sendable (PoolCompletion) -> Void)
 
-    private let makeElement: @Sendable (Int) throws -> T
-    private let contentLock = ReadWriteLock(Content(items: [], createdCount: 0))
-    private let itemsSemaphore: DispatchSemaphore // limits the number of elements
-    private let itemsGroup: DispatchGroup         // knows when no element is used
-    private let barrierQueue: DispatchQueue
-    private let barrierActor: DispatchQueueActor
-    private let semaphoreWaitingQueue: DispatchQueue // Inspired by https://khanlou.com/2016/04/the-GCD-handbook/
-    private let semaphoreWaitingActor: DispatchQueueActor
-
-    /// Creates a Pool.
-    ///
-    /// - parameters:
-    ///     - maximumCount: The maximum number of elements.
-    ///     - qos: The quality of service of asynchronous accesses.
-    ///     - makeElement: A function that creates an element. It is called
-    ///       on demand. Its argument is the index of the created elements
-    ///       (1, then 2, etc).
-    init(
-        maximumCount: Int,
-        qos: DispatchQoS = .unspecified,
-        makeElement: @escaping @Sendable (_ index: Int) throws -> T)
-    {
-        GRDBPrecondition(maximumCount > 0, "Pool size must be at least 1")
-        self.makeElement = makeElement
-        self.itemsSemaphore = DispatchSemaphore(value: maximumCount)
-        self.itemsGroup = DispatchGroup()
-        self.barrierQueue = DispatchQueue(label: "GRDB.Pool.barrier", qos: qos, attributes: [.concurrent])
-        self.barrierActor = DispatchQueueActor(queue: barrierQueue, flags: [.barrier])
-        self.semaphoreWaitingQueue = DispatchQueue(label: "GRDB.Pool.wait", qos: qos)
-        self.semaphoreWaitingActor = DispatchQueueActor(queue: semaphoreWaitingQueue)
-    }
-
     /// Returns a tuple (element, release)
     /// Client must call release(), only once, after the element has been used.
     func get() throws -> ElementAndRelease {
@@ -98,16 +101,15 @@ final class Pool<T: Sendable>: Sendable {
             itemsGroup.enter()
             do {
                 let item = try contentLock.withLock { content -> Item in
-                    if let item = content.items.first(where: \.isAvailable) {
-                        item.isAvailable = false
-                        return item
-                    } else {
+                    guard let item = content.items.first(where: \.isAvailable) else {
                         content.createdCount += 1
                         let element = try makeElement(content.createdCount)
                         let item = Item(element: element, isAvailable: false)
                         content.items.append(item)
                         return item
                     }
+                    item.isAvailable = false
+                    return item
                 }
                 return (element: item.element, release: { self.release(item, completion: $0) })
             } catch {
@@ -223,11 +225,4 @@ final class Pool<T: Sendable>: Sendable {
             barrier()
         }
     }
-}
-
-enum PoolCompletion {
-    // Reuse the element
-    case reuse
-    // Discard the element
-    case discard
 }

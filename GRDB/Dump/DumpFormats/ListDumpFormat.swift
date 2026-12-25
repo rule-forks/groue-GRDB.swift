@@ -1,16 +1,16 @@
-// Import C SQLite functions
-#if GRDBCIPHER // CocoaPods (SQLCipher subspec)
-import SQLCipher
-#elseif GRDBFRAMEWORK // GRDB.xcodeproj or CocoaPods (standard subspec)
-import SQLite3
-#elseif GRDBCUSTOMSQLITE // GRDBCustom Framework
-#elseif SQLCipher
-import SQLCipher
-#else // Default SPM trait must be the default. It impossible to detect from Xcode.
-import GRDBSQLite
-#endif
-
 import Foundation
+
+// Import C SQLite functions
+#if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
+    import SQLCipher
+#elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
+    import SQLite3
+#elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
+#elseif SQLCipher
+    import SQLCipher
+#else  // Default SPM trait must be the default. It impossible to detect from Xcode.
+    import GRDBSQLite
+#endif
 
 /// A format that prints one line per database row. All blob values
 /// are interpreted as strings.
@@ -49,8 +49,8 @@ public struct ListDumpFormat: Sendable {
     public init(
         header: Bool = false,
         separator: String = "|",
-        nullValue: String = "")
-    {
+        nullValue: String = ""
+    ) {
         self.header = header
         self.separator = separator
         self.nullValue = nullValue
@@ -61,8 +61,8 @@ extension ListDumpFormat: DumpFormat {
     public mutating func writeRow(
         _ db: Database,
         statement: Statement,
-        to stream: inout DumpStream)
-    {
+        to stream: inout DumpStream
+    ) {
         if firstRow {
             firstRow = false
             if header {
@@ -91,16 +91,17 @@ extension ListDumpFormat: DumpFormat {
     public mutating func finalize(
         _ db: Database,
         statement: Statement,
-        to stream: inout DumpStream)
-    {
+        to stream: inout DumpStream
+    ) {
         firstRow = true
     }
 
     func formattedValue(
         _ db: Database,
         in sqliteStatement: SQLiteStatement,
-        at index: CInt)
-    -> String
+        at index: CInt
+    )
+        -> String
     {
         switch sqlite3_column_type(sqliteStatement, index) {
         case SQLITE_NULL:
@@ -145,8 +146,9 @@ extension DumpFormat where Self == ListDumpFormat {
     public static func list(
         header: Bool = false,
         separator: String = "|",
-        nullValue: String = "")
-    -> Self
+        nullValue: String = ""
+    )
+        -> Self
     {
         ListDumpFormat(header: header, separator: separator, nullValue: nullValue)
     }

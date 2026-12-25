@@ -1,7 +1,8 @@
+import Foundation
+
 #if canImport(Combine)
     import Combine
 #endif
-import Foundation
 
 // TODO: provide concurrent apis for migrations that run @Sendable closures.
 /// A `DatabaseMigrator` registers and applies database migrations.
@@ -213,8 +214,8 @@ public struct DatabaseMigrator: Sendable {
     public mutating func registerMigration(
         _ identifier: String,
         foreignKeyChecks: ForeignKeyChecks = .deferred,
-        migrate: @escaping @Sendable (Database) throws -> Void)
-    {
+        migrate: @escaping @Sendable (Database) throws -> Void
+    ) {
         registerMigration(identifier, foreignKeyChecks: foreignKeyChecks, merging: []) { db, ids in
             precondition(ids.isEmpty)
             try migrate(db)
@@ -314,8 +315,8 @@ public struct DatabaseMigrator: Sendable {
         _ identifier: String,
         foreignKeyChecks: ForeignKeyChecks = .deferred,
         merging mergedIdentifiers: Set<String> = [],
-        migrate: @escaping @Sendable (_ db: Database, _ appliedIdentifiers: Set<String>) throws -> Void)
-    {
+        migrate: @escaping @Sendable (_ db: Database, _ appliedIdentifiers: Set<String>) throws -> Void
+    ) {
         let migrationChecks: Migration.ForeignKeyChecks
         switch foreignKeyChecks {
         case .deferred:
@@ -334,12 +335,15 @@ public struct DatabaseMigrator: Sendable {
         // is a high price when we can just fix the input.
         var mergedIdentifiers = mergedIdentifiers
         mergedIdentifiers.remove(identifier)
-        
-        registerMigration(Migration(
-            identifier: identifier,
-            mergedIdentifiers: mergedIdentifiers,
-            foreignKeyChecks: migrationChecks,
-            migrate: migrate))
+
+        registerMigration(
+            Migration(
+                identifier: identifier,
+                mergedIdentifiers: mergedIdentifiers,
+                foreignKeyChecks: migrationChecks,
+                migrate: migrate
+            )
+        )
     }
 
     // MARK: - Applying Migrations
@@ -383,8 +387,8 @@ public struct DatabaseMigrator: Sendable {
     ///   from succeeding.
     public func asyncMigrate(
         _ writer: any DatabaseWriter,
-        completion: @escaping @Sendable (Result<Database, Error>) -> Void)
-    {
+        completion: @escaping @Sendable (Result<Database, Error>) -> Void
+    ) {
         writer.asyncBarrierWriteWithoutTransaction { dbResult in
             do {
                 let db = try dbResult.get()
@@ -445,9 +449,9 @@ public struct DatabaseMigrator: Sendable {
                 // Make sure the temporary database is configured
                 // just as the migrated database
                 var tmpConfig = db.configuration
-                tmpConfig.readonly = false // We need write access
-                tmpConfig.targetQueue = nil // Avoid deadlocks
-                tmpConfig.writeTargetQueue = nil // Avoid deadlocks
+                tmpConfig.readonly = false  // We need write access
+                tmpConfig.targetQueue = nil  // Avoid deadlocks
+                tmpConfig.writeTargetQueue = nil  // Avoid deadlocks
                 tmpConfig.label = "GRDB.DatabaseMigrator.temporary"
 
                 // Create the temporary database on disk, just in
@@ -575,7 +579,8 @@ public struct DatabaseMigrator: Sendable {
     private mutating func registerMigration(_ migration: Migration) {
         GRDBPrecondition(
             _migrations[migration.identifier] == nil,
-            "already registered migration: \(String(reflecting: migration.identifier))")
+            "already registered migration: \(String(reflecting: migration.identifier))"
+        )
         _migrations.appendValue(migration, forKey: migration.identifier)
     }
 
@@ -593,10 +598,12 @@ public struct DatabaseMigrator: Sendable {
             } else {
                 // Migration is not applied yet.
                 let appliedMergedIdentifiers = migration.mergedIdentifiers.intersection(appliedIdentifiers)
-                executions.append(Execution(
-                    migration: migration,
-                    mode: .run(mergedIdentifiers: appliedMergedIdentifiers)
-                ))
+                executions.append(
+                    Execution(
+                        migration: migration,
+                        mode: .run(mergedIdentifiers: appliedMergedIdentifiers)
+                    )
+                )
             }
 
             if identifier == targetIdentifier {
@@ -608,8 +615,9 @@ public struct DatabaseMigrator: Sendable {
         // targetIdentifier must refer to a registered migration
         GRDBPrecondition(
             foundTarget,
-            "undefined migration: \(String(reflecting: targetIdentifier))")
-        
+            "undefined migration: \(String(reflecting: targetIdentifier))"
+        )
+
         return executions
     }
 
@@ -617,7 +625,7 @@ public struct DatabaseMigrator: Sendable {
         try db.execute(sql: "CREATE TABLE IF NOT EXISTS grdb_migrations (identifier TEXT NOT NULL PRIMARY KEY)")
 
         // Subsequent migration must not be applied
-        let appliedMigrations = try self.appliedMigrations(db) // Only known ids
+        let appliedMigrations = try self.appliedMigrations(db)  // Only known ids
         if let targetIndex = _migrations.keys.firstIndex(of: targetIdentifier),
             let lastAppliedMigration = appliedMigrations.last,
             let lastAppliedIndex = _migrations.keys.firstIndex(of: lastAppliedMigration),
@@ -625,12 +633,13 @@ public struct DatabaseMigrator: Sendable {
         {
             fatalError("database is already migrated beyond migration \(String(reflecting: targetIdentifier))")
         }
-        
-        let appliedIdentifiers = try self.appliedIdentifiers(db) // All ids, even unknown ones
+
+        let appliedIdentifiers = try self.appliedIdentifiers(db)  // All ids, even unknown ones
         let unappliedExecutions = self.unappliedExecutions(
             upTo: targetIdentifier,
-            appliedIdentifiers: appliedIdentifiers)
-        
+            appliedIdentifiers: appliedIdentifiers
+        )
+
         if unappliedExecutions.isEmpty {
             return
         }
@@ -663,52 +672,53 @@ public struct DatabaseMigrator: Sendable {
     }
 }
 
-extension DatabaseMigrator: Refinable { }
+extension DatabaseMigrator: Refinable {}
 
 #if canImport(Combine)
-extension DatabaseMigrator {
-    // MARK: - Publishing Migrations
-    
-    /// Returns a Publisher that asynchronously migrates a database.
-    ///
-    /// The database is not accessed until subscription. Value and completion
-    /// are published on `scheduler` (the main dispatch queue by default).
-    ///
-    /// - parameter writer: A DatabaseWriter
-    ///   where migrations should apply.
-    /// - parameter scheduler: A Combine Scheduler.
-    public func migratePublisher(
-        _ writer: any DatabaseWriter,
-        receiveOn scheduler: some Combine.Scheduler = DispatchQueue.main)
-    -> DatabasePublishers.Migrate
-    {
-        DatabasePublishers.Migrate(
-            upstream: OnDemandFuture { promise in
-                self.asyncMigrate(writer) { dbResult in
-                    promise(dbResult.map { _ in })
-                }
-            }
-            .receiveValues(on: scheduler)
-            .eraseToAnyPublisher()
-        )
-    }
-}
+    extension DatabaseMigrator {
+        // MARK: - Publishing Migrations
 
-extension DatabasePublishers {
-    /// A publisher that migrates a database.
-    ///
-    /// `Migrate` publishes exactly one element, or an error.
-    ///
-    /// You build such a publisher from ``DatabaseMigrator``.
-    public struct Migrate: Publisher {
-        public typealias Output = Void
-        public typealias Failure = Error
-        
-        fileprivate let upstream: AnyPublisher<Void, Error>
-        
-        public func receive<S>(subscriber: S) where S: Subscriber, Self.Failure == S.Failure, Self.Output == S.Input {
-            upstream.receive(subscriber: subscriber)
+        /// Returns a Publisher that asynchronously migrates a database.
+        ///
+        /// The database is not accessed until subscription. Value and completion
+        /// are published on `scheduler` (the main dispatch queue by default).
+        ///
+        /// - parameter writer: A DatabaseWriter
+        ///   where migrations should apply.
+        /// - parameter scheduler: A Combine Scheduler.
+        public func migratePublisher(
+            _ writer: any DatabaseWriter,
+            receiveOn scheduler: some Combine.Scheduler = DispatchQueue.main
+        )
+            -> DatabasePublishers.Migrate
+        {
+            DatabasePublishers.Migrate(
+                upstream: OnDemandFuture { promise in
+                    self.asyncMigrate(writer) { dbResult in
+                        promise(dbResult.map { _ in })
+                    }
+                }
+                .receiveValues(on: scheduler)
+                .eraseToAnyPublisher()
+            )
         }
     }
-}
+
+    extension DatabasePublishers {
+        /// A publisher that migrates a database.
+        ///
+        /// `Migrate` publishes exactly one element, or an error.
+        ///
+        /// You build such a publisher from ``DatabaseMigrator``.
+        public struct Migrate: Publisher {
+            public typealias Output = Void
+            public typealias Failure = Error
+
+            fileprivate let upstream: AnyPublisher<Void, Error>
+
+            public func receive<S>(subscriber: S) where S: Subscriber, Self.Failure == S.Failure, Self.Output == S.Input {
+                upstream.receive(subscriber: subscriber)
+            }
+        }
+    }
 #endif

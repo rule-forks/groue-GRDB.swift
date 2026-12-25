@@ -24,8 +24,9 @@ extension Database {
     public func dumpSQL(
         _ sql: SQL,
         format: some DumpFormat = .debug(),
-        to stream: (any TextOutputStream)? = nil)
-    throws
+        to stream: (any TextOutputStream)? = nil
+    )
+        throws
     {
         var dumpStream = DumpStream(stream)
         try _dumpSQL(sql, format: format, to: &dumpStream)
@@ -52,8 +53,9 @@ extension Database {
     public func dumpRequest(
         _ request: some FetchRequest,
         format: some DumpFormat = .debug(),
-        to stream: (any TextOutputStream)? = nil)
-    throws
+        to stream: (any TextOutputStream)? = nil
+    )
+        throws
     {
         var dumpStream = DumpStream(stream)
         try _dumpRequest(request, format: format, to: &dumpStream)
@@ -93,8 +95,9 @@ extension Database {
         format: some DumpFormat = .debug(),
         tableHeader: DumpTableHeaderOptions = .automatic,
         stableOrder: Bool = false,
-        to stream: (any TextOutputStream)? = nil)
-    throws
+        to stream: (any TextOutputStream)? = nil
+    )
+        throws
     {
         var dumpStream = DumpStream(stream)
         try _dumpTables(
@@ -102,7 +105,8 @@ extension Database {
             format: format,
             tableHeader: tableHeader,
             stableOrder: stableOrder,
-            to: &dumpStream)
+            to: &dumpStream
+        )
     }
 
     /// Prints the contents of the database.
@@ -139,8 +143,9 @@ extension Database {
     ///     console by default.
     public func dumpContent(
         format: some DumpFormat = .debug(),
-        to stream: (any TextOutputStream)? = nil)
-    throws
+        to stream: (any TextOutputStream)? = nil
+    )
+        throws
     {
         var dumpStream = DumpStream(stream)
         try _dumpContent(format: format, to: &dumpStream)
@@ -173,8 +178,9 @@ extension Database {
     ///   - stream: A stream for text output, which directs output to the
     ///     console by default.
     public func dumpSchema(
-        to stream: (any TextOutputStream)? = nil)
-    throws
+        to stream: (any TextOutputStream)? = nil
+    )
+        throws
     {
         var dumpStream = DumpStream(stream)
         try _dumpSchema(to: &dumpStream)
@@ -187,8 +193,9 @@ extension Database {
     func _dumpStatements(
         _ statements: some Cursor<Statement>,
         format: some DumpFormat,
-        to stream: inout DumpStream)
-    throws
+        to stream: inout DumpStream
+    )
+        throws
     {
         while let statement = try statements.next() {
             var stepFormat = format
@@ -203,8 +210,9 @@ extension Database {
     func _dumpSQL(
         _ sql: SQL,
         format: some DumpFormat,
-        to stream: inout DumpStream)
-    throws
+        to stream: inout DumpStream
+    )
+        throws
     {
         try _dumpStatements(allStatements(literal: sql), format: format, to: &stream)
     }
@@ -212,8 +220,9 @@ extension Database {
     func _dumpRequest(
         _ request: some FetchRequest,
         format: some DumpFormat,
-        to stream: inout DumpStream)
-    throws
+        to stream: inout DumpStream
+    )
+        throws
     {
         let preparedRequest = try request.makePreparedRequest(self, forSingleResult: false)
         try _dumpStatements(AnyCursor([preparedRequest.statement]), format: format, to: &stream)
@@ -228,7 +237,8 @@ extension Database {
                 },
                 do: { willExecuteSupplementaryRequest in
                     try supplementaryFetch(self, rows, willExecuteSupplementaryRequest)
-                })
+                }
+            )
         }
     }
 
@@ -237,8 +247,9 @@ extension Database {
         format: some DumpFormat,
         tableHeader: DumpTableHeaderOptions,
         stableOrder: Bool,
-        to stream: inout DumpStream)
-    throws
+        to stream: inout DumpStream
+    )
+        throws
     {
         let header: Bool
         switch tableHeader {
@@ -273,19 +284,24 @@ extension Database {
 
     func _dumpContent(
         format: some DumpFormat,
-        to stream: inout DumpStream)
-    throws
+        to stream: inout DumpStream
+    )
+        throws
     {
         try _dumpSchema(to: &stream)
         stream.margin()
-        
-        let tables = try String
-            .fetchAll(self, sql: """
-                SELECT name
-                FROM sqlite_master
-                WHERE type = 'table'
-                ORDER BY name COLLATE NOCASE
-                """)
+
+        let tables =
+            try String
+            .fetchAll(
+                self,
+                sql: """
+                    SELECT name
+                    FROM sqlite_master
+                    WHERE type = 'table'
+                    ORDER BY name COLLATE NOCASE
+                    """
+            )
             .filter {
                 try !ignoresObject(named: $0)
             }
@@ -293,20 +309,24 @@ extension Database {
     }
 
     func _dumpSchema(
-        to stream: inout DumpStream)
-    throws
+        to stream: inout DumpStream
+    )
+        throws
     {
         stream.writeln("sqlite_master")
-        let sqlRows = try Row.fetchAll(self, sql: """
-            SELECT sql || ';', name
-            FROM sqlite_master
-            WHERE sql IS NOT NULL
-            ORDER BY
-              tbl_name COLLATE NOCASE,
-              CASE type WHEN 'table' THEN 'a' WHEN 'index' THEN 'aa' ELSE type END,
-              name COLLATE NOCASE,
-              sql
-            """)
+        let sqlRows = try Row.fetchAll(
+            self,
+            sql: """
+                SELECT sql || ';', name
+                FROM sqlite_master
+                WHERE sql IS NOT NULL
+                ORDER BY
+                  tbl_name COLLATE NOCASE,
+                  CASE type WHEN 'table' THEN 'a' WHEN 'index' THEN 'aa' ELSE type END,
+                  name COLLATE NOCASE,
+                  sql
+                """
+        )
         for row in sqlRows {
             let name: String = row[1]
             if try ignoresObject(named: name) {
@@ -324,24 +344,24 @@ extension Database {
     }
 
     private func isShadowTable(_ tableName: String) throws -> Bool {
-#if GRDBCUSTOMSQLITE || SQLITE_HAS_CODEC
-        // Maybe SQLCipher is too old: check actual version
-        if Database.sqliteLibVersionNumber >= 3037000 {
-            guard let table = try table(tableName) else {
-                // Not a table
-                return false
+        #if GRDBCUSTOMSQLITE || SQLITE_HAS_CODEC
+            // Maybe SQLCipher is too old: check actual version
+            if Database.sqliteLibVersionNumber >= 3_037_000 {
+                guard let table = try table(tableName) else {
+                    // Not a table
+                    return false
+                }
+                return table.kind == .shadow
             }
-            return table.kind == .shadow
-        }
-#else
-        if #available(iOS 15.4, macOS 12.4, tvOS 15.4, watchOS 8.5, *) { // SQLite 3.37+
-            guard let table = try table(tableName) else {
-                // Not a table
-                return false
+        #else
+            if #available(iOS 15.4, macOS 12.4, tvOS 15.4, watchOS 8.5, *) {  // SQLite 3.37+
+                guard let table = try table(tableName) else {
+                    // Not a table
+                    return false
+                }
+                return table.kind == .shadow
             }
-            return table.kind == .shadow
-        }
-#endif
+        #endif
         // Don't know
         return false
     }

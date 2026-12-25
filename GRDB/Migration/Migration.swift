@@ -74,7 +74,8 @@ struct Migration: Sendable {
             },
             finally: {
                 try db.execute(sql: "PRAGMA foreign_keys = ON")
-            })
+            }
+        )
     }
 
     private func runWithDeferredForeignKeysChecks(_ db: Database, mergedIdentifiers: Set<String>) throws {
@@ -106,7 +107,8 @@ struct Migration: Sendable {
                 // > 12. If foreign keys constraints were originally enabled,
                 // > reenable them now.
                 try db.execute(sql: "PRAGMA foreign_keys = ON")
-            })
+            }
+        )
     }
 
     private func updateAppliedIdentifier(_ db: Database) throws {

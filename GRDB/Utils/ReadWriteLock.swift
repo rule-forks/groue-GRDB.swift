@@ -10,6 +10,12 @@ final class ReadWriteLock<T> {
         _value = value
         queue = DispatchQueue(label: "GRDB.ReadWriteLock", attributes: [.concurrent])
     }
+}
+
+// @unchecked because `_value` is protected by `queue`
+extension ReadWriteLock: @unchecked Sendable where T: Sendable {}
+
+extension ReadWriteLock {
 
     /// Reads the value.
     func read<U>(_ body: (T) throws -> U) rethrows -> U {
@@ -27,6 +33,3 @@ final class ReadWriteLock<T> {
         }
     }
 }
-
-// @unchecked because `_value` is protected by `queue`
-extension ReadWriteLock: @unchecked Sendable where T: Sendable { }

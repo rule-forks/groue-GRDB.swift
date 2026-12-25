@@ -1,8 +1,9 @@
-#if canImport(Combine)
-import Combine
-#endif
 import Dispatch
 import Foundation
+
+#if canImport(Combine)
+    import Combine
+#endif
 
 public struct ValueObservation<Reducer: ValueReducer>: Sendable {
     var events = ValueObservationEvents()
@@ -39,7 +40,8 @@ public struct ValueObservation<Reducer: ValueReducer>: Sendable {
             events: events,
             requiresWriteAccess: requiresWriteAccess,
             trackingMode: trackingMode,
-            makeReducer: { transform(makeReducer()) })
+            makeReducer: { transform(makeReducer()) }
+        )
     }
 }
 
@@ -81,10 +83,12 @@ struct ValueObservationEvents: Refinable {
     var didCancel: (@Sendable () -> Void)?
 }
 
-typealias ValueObservationStart<T> = @Sendable (
-    _ onError: @escaping @Sendable (Error) -> Void,
-    _ onChange: @escaping @Sendable (T) -> Void)
--> AnyDatabaseCancellable
+typealias ValueObservationStart<T> =
+    @Sendable (
+        _ onError: @escaping @Sendable (Error) -> Void,
+        _ onChange: @escaping @Sendable (T) -> Void
+    )
+    -> AnyDatabaseCancellable
 
 extension ValueObservation: Refinable {
 
@@ -123,10 +127,10 @@ extension ValueObservation: Refinable {
         in reader: any DatabaseReader,
         scheduling scheduler: some ValueObservationScheduler,
         onError: @escaping @Sendable (Error) -> Void,
-        onChange: @escaping @Sendable (Reducer.Value) -> Void)
-    -> AnyDatabaseCancellable
-    where Reducer: ValueReducer
-    {
+        onChange: @escaping @Sendable (Reducer.Value) -> Void
+    )
+        -> AnyDatabaseCancellable
+    where Reducer: ValueReducer {
         let observation = self.with {
             $0.events.didFail = concat($0.events.didFail, onError)
         }
@@ -134,7 +138,8 @@ extension ValueObservation: Refinable {
         return reader._add(
             observation: observation,
             scheduling: scheduler,
-            onChange: onChange)
+            onChange: onChange
+        )
     }
 
     /// Starts observing the database and notifies fresh values on the
@@ -183,10 +188,10 @@ extension ValueObservation: Refinable {
         in reader: any DatabaseReader,
         scheduling scheduler: some ValueObservationMainActorScheduler = .mainActor,
         onError: @escaping @MainActor (Error) -> Void,
-        onChange: @escaping @MainActor (Reducer.Value) -> Void)
-    -> AnyDatabaseCancellable
-    where Reducer: ValueReducer
-    {
+        onChange: @escaping @MainActor (Reducer.Value) -> Void
+    )
+        -> AnyDatabaseCancellable
+    where Reducer: ValueReducer {
         let regularScheduler: some ValueObservationScheduler = scheduler
         return start(
             in: reader,
@@ -200,7 +205,8 @@ extension ValueObservation: Refinable {
                 MainActor.assumeIsolated {
                     onChange(value)
                 }
-            })
+            }
+        )
     }
 
     // MARK: - Debugging
@@ -231,8 +237,9 @@ extension ValueObservation: Refinable {
         databaseDidChange: (@Sendable () -> Void)? = nil,
         didReceiveValue: (@Sendable (Reducer.Value) -> Void)? = nil,
         didFail: (@Sendable (Error) -> Void)? = nil,
-        didCancel: (@Sendable () -> Void)? = nil)
-    -> ValueObservation<ValueReducers.Trace<Reducer>>
+        didCancel: (@Sendable () -> Void)? = nil
+    )
+        -> ValueObservation<ValueReducers.Trace<Reducer>>
     {
         self
             .mapReducer { reducer in
@@ -240,10 +247,11 @@ extension ValueObservation: Refinable {
                     base: reducer,
                     // Adding the willFetch handler to the reducer is handy: we
                     // are sure not to miss any fetch.
-                    willFetch: willFetch ?? { },
+                    willFetch: willFetch ?? {},
                     // Adding the didReceiveValue handler to the reducer is necessary:
                     // the type of the value may change with the `map` operator.
-                    didReceiveValue: didReceiveValue ?? { _ in })
+                    didReceiveValue: didReceiveValue ?? { _ in }
+                )
             }
             .with {
                 $0.events.willStart = concat($0.events.willStart, willStart)
@@ -281,8 +289,9 @@ extension ValueObservation: Refinable {
     ///   used to log messages to other destinations.
     public func print(
         _ prefix: String = "",
-        to stream: sending TextOutputStream? = nil)
-    -> ValueObservation<ValueReducers.Trace<Reducer>>
+        to stream: sending TextOutputStream? = nil
+    )
+        -> ValueObservation<ValueReducers.Trace<Reducer>>
     {
         let streamMutex = UnsafeSendableMutex(stream ?? PrintOutputStream())
         let prefix = prefix.isEmpty ? "" : "\(prefix): "
@@ -307,15 +316,15 @@ extension ValueObservation: Refinable {
             },
             didCancel: {
                 streamMutex.withLock { $0.write("\(prefix)cancel") }
-            })
+            }
+        )
     }
 
     // MARK: - Fetching Values
 
     /// Fetches the initial value.
     func fetchInitialValue(_ db: Database) throws -> Reducer.Value
-    where Reducer: ValueReducer
-    {
+    where Reducer: ValueReducer {
         var reducer = makeReducer()
         let fetcher = reducer._makeFetcher()
         let fetchedValue = try fetcher.fetch(db)
@@ -350,10 +359,10 @@ extension ValueObservation {
     public func values(
         in reader: any DatabaseReader,
         scheduling scheduler: some ValueObservationScheduler = .task,
-        bufferingPolicy: AsyncValueObservation<Reducer.Value>.BufferingPolicy = .unbounded)
-    -> AsyncValueObservation<Reducer.Value>
-    where Reducer: ValueReducer
-    {
+        bufferingPolicy: AsyncValueObservation<Reducer.Value>.BufferingPolicy = .unbounded
+    )
+        -> AsyncValueObservation<Reducer.Value>
+    where Reducer: ValueReducer {
         AsyncValueObservation(bufferingPolicy: bufferingPolicy) { onError, onChange in
             self.start(in: reader, scheduling: scheduler, onError: onError, onChange: onChange)
         }
@@ -408,7 +417,8 @@ public struct AsyncValueObservation<Element: Sendable>: AsyncSequence, Sendable 
                         // TODO: I could never see this code running. Is it needed?
                         cancellable?.cancel()
                     }
-                })
+                }
+            )
             continuation.onTermination = { @Sendable [weak cancellable] _ in
                 cancellable?.cancel()
             }
@@ -418,7 +428,8 @@ public struct AsyncValueObservation<Element: Sendable>: AsyncSequence, Sendable 
         if let cancellable {
             return Iterator(
                 iterator: iterator,
-                cancellable: cancellable)
+                cancellable: cancellable
+            )
         } else {
             // GRDB bug: there is no point throwing any error.
             fatalError("Expected AsyncThrowingStream to have started the observation already")
@@ -436,210 +447,223 @@ public struct AsyncValueObservation<Element: Sendable>: AsyncSequence, Sendable 
 }
 
 #if canImport(Combine)
-extension ValueObservation {
-    // MARK: - Publishing Observed Values
-    
-    /// Returns a publisher of observed values.
-    ///
-    /// For example:
-    ///
-    /// ```swift
-    /// let observation = ValueObservation.tracking { db in
-    ///     try Player.fetchAll(db)
-    /// }
-    ///
-    /// let publisher = observation.publisher(in: dbQueue)
-    ///
-    /// let cancellable = publisher.sink { completion in
-    ///     // handle completion
-    /// } receiveValue: { (players: [Player]) in
-    ///     print("Fresh players: \(players)")
-    /// }
-    /// ```
-    ///
-    /// By default, fresh values are dispatched asynchronously on the
-    /// main dispatch queue. You can change this behavior by providing a
-    /// scheduler.
-    ///
-    /// For example, the ``ValueObservationMainActorScheduler/immediate``
-    /// scheduler notifies all values on the main dispatch queue, and
-    /// notifies the first one immediately when the observation starts. The
-    /// `immediate` scheduling requires that the observation starts from the
-    /// main dispatch queue (a fatal error is raised otherwise):
-    ///
-    /// ```swift
-    /// let publisher = observation.publisher(in: dbQueue, scheduling: .immediate)
-    ///
-    /// let cancellable = publisher.sink { completion in
-    ///     // handle completion
-    /// } receiveValue: { (players: [Player]) in
-    ///     print("Fresh players: \(players)")
-    /// }
-    /// // <- here "Fresh players" is already printed.
-    /// ```
-    ///
-    /// - parameter reader: A DatabaseReader.
-    /// - parameter scheduler: A ValueObservationScheduler. By default, fresh
-    ///   values are dispatched asynchronously on the main dispatch queue.
-    /// - returns: A Combine publisher
-    public func publisher(
-        in reader: any DatabaseReader,
-        scheduling scheduler: some ValueObservationScheduler = .async(onQueue: .main))
-    -> DatabasePublishers.Value<Reducer.Value>
-    where Reducer: ValueReducer
-    {
-        DatabasePublishers.Value { (onError, onChange) in
-            self.start(
-                in: reader,
-                scheduling: scheduler,
-                onError: onError,
-                onChange: onChange)
-        }
-    }
-}
+    extension ValueObservation {
+        // MARK: - Publishing Observed Values
 
-extension DatabasePublishers {
-    /// A publisher that publishes the values of a ``ValueObservation``.
-    ///
-    /// You build such a publisher from ``ValueObservation``
-    /// or ``SharedValueObservation``.
-    public struct Value<Output>: Publisher {
-        public typealias Failure = Error
-        private let start: ValueObservationStart<Output>
-        
-        init(start: @escaping ValueObservationStart<Output>) {
-            self.start = start
-        }
-        
-        public func receive<S>(subscriber: S)
-        where S: Subscriber & GRDBSendableMetatype,
-              Failure == S.Failure,
-              Output == S.Input
-        {
-            let subscription = ValueSubscription(
-                start: start,
-                downstream: subscriber)
-            subscriber.receive(subscription: subscription)
+        /// Returns a publisher of observed values.
+        ///
+        /// For example:
+        ///
+        /// ```swift
+        /// let observation = ValueObservation.tracking { db in
+        ///     try Player.fetchAll(db)
+        /// }
+        ///
+        /// let publisher = observation.publisher(in: dbQueue)
+        ///
+        /// let cancellable = publisher.sink { completion in
+        ///     // handle completion
+        /// } receiveValue: { (players: [Player]) in
+        ///     print("Fresh players: \(players)")
+        /// }
+        /// ```
+        ///
+        /// By default, fresh values are dispatched asynchronously on the
+        /// main dispatch queue. You can change this behavior by providing a
+        /// scheduler.
+        ///
+        /// For example, the ``ValueObservationMainActorScheduler/immediate``
+        /// scheduler notifies all values on the main dispatch queue, and
+        /// notifies the first one immediately when the observation starts. The
+        /// `immediate` scheduling requires that the observation starts from the
+        /// main dispatch queue (a fatal error is raised otherwise):
+        ///
+        /// ```swift
+        /// let publisher = observation.publisher(in: dbQueue, scheduling: .immediate)
+        ///
+        /// let cancellable = publisher.sink { completion in
+        ///     // handle completion
+        /// } receiveValue: { (players: [Player]) in
+        ///     print("Fresh players: \(players)")
+        /// }
+        /// // <- here "Fresh players" is already printed.
+        /// ```
+        ///
+        /// - parameter reader: A DatabaseReader.
+        /// - parameter scheduler: A ValueObservationScheduler. By default, fresh
+        ///   values are dispatched asynchronously on the main dispatch queue.
+        /// - returns: A Combine publisher
+        public func publisher(
+            in reader: any DatabaseReader,
+            scheduling scheduler: some ValueObservationScheduler = .async(onQueue: .main)
+        )
+            -> DatabasePublishers.Value<Reducer.Value>
+        where Reducer: ValueReducer {
+            DatabasePublishers.Value { onError, onChange in
+                self.start(
+                    in: reader,
+                    scheduling: scheduler,
+                    onError: onError,
+                    onChange: onChange
+                )
+            }
         }
     }
-    
-    private class ValueSubscription<Downstream>:
-        Subscription, @unchecked Sendable
-    where Downstream: Subscriber & GRDBSendableMetatype,
-          Downstream.Failure == Error
-    {
-        // @unchecked Sendable because `cancellable` and `state` are
-        // protected by `lock`.
-        private struct WaitingForDemand {
-            let downstream: Downstream
-            let start: ValueObservationStart<Downstream.Input>
+
+    extension DatabasePublishers {
+        /// A publisher that publishes the values of a ``ValueObservation``.
+        ///
+        /// You build such a publisher from ``ValueObservation``
+        /// or ``SharedValueObservation``.
+        public struct Value<Output>: Publisher {
+            public typealias Failure = Error
+            private let start: ValueObservationStart<Output>
+
+            init(start: @escaping ValueObservationStart<Output>) {
+                self.start = start
+            }
+
+            public func receive<S>(subscriber: S)
+            where
+                S: Subscriber & GRDBSendableMetatype,
+                Failure == S.Failure,
+                Output == S.Input
+            {
+                let subscription = ValueSubscription(
+                    start: start,
+                    downstream: subscriber
+                )
+                subscriber.receive(subscription: subscription)
+            }
         }
-        
-        private struct Observing {
-            let downstream: Downstream
-            var remainingDemand: Subscribers.Demand
-        }
-        
-        private enum State {
-            /// Waiting for demand, not observing the database.
-            case waitingForDemand(WaitingForDemand)
-            
-            /// Observing the database. Self.observer is not nil.
-            case observing(Observing)
-            
-            /// Completed or cancelled, not observing the database.
-            case finished
-        }
-        
-        // Cancellable is not stored in self.state because we must enter the
-        // .observing state *before* the observation starts, so that the user
-        // can change the state even before the cancellable is known.
-        private var cancellable: AnyDatabaseCancellable?
-        private var state: State
-        private var lock = NSRecursiveLock() // Allow re-entrancy
-        
-        init(
-            start: @escaping ValueObservationStart<Downstream.Input>,
-            downstream: Downstream)
+
+        private class ValueSubscription<Downstream>:
+            Subscription, @unchecked Sendable
+        where
+            Downstream: Subscriber & GRDBSendableMetatype,
+            Downstream.Failure == Error
         {
-            state = .waitingForDemand(WaitingForDemand(
-                downstream: downstream,
-                start: start))
-        }
-        
-        func request(_ demand: Subscribers.Demand) {
-            lock.synchronized {
-                switch state {
-                case let .waitingForDemand(info):
-                    guard demand > 0 else {
-                        return
-                    }
-                    state = .observing(Observing(
-                        downstream: info.downstream,
-                        remainingDemand: demand))
-                    let cancellable = info.start(
-                        { [weak self] error in self?.receiveCompletion(.failure(error)) },
-                        { [weak self] value in self?.receive(value) })
-                    
-                    // State may have been altered (error or cancellation)
+            // @unchecked Sendable because `cancellable` and `state` are
+            // protected by `lock`.
+            private struct WaitingForDemand {
+                let downstream: Downstream
+                let start: ValueObservationStart<Downstream.Input>
+            }
+
+            private struct Observing {
+                let downstream: Downstream
+                var remainingDemand: Subscribers.Demand
+            }
+
+            private enum State {
+                /// Waiting for demand, not observing the database.
+                case waitingForDemand(WaitingForDemand)
+
+                /// Observing the database. Self.observer is not nil.
+                case observing(Observing)
+
+                /// Completed or cancelled, not observing the database.
+                case finished
+            }
+
+            // Cancellable is not stored in self.state because we must enter the
+            // .observing state *before* the observation starts, so that the user
+            // can change the state even before the cancellable is known.
+            private var cancellable: AnyDatabaseCancellable?
+            private var state: State
+            private var lock = NSRecursiveLock()  // Allow re-entrancy
+
+            init(
+                start: @escaping ValueObservationStart<Downstream.Input>,
+                downstream: Downstream
+            ) {
+                state = .waitingForDemand(
+                    WaitingForDemand(
+                        downstream: downstream,
+                        start: start
+                    )
+                )
+            }
+
+            func request(_ demand: Subscribers.Demand) {
+                lock.synchronized {
                     switch state {
-                    case .waitingForDemand:
-                        preconditionFailure()
-                    case .observing:
-                        self.cancellable = cancellable
-                    case .finished:
-                        cancellable.cancel()
-                    }
-                    
-                case var .observing(info):
-                    info.remainingDemand += demand
-                    state = .observing(info)
-                    
-                case .finished:
-                    break
-                }
-            }
-        }
-        
-        func cancel() {
-            lock.synchronized { sideEffect in
-                let cancellable = self.cancellable
-                self.cancellable = nil
-                self.state = .finished
-                sideEffect = {
-                    cancellable?.cancel()
-                }
-            }
-        }
-        
-        private func receive(_ value: Downstream.Input) {
-            lock.synchronized {
-                if case let .observing(info) = state,
-                   info.remainingDemand > .none
-                {
-                    let additionalDemand = info.downstream.receive(value)
-                    if case var .observing(info) = state {
-                        info.remainingDemand += additionalDemand
-                        info.remainingDemand -= 1
+                    case .waitingForDemand(let info):
+                        guard demand > 0 else {
+                            return
+                        }
+                        state = .observing(
+                            Observing(
+                                downstream: info.downstream,
+                                remainingDemand: demand
+                            )
+                        )
+                        let cancellable = info.start(
+                            { [weak self] error in self?.receiveCompletion(.failure(error)) },
+                            { [weak self] value in self?.receive(value) }
+                        )
+
+                        // State may have been altered (error or cancellation)
+                        switch state {
+                        case .waitingForDemand:
+                            preconditionFailure()
+
+                        case .observing:
+                            self.cancellable = cancellable
+
+                        case .finished:
+                            cancellable.cancel()
+                        }
+
+                    case .observing(var info):
+                        info.remainingDemand += demand
                         state = .observing(info)
+
+                    case .finished:
+                        break
                     }
                 }
             }
-        }
-        
-        private func receiveCompletion(_ completion: Subscribers.Completion<Error>) {
-            lock.synchronized { sideEffect in
-                if case let .observing(info) = state {
-                    cancellable = nil
-                    state = .finished
+
+            func cancel() {
+                lock.synchronized { sideEffect in
+                    let cancellable = self.cancellable
+                    self.cancellable = nil
+                    self.state = .finished
                     sideEffect = {
-                        info.downstream.receive(completion: completion)
+                        cancellable?.cancel()
+                    }
+                }
+            }
+
+            private func receive(_ value: Downstream.Input) {
+                lock.synchronized {
+                    if case .observing(let info) = state,
+                        info.remainingDemand > .none
+                    {
+                        let additionalDemand = info.downstream.receive(value)
+                        if case .observing(var info) = state {
+                            info.remainingDemand += additionalDemand
+                            info.remainingDemand -= 1
+                            state = .observing(info)
+                        }
+                    }
+                }
+            }
+
+            private func receiveCompletion(_ completion: Subscribers.Completion<Error>) {
+                lock.synchronized { sideEffect in
+                    if case .observing(let info) = state {
+                        cancellable = nil
+                        state = .finished
+                        sideEffect = {
+                            info.downstream.receive(completion: completion)
+                        }
                     }
                 }
             }
         }
     }
-}
 #endif
 
 extension ValueObservation {
@@ -784,13 +808,14 @@ extension ValueObservation {
     ///
     /// - parameter fetch: The closure that fetches the observed value.
     @preconcurrency public static func trackingConstantRegion<Value>(
-        _ fetch: @escaping @Sendable (Database) throws -> Value)
-    -> Self
-    where Reducer == ValueReducers.Fetch<Value>
-    {
+        _ fetch: @escaping @Sendable (Database) throws -> Value
+    )
+        -> Self
+    where Reducer == ValueReducers.Fetch<Value> {
         .init(
             trackingMode: .constantRegionRecordedFromSelection,
-            makeReducer: { ValueReducers.Fetch(fetch: fetch) })
+            makeReducer: { ValueReducers.Fetch(fetch: fetch) }
+        )
     }
 
     /// Creates a `ValueObservation` that notifies the fetched value whenever
@@ -858,10 +883,10 @@ extension ValueObservation {
     @preconcurrency public static func tracking<Value>(
         region: any DatabaseRegionConvertible,
         _ otherRegions: any DatabaseRegionConvertible...,
-        fetch: @escaping @Sendable (Database) throws -> Value)
-    -> Self
-    where Reducer == ValueReducers.Fetch<Value>
-    {
+        fetch: @escaping @Sendable (Database) throws -> Value
+    )
+        -> Self
+    where Reducer == ValueReducers.Fetch<Value> {
         tracking(regions: [region] + otherRegions, fetch: fetch)
     }
 
@@ -927,13 +952,14 @@ extension ValueObservation {
     /// - parameter fetch: The closure that fetches the observed value.
     @preconcurrency public static func tracking<Value>(
         regions: [any DatabaseRegionConvertible],
-        fetch: @escaping @Sendable (Database) throws -> Value)
-    -> Self
-    where Reducer == ValueReducers.Fetch<Value>
-    {
+        fetch: @escaping @Sendable (Database) throws -> Value
+    )
+        -> Self
+    where Reducer == ValueReducers.Fetch<Value> {
         .init(
             trackingMode: .constantRegion(regions),
-            makeReducer: { ValueReducers.Fetch(fetch: fetch) })
+            makeReducer: { ValueReducers.Fetch(fetch: fetch) }
+        )
     }
 
     /// Creates a `ValueObservation` that notifies the fetched value whenever
@@ -984,12 +1010,13 @@ extension ValueObservation {
     ///
     /// - parameter fetch: The closure that fetches the observed value.
     @preconcurrency public static func tracking<Value>(
-        _ fetch: @escaping @Sendable (Database) throws -> Value)
-    -> Self
-    where Reducer == ValueReducers.Fetch<Value>
-    {
+        _ fetch: @escaping @Sendable (Database) throws -> Value
+    )
+        -> Self
+    where Reducer == ValueReducers.Fetch<Value> {
         .init(
             trackingMode: .nonConstantRegionRecordedFromSelection,
-            makeReducer: { ValueReducers.Fetch(fetch: fetch) })
+            makeReducer: { ValueReducers.Fetch(fetch: fetch) }
+        )
     }
 }

@@ -1,7 +1,8 @@
+import Foundation
+
 #if !canImport(Darwin)
     @preconcurrency import Dispatch
 #endif
-import Foundation
 
 // MARK: - Public
 
@@ -39,11 +40,11 @@ public func databaseQuestionMarks(count: Int) -> String {
 @inline(__always)
 @inlinable
 func GRDBPrecondition(
-    _ condition: @autoclosure() -> Bool,
-    _ message: @autoclosure() -> String = "",
+    _ condition: @autoclosure () -> Bool,
+    _ message: @autoclosure () -> String = "",
     file: StaticString = #file,
-    line: UInt = #line)
-{
+    line: UInt = #line
+) {
     // Custom precondition function which aims at solving
     // <https://bugs.swift.org/browse/SR-905> and
     // <https://github.com/groue/GRDB.swift/issues/37>
@@ -52,8 +53,16 @@ func GRDBPrecondition(
     }
 }
 
-func fatalError<E: Error>(_ error: E) -> Never {
-    try! { throw error }()
+/// The value of an expression that cannot fail; a failure is a programmer error.
+func trappingTry<Value, Failure: Swift.Error>(_ body: () throws(Failure) -> Value) -> Value {
+    switch Result(catching: body) {
+    case .success(let value): return value
+    case .failure(let error): fatalError(error)
+    }
+}
+
+func fatalError<E: Swift.Error>(_ error: E) -> Never {
+    Swift.fatalError("'try!' expression unexpectedly raised an error: \(String(reflecting: error))")
 }
 
 // Workaround Swift inconvenience around factory methods of non-final classes
@@ -128,13 +137,11 @@ func throwingFirstError<T>(execute: () throws -> T, finally: () throws -> Void) 
     if let firstError {
         throw firstError
     }
-    return result!
+    guard let result else { preconditionFailure("a result exists when no error was thrown") }
+    return result
 }
 
 struct PrintOutputStream: TextOutputStream, Sendable {
-    func write(_ string: String) {
-        Swift.print(string)
-    }
 }
 
 /// A Sendable strong reference to an object.
@@ -155,11 +162,13 @@ func concat(
     _ lhs: (@Sendable () -> Void)?
 ) -> (@Sendable () -> Void)? {
     switch (rhs, lhs) {
-    case let (rhs, nil):
+    case (let rhs, nil):
         return rhs
-    case let (nil, lhs):
+
+    case (nil, let lhs):
         return lhs
-    case let (rhs?, lhs?):
+
+    case (let rhs?, let lhs?):
         return {
             rhs()
             lhs()
@@ -173,11 +182,13 @@ func concat<T>(
     _ lhs: (@Sendable (T) -> Void)?
 ) -> (@Sendable (T) -> Void)? {
     switch (rhs, lhs) {
-    case let (rhs, nil):
+    case (let rhs, nil):
         return rhs
-    case let (nil, lhs):
+
+    case (nil, let lhs):
         return lhs
-    case let (rhs?, lhs?):
+
+    case (let rhs?, let lhs?):
         return {
             rhs($0)
             lhs($0)
@@ -188,8 +199,9 @@ func concat<T>(
 extension NSLocking {
     func synchronized<T>(
         _ message: @autoclosure () -> String = #function,
-        _ block: () throws -> T)
-    rethrows -> T
+        _ block: () throws -> T
+    )
+        rethrows -> T
     {
         lock()
         defer { unlock() }
@@ -214,8 +226,8 @@ extension NSLocking {
     /// deadlocks, when the side effect triggers a reentrant call.
     func synchronized(
         _ message: @autoclosure () -> String = #function,
-        _ block: (inout (() -> Void)?) -> Void)
-    {
+        _ block: (inout (() -> Void)?) -> Void
+    ) {
         var sideEffect: (() -> Void)?
         synchronized(message()) { block(&sideEffect) }
         sideEffect?()
@@ -225,3 +237,9 @@ extension NSLocking {
 #if !canImport(ObjectiveC)
     @inlinable func autoreleasepool<Result>(invoking body: () throws -> Result) rethrows -> Result { try body() }
 #endif
+
+extension PrintOutputStream {
+    func write(_ string: String) {
+        Swift.print(string)
+    }
+}

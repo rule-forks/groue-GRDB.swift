@@ -10,7 +10,7 @@ import GRDB
 
 // Create the database
 
-let dbQueue = try DatabaseQueue()   // Memory database
+let dbQueue = try DatabaseQueue()  // Memory database
 var migrator = DatabaseMigrator()
 migrator.registerMigration("createPerson") { db in
     try db.create(table: "person") { t in
@@ -25,11 +25,11 @@ migrator.registerMigration("createPet") { db in
         t.belongsTo("owner", inTable: "person", onDelete: .cascade)
     }
 }
-try! migrator.migrate(dbQueue)
+try migrator.migrate(dbQueue)
 
 //
 
-class TableChangeObserver : NSObject, TransactionObserver {
+class TableChangeObserver: NSObject, TransactionObserver {
     private var changedTableNames: Set<String> = []
 
     func observes(eventsOfKind eventKind: DatabaseEventKind) -> Bool { true }

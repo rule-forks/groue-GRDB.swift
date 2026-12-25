@@ -65,12 +65,6 @@ public struct AsyncValueObservationScheduler: ValueObservationScheduler {
     public init(queue: DispatchQueue) {
         self.queue = queue
     }
-
-    public func immediateInitialValue() -> Bool { false }
-
-    public func schedule(_ action: @escaping @Sendable () -> Void) {
-        queue.async(execute: action)
-    }
 }
 
 extension ValueObservationScheduler where Self == AsyncValueObservationScheduler {
@@ -107,18 +101,7 @@ extension ValueObservationScheduler where Self == AsyncValueObservationScheduler
 /// first value is immediately notified when the `ValueObservation`
 /// is started.
 public struct ImmediateValueObservationScheduler: ValueObservationMainActorScheduler {
-    public init() { }
-    
-    public func immediateInitialValue() -> Bool {
-        GRDBPrecondition(
-            Thread.isMainThread,
-            "ValueObservation must be started from the main thread.")
-        return true
-    }
-
-    public func scheduleOnMainActor(_ action: @escaping @MainActor () -> Void) {
-        DispatchQueue.main.async(execute: action)
-    }
+    public init() {}
 }
 
 extension ValueObservationScheduler where Self == ImmediateValueObservationScheduler {
@@ -183,7 +166,6 @@ extension ValueObservationMainActorScheduler where Self == ImmediateValueObserva
 
 /// A scheduler that notifies all values on the cooperative thread pool.
 public final class TaskValueObservationScheduler: ValueObservationScheduler {
-    typealias Action = @Sendable () -> Void
     let continuation: AsyncStream<Action>.Continuation
     let task: Task<Void, Never>
 
@@ -200,14 +182,6 @@ public final class TaskValueObservationScheduler: ValueObservationScheduler {
 
     deinit {
         task.cancel()
-    }
-
-    public func immediateInitialValue() -> Bool {
-        false
-    }
-
-    public func schedule(_ action: @escaping @Sendable () -> Void) {
-        continuation.yield(action)
     }
 }
 
@@ -228,8 +202,32 @@ extension ValueObservationScheduler where Self == TaskValueObservationScheduler 
 
 /// A scheduler that notifies all values on the cooperative thread pool.
 public final class DelayedMainActorValueObservationScheduler: ValueObservationMainActorScheduler {
+}
+
+extension ValueObservationScheduler where Self == DelayedMainActorValueObservationScheduler {
+    /// A scheduler that notifies all values on the main actor.
+    public static var mainActor: DelayedMainActorValueObservationScheduler {
+        DelayedMainActorValueObservationScheduler()
+    }
+}
+
+extension AsyncValueObservationScheduler {
+
+    public func immediateInitialValue() -> Bool { false }
+
+    public func schedule(_ action: @escaping @Sendable () -> Void) {
+        queue.async(execute: action)
+    }
+}
+
+extension ImmediateValueObservationScheduler {
+
     public func immediateInitialValue() -> Bool {
-        false
+        GRDBPrecondition(
+            Thread.isMainThread,
+            "ValueObservation must be started from the main thread."
+        )
+        return true
     }
 
     public func scheduleOnMainActor(_ action: @escaping @MainActor () -> Void) {
@@ -237,9 +235,24 @@ public final class DelayedMainActorValueObservationScheduler: ValueObservationMa
     }
 }
 
-extension ValueObservationScheduler where Self == DelayedMainActorValueObservationScheduler {
-    /// A scheduler that notifies all values on the main actor.
-    public static var mainActor: DelayedMainActorValueObservationScheduler {
-        DelayedMainActorValueObservationScheduler()
+extension TaskValueObservationScheduler {
+    typealias Action = @Sendable () -> Void
+
+    public func immediateInitialValue() -> Bool {
+        false
+    }
+
+    public func schedule(_ action: @escaping @Sendable () -> Void) {
+        continuation.yield(action)
+    }
+}
+
+extension DelayedMainActorValueObservationScheduler {
+    public func immediateInitialValue() -> Bool {
+        false
+    }
+
+    public func scheduleOnMainActor(_ action: @escaping @MainActor () -> Void) {
+        DispatchQueue.main.async(execute: action)
     }
 }

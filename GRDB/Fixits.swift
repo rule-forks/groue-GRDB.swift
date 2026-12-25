@@ -10,7 +10,7 @@ extension Configuration {
 }
 
 @available(*, unavailable, message: "DatabaseFuture has been removed.")
-public class DatabaseFuture<Value> { }
+public class DatabaseFuture<Value> {}
 
 extension DatabasePool {
     @available(*, unavailable, message: "concurrentRead has been removed. Use `asyncConcurrentRead` instead.")

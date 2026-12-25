@@ -8,6 +8,9 @@ struct CaseInsensitiveIdentifier: Hashable {
         self.lowercased = rawValue.lowercased()
         self.rawValue = rawValue
     }
+}
+
+extension CaseInsensitiveIdentifier {
 
     static func == (lhs: CaseInsensitiveIdentifier, rhs: CaseInsensitiveIdentifier) -> Bool {
         lhs.lowercased == rhs.lowercased

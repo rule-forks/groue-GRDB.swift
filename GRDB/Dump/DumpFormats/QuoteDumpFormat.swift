@@ -1,13 +1,13 @@
 // Import C SQLite functions
-#if GRDBCIPHER // CocoaPods (SQLCipher subspec)
-import SQLCipher
-#elseif GRDBFRAMEWORK // GRDB.xcodeproj or CocoaPods (standard subspec)
-import SQLite3
-#elseif GRDBCUSTOMSQLITE // GRDBCustom Framework
+#if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
+    import SQLCipher
+#elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
+    import SQLite3
+#elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
 #elseif SQLCipher
-import SQLCipher
-#else // Default SPM trait must be the default. It impossible to detect from Xcode.
-import GRDBSQLite
+    import SQLCipher
+#else  // Default SPM trait must be the default. It impossible to detect from Xcode.
+    import GRDBSQLite
 #endif
 
 /// A format that prints one line per database row, formatting values
@@ -39,8 +39,8 @@ public struct QuoteDumpFormat: Sendable {
     ///   - separator: The separator between values.
     public init(
         header: Bool = false,
-        separator: String = ",")
-    {
+        separator: String = ","
+    ) {
         self.header = header
         self.separator = separator
     }
@@ -50,14 +50,16 @@ extension QuoteDumpFormat: DumpFormat {
     public mutating func writeRow(
         _ db: Database,
         statement: Statement,
-        to stream: inout DumpStream)
-    {
+        to stream: inout DumpStream
+    ) {
         if firstRow {
             firstRow = false
             if header {
-                stream.writeln(statement.columnNames
-                    .map { try! $0.sqlExpression.quotedSQL(db) }
-                    .joined(separator: separator))
+                stream.writeln(
+                    statement.columnNames
+                        .map { $0.sqlExpression.trappingQuotedSQL(db) }
+                        .joined(separator: separator)
+                )
             }
         }
 
@@ -75,7 +77,7 @@ extension QuoteDumpFormat: DumpFormat {
             }
 
             let dbValue = DatabaseValue(sqliteStatement: sqliteStatement, index: index)
-            try! stream.write(dbValue.sqlExpression.quotedSQL(db))
+            stream.write(dbValue.sqlExpression.trappingQuotedSQL(db))
         }
 
         stream.write("\n")
@@ -84,8 +86,8 @@ extension QuoteDumpFormat: DumpFormat {
     public mutating func finalize(
         _ db: Database,
         statement: Statement,
-        to stream: inout DumpStream)
-    {
+        to stream: inout DumpStream
+    ) {
         firstRow = true
     }
 }
@@ -109,5 +111,12 @@ extension DumpFormat where Self == QuoteDumpFormat {
     ///   - separator: The separator between values.
     public static func quote(header: Bool = false, separator: String = ",") -> Self {
         QuoteDumpFormat(header: header, separator: separator)
+    }
+}
+
+extension SQLExpression {
+    /// The quoted SQL of a literal value, which the database can always quote.
+    func trappingQuotedSQL(_ db: Database) -> String {
+        trappingTry { try quotedSQL(db) }
     }
 }

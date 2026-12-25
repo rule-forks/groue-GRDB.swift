@@ -13,8 +13,11 @@ extension AppDatabase {
             // Create the "Application Support/Database" directory if needed
             let fileManager = FileManager.default
             let appSupportURL = try fileManager.url(
-                for: .applicationSupportDirectory, in: .userDomainMask,
-                appropriateFor: nil, create: true)
+                for: .applicationSupportDirectory,
+                in: .userDomainMask,
+                appropriateFor: nil,
+                create: true
+            )
             let directoryURL = appSupportURL.appendingPathComponent("Database", isDirectory: true)
             try fileManager.createDirectory(at: directoryURL, withIntermediateDirectories: true)
 
@@ -48,14 +51,21 @@ extension AppDatabase {
     static func empty() -> AppDatabase {
         // Connect to an in-memory database
         // See https://swiftpackageindex.com/groue/GRDB.swift/documentation/grdb/databaseconnections
-        let dbQueue = try! DatabaseQueue(configuration: AppDatabase.makeConfiguration())
-        return try! AppDatabase(dbQueue)
+        let result = Result {
+            try AppDatabase(DatabaseQueue(configuration: AppDatabase.makeConfiguration()))
+        }
+        switch result {
+        case .success(let appDatabase): return appDatabase
+        case .failure(let error): fatalError("Unresolved error \(error)")
+        }
     }
 
     /// Creates a database full of random players for SwiftUI previews
     static func random() -> AppDatabase {
         let appDatabase = empty()
-        try! appDatabase.createRandomPlayersIfEmpty()
+        if case .failure(let error) = Result(catching: { try appDatabase.createRandomPlayersIfEmpty() }) {
+            fatalError("Unresolved error \(error)")
+        }
         return appDatabase
     }
 }

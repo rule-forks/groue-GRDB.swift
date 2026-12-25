@@ -88,21 +88,24 @@ extension ValueReducers {
             self.base = base
             self.predicate = predicate
         }
+    }
+}
 
-        public func _makeFetcher() -> Base.Fetcher {
-            base._makeFetcher()
-        }
+extension ValueReducers.RemoveDuplicates {
 
-        public mutating func _value(_ fetched: Base.Fetcher.Value) throws -> Base.Value? {
-            guard let value = try base._value(fetched) else {
-                return nil
-            }
-            if let previousValue, predicate(previousValue, value) {
-                // Don't notify consecutive identical values
-                return nil
-            }
-            self.previousValue = value
-            return value
+    public func _makeFetcher() -> Base.Fetcher {
+        base._makeFetcher()
+    }
+
+    public mutating func _value(_ fetched: Base.Fetcher.Value) throws -> Base.Value? {
+        guard let value = try base._value(fetched) else {
+            return nil
         }
+        if let previousValue, predicate(previousValue, value) {
+            // Don't notify consecutive identical values
+            return nil
+        }
+        self.previousValue = value
+        return value
     }
 }

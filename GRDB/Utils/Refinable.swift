@@ -15,7 +15,7 @@
 ///     let newPlayer = player.with {
 ///         $0.score = 100
 ///     }
-protocol Refinable { }
+protocol Refinable {}
 
 extension Refinable {
     /// Returns self modified with the *update* function.

@@ -1,16 +1,16 @@
-// Import C SQLite functions
-#if GRDBCIPHER // CocoaPods (SQLCipher subspec)
-import SQLCipher
-#elseif GRDBFRAMEWORK // GRDB.xcodeproj or CocoaPods (standard subspec)
-import SQLite3
-#elseif GRDBCUSTOMSQLITE // GRDBCustom Framework
-#elseif SQLCipher
-import SQLCipher
-#else // Default SPM trait must be the default. It impossible to detect from Xcode.
-import GRDBSQLite
-#endif
-
 import Foundation
+
+// Import C SQLite functions
+#if GRDBCIPHER  // CocoaPods (SQLCipher subspec)
+    import SQLCipher
+#elseif GRDBFRAMEWORK  // GRDB.xcodeproj or CocoaPods (standard subspec)
+    import SQLite3
+#elseif GRDBCUSTOMSQLITE  // GRDBCustom Framework
+#elseif SQLCipher
+    import SQLCipher
+#else  // Default SPM trait must be the default. It impossible to detect from Xcode.
+    import GRDBSQLite
+#endif
 
 /// A format that prints one line per database row, suitable
 /// for debugging.
@@ -52,8 +52,8 @@ public struct DebugDumpFormat: Sendable {
     public init(
         header: Bool = false,
         separator: String = "|",
-        nullValue: String = "")
-    {
+        nullValue: String = ""
+    ) {
         self.header = header
         self.separator = separator
         self.nullValue = nullValue
@@ -64,8 +64,8 @@ extension DebugDumpFormat: DumpFormat {
     public mutating func writeRow(
         _ db: Database,
         statement: Statement,
-        to stream: inout DumpStream)
-    {
+        to stream: inout DumpStream
+    ) {
         if firstRow {
             firstRow = false
             if header {
@@ -94,8 +94,8 @@ extension DebugDumpFormat: DumpFormat {
     public mutating func finalize(
         _ db: Database,
         statement: Statement,
-        to stream: inout DumpStream)
-    {
+        to stream: inout DumpStream
+    ) {
         firstRow = true
     }
 
@@ -118,7 +118,7 @@ extension DebugDumpFormat: DumpFormat {
                 let uuid = UUID(uuid: blob.assumingMemoryBound(to: uuid_t.self).pointee)
                 return uuid.uuidString
             } else {
-                return try! data.sqlExpression.quotedSQL(db)
+                return data.sqlExpression.trappingQuotedSQL(db)
             }
 
         case SQLITE_TEXT:
@@ -157,8 +157,9 @@ extension DumpFormat where Self == DebugDumpFormat {
     public static func debug(
         header: Bool = false,
         separator: String = "|",
-        nullValue: String = "")
-    -> Self
+        nullValue: String = ""
+    )
+        -> Self
     {
         DebugDumpFormat(header: header, separator: separator, nullValue: nullValue)
     }

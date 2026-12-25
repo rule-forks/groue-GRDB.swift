@@ -24,8 +24,9 @@ extension Player {
         "Ophelie", "Oleg", "Pascal", "Patricia", "Quentin", "Quinn", "Raoul",
         "Rachel", "Stephan", "Susie", "Tristan", "Tatiana", "Ursule", "Urbain",
         "Victor", "Violette", "Wilfried", "Wilhelmina", "Yvon", "Yann",
-        "Zazie", "Zoé"]
-    
+        "Zazie", "Zoé",
+    ]
+
     /// Creates a new player with empty name and zero score
     static func new() -> Player {
         Player(id: nil, name: "", score: 0)
@@ -38,7 +39,8 @@ extension Player {
 
     /// Returns a random name
     static func randomName() -> String {
-        names.randomElement()!
+        guard let name = names.randomElement() else { preconditionFailure("names is not empty") }
+        return name
     }
 
     /// Returns a random score

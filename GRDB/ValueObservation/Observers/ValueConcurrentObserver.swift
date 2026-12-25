@@ -19,8 +19,9 @@ import Foundation
 ///
 /// **Notify** is calling user callbacks, in case of database change or error.
 final class ValueConcurrentObserver<Reducer, Scheduler>: @unchecked Sendable
-where Reducer: ValueReducer,
-      Scheduler: ValueObservationScheduler
+where
+    Reducer: ValueReducer,
+    Scheduler: ValueObservationScheduler
 {
     // MARK: - Configuration
     //
@@ -164,8 +165,8 @@ where Reducer: ValueReducer,
         trackingMode: ValueObservationTrackingMode,
         reducer: Reducer,
         events: ValueObservationEvents,
-        onChange: @escaping @Sendable (Reducer.Value) -> Void)
-    {
+        onChange: @escaping @Sendable (Reducer.Value) -> Void
+    ) {
         // Configuration
         self.scheduler = scheduler
         self.trackingMode = trackingMode
@@ -175,14 +176,17 @@ where Reducer: ValueReducer,
             dbPool: dbPool,
             // ValueReducer semantics guarantees that the fetcher
             // is independent from the reducer state
-            fetcher: reducer._makeFetcher())
+            fetcher: reducer._makeFetcher()
+        )
         self.notificationCallbacks = NotificationCallbacks(events: events, onChange: onChange)
         self.reducer = reducer
         self.reduceQueue = DispatchQueue(
             label: dbPool.configuration.identifier(
                 defaultLabel: "GRDB",
-                purpose: "ValueObservation"),
-            qos: dbPool.configuration.readQoS)
+                purpose: "ValueObservation"
+            ),
+            qos: dbPool.configuration.readQoS
+        )
     }
 }
 
@@ -255,7 +259,9 @@ extension ValueConcurrentObserver {
                 notificationCallbacks.events.didFail?(error)
 
                 // Early return!
-                return AnyDatabaseCancellable { /* nothing to cancel */ }
+                return AnyDatabaseCancellable {
+                    // nothing to cancel
+                }
             }
         } else {
             // Start the observation in an asynchronous way
@@ -277,270 +283,284 @@ extension ValueConcurrentObserver {
 }
 
 #if SQLITE_ENABLE_SNAPSHOT && !SQLITE_DISABLE_SNAPSHOT
-extension ValueConcurrentObserver {
-    /// Synchronously starts the observation, and returns the initial value.
-    ///
-    /// Unlike `asyncStart()`, this method does not notify the initial value or error.
-    private func syncStart(from databaseAccess: DatabaseAccess) throws -> Reducer.Value {
-        // Start from a read access. The whole point of using a DatabasePool
-        // for observing the database is to be able to fetch the initial value
-        // without having to wait for a possible long-running write
-        // transaction to complete.
-        //
-        // We perform the initial read from a long-lived WAL snapshot
-        // transaction, because it is a handy way to keep a read transaction
-        // open until we grab a write access, and compare the database versions.
-        let initialFetchTransaction: WALSnapshotTransaction
-        do {
-            initialFetchTransaction = try databaseAccess.dbPool.walSnapshotTransaction()
-        } catch DatabaseError.SQLITE_ERROR {
-            // We can't create a WAL snapshot. The WAL file is probably
-            // missing, or is truncated. Let's degrade the observation
-            // by not using any snapshot.
-            // For more information, see <https://github.com/groue/GRDB.swift/issues/1383>
-            return try syncStartWithoutWALSnapshot(from: databaseAccess)
-        }
-        
-        let fetchedValue: Reducer.Fetcher.Value
-        let initialRegion: DatabaseRegion
-        (fetchedValue, initialRegion) = try initialFetchTransaction.read { db in
-            switch trackingMode {
-            case let .constantRegion(regions):
-                let fetchedValue = try databaseAccess.fetch(db)
-                let region = try DatabaseRegion.union(regions)(db)
-                let initialRegion = try region.observableRegion(db)
-                return (fetchedValue, initialRegion)
-                
-            case .constantRegionRecordedFromSelection,
-                    .nonConstantRegionRecordedFromSelection:
-                let (fetchedValue, initialRegion) = try databaseAccess.fetchRecordingObservedRegion(db)
-                return (fetchedValue, initialRegion)
-            }
-        }
-        
-        // Reduce
-        let initialValue = try reduceQueue.sync {
-            guard let initialValue = try reducer._value(fetchedValue) else {
-                fatalError("Broken contract: reducer has no initial value")
-            }
-            return initialValue
-        }
-        
-        // Start observation
-        asyncStartObservation(
-            from: databaseAccess,
-            initialFetchTransaction: initialFetchTransaction,
-            initialRegion: initialRegion)
-        
-        return initialValue
-    }
-    
-    /// Asynchronously starts the observation
-    ///
-    /// Unlike `syncStart()`, this method does notify the initial value or error.
-    private func asyncStart(from databaseAccess: DatabaseAccess) {
-        // Start from a read access. The whole point of using a DatabasePool
-        // for observing the database is to be able to fetch the initial value
-        // without having to wait for a possible long-running write
-        // transaction to complete.
-        //
-        // We perform the initial read from a long-lived WAL snapshot
-        // transaction, because it is a handy way to keep a read transaction
-        // open until we grab a write access, and compare the database versions.
-        databaseAccess.dbPool.asyncWALSnapshotTransaction { result in
-            let (isNotifying, databaseAccess) = self.lock.synchronized {
-                (self.notificationCallbacks != nil, self.databaseAccess)
-            }
-            guard isNotifying, let databaseAccess else { return /* Cancelled */ }
-            
+    extension ValueConcurrentObserver {
+        /// Synchronously starts the observation, and returns the initial value.
+        ///
+        /// Unlike `asyncStart()`, this method does not notify the initial value or error.
+        private func syncStart(from databaseAccess: DatabaseAccess) throws -> Reducer.Value {
+            // Start from a read access. The whole point of using a DatabasePool
+            // for observing the database is to be able to fetch the initial value
+            // without having to wait for a possible long-running write
+            // transaction to complete.
+            //
+            // We perform the initial read from a long-lived WAL snapshot
+            // transaction, because it is a handy way to keep a read transaction
+            // open until we grab a write access, and compare the database versions.
+            let initialFetchTransaction: WALSnapshotTransaction
             do {
-                let initialFetchTransaction = try result.get()
-                // Second async jump because that's how
-                // `DatabasePool.asyncWALSnapshotTransaction` has to be used.
-                initialFetchTransaction.asyncRead { dbResult in
-                    do {
-                        // Assume this value can safely be sent to the reduce queue.
-                        nonisolated(unsafe) let fetchedValue: Reducer.Fetcher.Value
-                        let initialRegion: DatabaseRegion
-                        let db = try dbResult.get()
-                        
-                        switch self.trackingMode {
-                        case let .constantRegion(regions):
-                            fetchedValue = try databaseAccess.fetch(db)
-                            let region = try DatabaseRegion.union(regions)(db)
-                            initialRegion = try region.observableRegion(db)
-                            
-                        case .constantRegionRecordedFromSelection,
-                                .nonConstantRegionRecordedFromSelection:
-                            (fetchedValue, initialRegion) = try databaseAccess.fetchRecordingObservedRegion(db)
-                        }
-                        
-                        // Reduce
-                        //
-                        // Reducing is performed asynchronously, so that we do not lock
-                        // a database dispatch queue longer than necessary.
-                        self.reduceQueue.async {
-                            let isNotifying = self.lock.synchronized { self.notificationCallbacks != nil }
-                            guard isNotifying else { return /* Cancelled */ }
-                            
-                            do {
-                                guard let initialValue = try self.reducer._value(fetchedValue) else {
-                                    fatalError("Broken contract: reducer has no initial value")
-                                }
-                                
-                                // Notify
-                                self.scheduler.schedule {
-                                    let onChange = self.lock.synchronized { self.notificationCallbacks?.onChange }
-                                    guard let onChange else { return /* Cancelled */ }
-                                    onChange(initialValue)
-                                }
-                            } catch {
-                                self.notifyError(error)
-                            }
-                        }
-                        
-                        // Start observation
-                        self.asyncStartObservation(
-                            from: databaseAccess,
-                            initialFetchTransaction: initialFetchTransaction,
-                            initialRegion: initialRegion)
-                    } catch {
-                        self.notifyError(error)
-                    }
-                }
+                initialFetchTransaction = try databaseAccess.dbPool.walSnapshotTransaction()
             } catch DatabaseError.SQLITE_ERROR {
                 // We can't create a WAL snapshot. The WAL file is probably
                 // missing, or is truncated. Let's degrade the observation
                 // by not using any snapshot.
                 // For more information, see <https://github.com/groue/GRDB.swift/issues/1383>
-                self.asyncStartWithoutWALSnapshot(from: databaseAccess)
-            } catch {
-                self.notifyError(error)
+                return try syncStartWithoutWALSnapshot(from: databaseAccess)
             }
+
+            let fetchedValue: Reducer.Fetcher.Value
+            let initialRegion: DatabaseRegion
+            (fetchedValue, initialRegion) = try initialFetchTransaction.read { db in
+                switch trackingMode {
+                case .constantRegion(let regions):
+                    let fetchedValue = try databaseAccess.fetch(db)
+                    let region = try DatabaseRegion.union(regions)(db)
+                    let initialRegion = try region.observableRegion(db)
+                    return (fetchedValue, initialRegion)
+
+                case .constantRegionRecordedFromSelection,
+                    .nonConstantRegionRecordedFromSelection:
+                    let (fetchedValue, initialRegion) = try databaseAccess.fetchRecordingObservedRegion(db)
+                    return (fetchedValue, initialRegion)
+                }
+            }
+
+            // Reduce
+            let initialValue = try reduceQueue.sync {
+                guard let initialValue = try reducer._value(fetchedValue) else {
+                    fatalError("Broken contract: reducer has no initial value")
+                }
+                return initialValue
+            }
+
+            // Start observation
+            asyncStartObservation(
+                from: databaseAccess,
+                initialFetchTransaction: initialFetchTransaction,
+                initialRegion: initialRegion
+            )
+
+            return initialValue
         }
-    }
-    
-    private func asyncStartObservation(
-        from databaseAccess: DatabaseAccess,
-        initialFetchTransaction: WALSnapshotTransaction,
-        initialRegion: DatabaseRegion)
-    {
-        // We'll start the observation when we can access the writer
-        // connection. Until then, maybe the database has been modified
-        // since the initial fetch: we'll then need to notify a fresh value.
-        //
-        // To know if the database has been modified between the initial
-        // fetch and the writer access, we'll compare WAL snapshots.
-        //
-        // WAL snapshots can only be compared if the database is not
-        // checkpointed. That's why we'll keep `initialFetchTransaction`
-        // alive until the comparison is done.
-        //
-        // However, we want to close `initialFetchTransaction` as soon as
-        // possible, so that the reader connection it holds becomes
-        // available for other reads.
-        
-        databaseAccess.dbPool.asyncWriteWithoutTransaction { writerDB in
-            let events = self.lock.synchronized { self.notificationCallbacks?.events }
-            guard let events else { return /* Cancelled */ }
-            
-            do {
-                var observedRegion = initialRegion
-                
-                try writerDB.isolated(readOnly: true) {
-                    // Was the database modified since the initial fetch?
-                    let isModified: Bool
-                    if let currentWALSnapshot = try? WALSnapshot(writerDB) {
-                        let ordering = initialFetchTransaction.walSnapshot.compare(currentWALSnapshot)
-                        // We expect `ordering <= 0`, since the current
-                        // snapshot is captured after the snapshot of the
-                        // initial fetch. The current one is supposed to be
-                        // identical (no change), or newer (database was
-                        // changed since initial fetch). Yet SQLite has
-                        // a quirk, as revealed by <https://github.com/groue/GRDB.swift/issues/1883>
-                        // That's why we just check for a difference, and do
-                        // not `assert(ordering <= 0)`.
-                        isModified = ordering != 0
-                    } else {
-                        // Can't compare: assume the database was modified.
-                        isModified = true
-                    }
-                    
-                    // Comparison done: close the WAL snapshot transaction
-                    // and release its reader connection.
-                    initialFetchTransaction.close()
-                    
-                    if isModified {
-                        events.databaseDidChange?()
-                        
-                        // Fetch
-                        // Assume this value can safely be sent to the reduce queue.
-                        nonisolated(unsafe) let fetchedValue: Reducer.Fetcher.Value
-                        
-                        switch self.trackingMode {
-                        case .constantRegion:
-                            fetchedValue = try databaseAccess.fetch(writerDB)
-                            events.willTrackRegion?(initialRegion)
-                            self.startObservation(writerDB, observedRegion: initialRegion)
-                            
-                        case .constantRegionRecordedFromSelection,
+
+        /// Asynchronously starts the observation
+        ///
+        /// Unlike `syncStart()`, this method does notify the initial value or error.
+        private func asyncStart(from databaseAccess: DatabaseAccess) {
+            // Start from a read access. The whole point of using a DatabasePool
+            // for observing the database is to be able to fetch the initial value
+            // without having to wait for a possible long-running write
+            // transaction to complete.
+            //
+            // We perform the initial read from a long-lived WAL snapshot
+            // transaction, because it is a handy way to keep a read transaction
+            // open until we grab a write access, and compare the database versions.
+            databaseAccess.dbPool.asyncWALSnapshotTransaction { result in
+                let (isNotifying, databaseAccess) = self.lock.synchronized {
+                    (self.notificationCallbacks != nil, self.databaseAccess)
+                }
+                guard isNotifying, let databaseAccess else {
+                    return  // Cancelled
+                }
+
+                do {
+                    let initialFetchTransaction = try result.get()
+                    // Second async jump because that's how
+                    // `DatabasePool.asyncWALSnapshotTransaction` has to be used.
+                    initialFetchTransaction.asyncRead { dbResult in
+                        do {
+                            // Assume this value can safely be sent to the reduce queue.
+                            nonisolated(unsafe) let fetchedValue: Reducer.Fetcher.Value
+                            let initialRegion: DatabaseRegion
+                            let db = try dbResult.get()
+
+                            switch self.trackingMode {
+                            case .constantRegion(let regions):
+                                fetchedValue = try databaseAccess.fetch(db)
+                                let region = try DatabaseRegion.union(regions)(db)
+                                initialRegion = try region.observableRegion(db)
+
+                            case .constantRegionRecordedFromSelection,
                                 .nonConstantRegionRecordedFromSelection:
-                            (fetchedValue, observedRegion) = try databaseAccess.fetchRecordingObservedRegion(writerDB)
-                            events.willTrackRegion?(observedRegion)
-                            self.startObservation(writerDB, observedRegion: observedRegion)
-                        }
-                        
-                        // Reduce
-                        //
-                        // Reducing is performed asynchronously, so that we do not lock
-                        // the writer dispatch queue longer than necessary.
-                        //
-                        // Important: reduceQueue.async guarantees the same ordering
-                        // between transactions and notifications!
-                        self.reduceQueue.async {
-                            let isNotifying = self.lock.synchronized { self.notificationCallbacks != nil }
-                            guard isNotifying else { return /* Cancelled */ }
-                            
-                            do {
-                                let value = try self.reducer._value(fetchedValue)
-                                
-                                // Notify
-                                if let value {
+                                (fetchedValue, initialRegion) = try databaseAccess.fetchRecordingObservedRegion(db)
+                            }
+
+                            // Reduce
+                            //
+                            // Reducing is performed asynchronously, so that we do not lock
+                            // a database dispatch queue longer than necessary.
+                            self.reduceQueue.async {
+                                let isNotifying = self.lock.synchronized { self.notificationCallbacks != nil }
+                                guard isNotifying else {
+                                    return  // Cancelled
+                                }
+
+                                do {
+                                    guard let initialValue = try self.reducer._value(fetchedValue) else {
+                                        fatalError("Broken contract: reducer has no initial value")
+                                    }
+
+                                    // Notify
                                     self.scheduler.schedule {
                                         let onChange = self.lock.synchronized { self.notificationCallbacks?.onChange }
-                                        guard let onChange else { return /* Cancelled */ }
-                                        onChange(value)
+                                        guard let onChange else {
+                                            return  // Cancelled
+                                        }
+                                        onChange(initialValue)
                                     }
+                                } catch {
+                                    self.notifyError(error)
                                 }
-                            } catch {
-                                let dbPool = self.lock.synchronized { self.databaseAccess?.dbPool }
-                                dbPool?.asyncWriteWithoutTransaction { writerDB in
-                                    self.stopDatabaseObservation(writerDB)
-                                }
-                                self.notifyError(error)
                             }
+
+                            // Start observation
+                            self.asyncStartObservation(
+                                from: databaseAccess,
+                                initialFetchTransaction: initialFetchTransaction,
+                                initialRegion: initialRegion
+                            )
+                        } catch {
+                            self.notifyError(error)
                         }
-                    } else {
-                        events.willTrackRegion?(initialRegion)
-                        self.startObservation(writerDB, observedRegion: initialRegion)
                     }
+                } catch DatabaseError.SQLITE_ERROR {
+                    // We can't create a WAL snapshot. The WAL file is probably
+                    // missing, or is truncated. Let's degrade the observation
+                    // by not using any snapshot.
+                    // For more information, see <https://github.com/groue/GRDB.swift/issues/1383>
+                    self.asyncStartWithoutWALSnapshot(from: databaseAccess)
+                } catch {
+                    self.notifyError(error)
                 }
-            } catch {
-                self.notifyError(error)
+            }
+        }
+
+        private func asyncStartObservation(
+            from databaseAccess: DatabaseAccess,
+            initialFetchTransaction: WALSnapshotTransaction,
+            initialRegion: DatabaseRegion
+        ) {
+            // We'll start the observation when we can access the writer
+            // connection. Until then, maybe the database has been modified
+            // since the initial fetch: we'll then need to notify a fresh value.
+            //
+            // To know if the database has been modified between the initial
+            // fetch and the writer access, we'll compare WAL snapshots.
+            //
+            // WAL snapshots can only be compared if the database is not
+            // checkpointed. That's why we'll keep `initialFetchTransaction`
+            // alive until the comparison is done.
+            //
+            // However, we want to close `initialFetchTransaction` as soon as
+            // possible, so that the reader connection it holds becomes
+            // available for other reads.
+
+            databaseAccess.dbPool.asyncWriteWithoutTransaction { writerDB in
+                let events = self.lock.synchronized { self.notificationCallbacks?.events }
+                guard let events else {
+                    return  // Cancelled
+                }
+
+                do {
+                    var observedRegion = initialRegion
+
+                    try writerDB.isolated(readOnly: true) {
+                        // Was the database modified since the initial fetch?
+                        let isModified: Bool
+                        if let currentWALSnapshot = try? WALSnapshot(writerDB) {
+                            let ordering = initialFetchTransaction.walSnapshot.compare(currentWALSnapshot)
+                            // We expect `ordering <= 0`, since the current
+                            // snapshot is captured after the snapshot of the
+                            // initial fetch. The current one is supposed to be
+                            // identical (no change), or newer (database was
+                            // changed since initial fetch). Yet SQLite has
+                            // a quirk, as revealed by <https://github.com/groue/GRDB.swift/issues/1883>
+                            // That's why we just check for a difference, and do
+                            // not `assert(ordering <= 0)`.
+                            isModified = ordering != 0
+                        } else {
+                            // Can't compare: assume the database was modified.
+                            isModified = true
+                        }
+
+                        // Comparison done: close the WAL snapshot transaction
+                        // and release its reader connection.
+                        initialFetchTransaction.close()
+
+                        if isModified {
+                            events.databaseDidChange?()
+
+                            // Fetch
+                            // Assume this value can safely be sent to the reduce queue.
+                            nonisolated(unsafe) let fetchedValue: Reducer.Fetcher.Value
+
+                            switch self.trackingMode {
+                            case .constantRegion:
+                                fetchedValue = try databaseAccess.fetch(writerDB)
+                                events.willTrackRegion?(initialRegion)
+                                self.startObservation(writerDB, observedRegion: initialRegion)
+
+                            case .constantRegionRecordedFromSelection,
+                                .nonConstantRegionRecordedFromSelection:
+                                (fetchedValue, observedRegion) = try databaseAccess.fetchRecordingObservedRegion(writerDB)
+                                events.willTrackRegion?(observedRegion)
+                                self.startObservation(writerDB, observedRegion: observedRegion)
+                            }
+
+                            // Reduce
+                            //
+                            // Reducing is performed asynchronously, so that we do not lock
+                            // the writer dispatch queue longer than necessary.
+                            //
+                            // Important: reduceQueue.async guarantees the same ordering
+                            // between transactions and notifications!
+                            self.reduceQueue.async {
+                                let isNotifying = self.lock.synchronized { self.notificationCallbacks != nil }
+                                guard isNotifying else {
+                                    return  // Cancelled
+                                }
+
+                                do {
+                                    let value = try self.reducer._value(fetchedValue)
+
+                                    // Notify
+                                    if let value {
+                                        self.scheduler.schedule {
+                                            let onChange = self.lock.synchronized { self.notificationCallbacks?.onChange }
+                                            guard let onChange else {
+                                                return  // Cancelled
+                                            }
+                                            onChange(value)
+                                        }
+                                    }
+                                } catch {
+                                    let dbPool = self.lock.synchronized { self.databaseAccess?.dbPool }
+                                    dbPool?.asyncWriteWithoutTransaction { writerDB in
+                                        self.stopDatabaseObservation(writerDB)
+                                    }
+                                    self.notifyError(error)
+                                }
+                            }
+                        } else {
+                            events.willTrackRegion?(initialRegion)
+                            self.startObservation(writerDB, observedRegion: initialRegion)
+                        }
+                    }
+                } catch {
+                    self.notifyError(error)
+                }
             }
         }
     }
-}
 #else
-extension ValueConcurrentObserver {
-    private func syncStart(from databaseAccess: DatabaseAccess) throws -> Reducer.Value {
-        try syncStartWithoutWALSnapshot(from: databaseAccess)
+    extension ValueConcurrentObserver {
+        private func syncStart(from databaseAccess: DatabaseAccess) throws -> Reducer.Value {
+            try syncStartWithoutWALSnapshot(from: databaseAccess)
+        }
+
+        private func asyncStart(from databaseAccess: DatabaseAccess) {
+            asyncStartWithoutWALSnapshot(from: databaseAccess)
+        }
     }
-    
-    private func asyncStart(from databaseAccess: DatabaseAccess) {
-        asyncStartWithoutWALSnapshot(from: databaseAccess)
-    }
-}
 #endif
 
 extension ValueConcurrentObserver {
@@ -556,7 +576,7 @@ extension ValueConcurrentObserver {
         let initialRegion: DatabaseRegion
         (fetchedValue, initialRegion) = try databaseAccess.dbPool.read { db in
             switch trackingMode {
-            case let .constantRegion(regions):
+            case .constantRegion(let regions):
                 let fetchedValue = try databaseAccess.fetch(db)
                 let region = try DatabaseRegion.union(regions)(db)
                 let initialRegion = try region.observableRegion(db)
@@ -580,8 +600,9 @@ extension ValueConcurrentObserver {
         // Start observation
         asyncStartObservationWithoutWALSnapshot(
             from: databaseAccess,
-            initialRegion: initialRegion)
-        
+            initialRegion: initialRegion
+        )
+
         return initialValue
     }
 
@@ -595,7 +616,9 @@ extension ValueConcurrentObserver {
         // transaction to complete.
         databaseAccess.dbPool.asyncRead { dbResult in
             let isNotifying = self.lock.synchronized { self.notificationCallbacks != nil }
-            guard isNotifying else { return /* Cancelled */ }
+            guard isNotifying else {
+                return  // Cancelled
+            }
 
             do {
                 // Fetch
@@ -604,7 +627,7 @@ extension ValueConcurrentObserver {
                 let initialRegion: DatabaseRegion
                 let db = try dbResult.get()
                 switch self.trackingMode {
-                case let .constantRegion(regions):
+                case .constantRegion(let regions):
                     fetchedValue = try databaseAccess.fetch(db)
                     let region = try DatabaseRegion.union(regions)(db)
                     initialRegion = try region.observableRegion(db)
@@ -620,7 +643,9 @@ extension ValueConcurrentObserver {
                 // a database dispatch queue longer than necessary.
                 self.reduceQueue.async {
                     let isNotifying = self.lock.synchronized { self.notificationCallbacks != nil }
-                    guard isNotifying else { return /* Cancelled */ }
+                    guard isNotifying else {
+                        return  // Cancelled
+                    }
 
                     do {
                         guard let initialValue = try self.reducer._value(fetchedValue) else {
@@ -630,7 +655,9 @@ extension ValueConcurrentObserver {
                         // Notify
                         self.scheduler.schedule {
                             let onChange = self.lock.synchronized { self.notificationCallbacks?.onChange }
-                            guard let onChange else { return /* Cancelled */ }
+                            guard let onChange else {
+                                return  // Cancelled
+                            }
                             onChange(initialValue)
                         }
                     } catch {
@@ -641,7 +668,8 @@ extension ValueConcurrentObserver {
                 // Start observation
                 self.asyncStartObservationWithoutWALSnapshot(
                     from: databaseAccess,
-                    initialRegion: initialRegion)
+                    initialRegion: initialRegion
+                )
             } catch {
                 self.notifyError(error)
             }
@@ -650,11 +678,13 @@ extension ValueConcurrentObserver {
 
     private func asyncStartObservationWithoutWALSnapshot(
         from databaseAccess: DatabaseAccess,
-        initialRegion: DatabaseRegion)
-    {
+        initialRegion: DatabaseRegion
+    ) {
         databaseAccess.dbPool.asyncWriteWithoutTransaction { writerDB in
             let events = self.lock.synchronized { self.notificationCallbacks?.events }
-            guard let events else { return /* Cancelled */ }
+            guard let events else {
+                return  // Cancelled
+            }
             events.databaseDidChange?()
 
             do {
@@ -686,7 +716,9 @@ extension ValueConcurrentObserver {
                     // between transactions and notifications!
                     self.reduceQueue.async {
                         let isNotifying = self.lock.synchronized { self.notificationCallbacks != nil }
-                        guard isNotifying else { return /* Cancelled */ }
+                        guard isNotifying else {
+                            return  // Cancelled
+                        }
 
                         do {
                             let value = try self.reducer._value(fetchedValue)
@@ -695,7 +727,9 @@ extension ValueConcurrentObserver {
                             if let value {
                                 self.scheduler.schedule {
                                     let onChange = self.lock.synchronized { self.notificationCallbacks?.onChange }
-                                    guard let onChange else { return /* Cancelled */ }
+                                    guard let onChange else {
+                                        return  // Cancelled
+                                    }
                                     onChange(value)
                                 }
                             }
@@ -719,11 +753,8 @@ extension ValueConcurrentObserver {
 
 extension ValueConcurrentObserver: TransactionObserver {
     func observes(eventsOfKind eventKind: DatabaseEventKind) -> Bool {
-        if let region = observationState.region {
-            return region.isModified(byEventsOfKind: eventKind)
-        } else {
-            return false
-        }
+        guard let region = observationState.region else { return false }
+        return region.isModified(byEventsOfKind: eventKind)
     }
 
     func databaseDidChange() {
@@ -754,7 +785,9 @@ extension ValueConcurrentObserver: TransactionObserver {
         let (events, databaseAccess) = lock.synchronized {
             (notificationCallbacks?.events, self.databaseAccess)
         }
-        guard let events, let databaseAccess else { return /* Cancelled */ }
+        guard let events, let databaseAccess else {
+            return  // Cancelled
+        }
 
         events.databaseDidChange?()
 
@@ -814,7 +847,9 @@ extension ValueConcurrentObserver: TransactionObserver {
     private func asyncFetch(databaseAccess: DatabaseAccess) {
         databaseAccess.dbPool.asyncRead { [self] dbResult in
             let isNotifying = lock.synchronized { self.notificationCallbacks != nil }
-            guard isNotifying else { return /* Cancelled */ }
+            guard isNotifying else {
+                return  // Cancelled
+            }
 
             let fetchResult = dbResult.flatMap { db in
                 Result { try databaseAccess.fetch(db) }
@@ -848,7 +883,9 @@ extension ValueConcurrentObserver: TransactionObserver {
                 let fetchedValue = try fetchResult.get()
 
                 let isNotifying = self.lock.synchronized { self.notificationCallbacks != nil }
-                guard isNotifying else { return /* Cancelled */ }
+                guard isNotifying else {
+                    return  // Cancelled
+                }
 
                 let value = try self.reducer._value(fetchedValue)
 
@@ -856,7 +893,9 @@ extension ValueConcurrentObserver: TransactionObserver {
                 if let value {
                     self.scheduler.schedule {
                         let onChange = self.lock.synchronized { self.notificationCallbacks?.onChange }
-                        guard let onChange else { return /* Cancelled */ }
+                        guard let onChange else {
+                            return  // Cancelled
+                        }
                         onChange(value)
                     }
                 }
@@ -889,13 +928,17 @@ extension ValueConcurrentObserver: DatabaseCancellable {
             return (events, databaseAccess?.dbPool)
         }
 
-        guard let events else { return /* Cancelled or failed */ }
+        guard let events else {
+            return  // Cancelled or failed
+        }
         events.didCancel?()
 
         // Stop observing the database
         // Do it asynchronously, so that we do not block the current thread:
         // cancellation may be triggered while a long write access is executing.
-        guard let dbPool else { return /* Failed */ }
+        guard let dbPool else {
+            return  // Failed
+        }
         dbPool.asyncWriteWithoutTransaction { db in
             self.stopDatabaseObservation(db)
         }
@@ -908,7 +951,9 @@ extension ValueConcurrentObserver: DatabaseCancellable {
                 self.notificationCallbacks = nil
                 return events
             }
-            guard let events else { return /* Cancelled */ }
+            guard let events else {
+                return  // Cancelled
+            }
             events.didFail?(error)
         }
     }

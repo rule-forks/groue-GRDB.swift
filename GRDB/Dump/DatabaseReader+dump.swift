@@ -18,8 +18,9 @@ extension DatabaseReader {
     public func dumpSQL(
         _ sql: SQL,
         format: some DumpFormat = .debug(),
-        to stream: (any TextOutputStream)? = nil)
-    throws
+        to stream: (any TextOutputStream)? = nil
+    )
+        throws
     {
         try unsafeReentrantRead { db in
             try db.dumpSQL(sql, format: format, to: stream)
@@ -45,8 +46,9 @@ extension DatabaseReader {
     public func dumpRequest(
         _ request: some FetchRequest,
         format: some DumpFormat = .debug(),
-        to stream: (any TextOutputStream)? = nil)
-    throws
+        to stream: (any TextOutputStream)? = nil
+    )
+        throws
     {
         try unsafeReentrantRead { db in
             try db.dumpRequest(request, format: format, to: stream)
@@ -85,8 +87,9 @@ extension DatabaseReader {
         format: some DumpFormat = .debug(),
         tableHeader: DumpTableHeaderOptions = .automatic,
         stableOrder: Bool = false,
-        to stream: (any TextOutputStream)? = nil)
-    throws
+        to stream: (any TextOutputStream)? = nil
+    )
+        throws
     {
         try unsafeReentrantRead { db in
             try db.dumpTables(
@@ -94,7 +97,8 @@ extension DatabaseReader {
                 format: format,
                 tableHeader: tableHeader,
                 stableOrder: stableOrder,
-                to: stream)
+                to: stream
+            )
         }
     }
 
@@ -130,8 +134,9 @@ extension DatabaseReader {
     ///     console by default.
     public func dumpContent(
         format: some DumpFormat = .debug(),
-        to stream: (any TextOutputStream)? = nil)
-    throws
+        to stream: (any TextOutputStream)? = nil
+    )
+        throws
     {
         try unsafeReentrantRead { db in
             try db.dumpContent(format: format, to: stream)
@@ -163,8 +168,9 @@ extension DatabaseReader {
     ///   - stream: A stream for text output, which directs output to the
     ///     console by default.
     public func dumpSchema(
-        to stream: (any TextOutputStream)? = nil)
-    throws
+        to stream: (any TextOutputStream)? = nil
+    )
+        throws
     {
         try unsafeReentrantRead { db in
             try db.dumpSchema(to: stream)

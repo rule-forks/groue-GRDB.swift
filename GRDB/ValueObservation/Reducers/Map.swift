@@ -18,8 +18,10 @@ extension ValueObservation {
     ///
     /// - parameter transform: A closure that takes one value as its parameter
     ///   and returns a new value.
-    public func map<T>(_ transform: @escaping @Sendable (Reducer.Value) throws -> T)
-    -> ValueObservation<ValueReducers.Map<Reducer, T>>
+    public func map<T>(
+        _ transform: @escaping @Sendable (Reducer.Value) throws -> T
+    )
+        -> ValueObservation<ValueReducers.Map<Reducer, T>>
     {
         mapReducer { ValueReducers.Map($0, transform) }
     }
@@ -38,14 +40,17 @@ extension ValueReducers {
             self.base = base
             self.transform = transform
         }
+    }
+}
 
-        public func _makeFetcher() -> Base.Fetcher {
-            base._makeFetcher()
-        }
+extension ValueReducers.Map {
 
-        public mutating func _value(_ fetched: Base.Fetcher.Value) throws -> Value? {
-            guard let value = try base._value(fetched) else { return nil }
-            return try transform(value)
-        }
+    public func _makeFetcher() -> Base.Fetcher {
+        base._makeFetcher()
+    }
+
+    public mutating func _value(_ fetched: Base.Fetcher.Value) throws -> Value? {
+        guard let value = try base._value(fetched) else { return nil }
+        return try transform(value)
     }
 }

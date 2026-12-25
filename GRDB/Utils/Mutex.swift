@@ -11,15 +11,6 @@ final class Mutex<T> {
     init(_ value: T) {
         _value = value
     }
-
-    /// Runs the provided closure while holding a lock on the value.
-    ///
-    /// - parameter body: A closure that can modify the value.
-    func withLock<U>(_ body: (inout T) throws -> U) rethrows -> U {
-        lock.lock()
-        defer { lock.unlock() }
-        return try body(&_value)
-    }
 }
 
 // Inspired by <https://forums.swift.org/t/se-0433-synchronous-mutual-exclusion-lock/71174/58>
@@ -51,7 +42,7 @@ extension Mutex where T: Numeric {
     }
 }
 
-extension Mutex: @unchecked Sendable where T: Sendable { }
+extension Mutex: @unchecked Sendable where T: Sendable {}
 
 // MARK: - UnsafeSendableMutex
 
@@ -71,6 +62,21 @@ final class UnsafeSendableMutex<T>: @unchecked Sendable {
     init(_ value: sending T) {
         _value = value
     }
+}
+
+extension Mutex {
+
+    /// Runs the provided closure while holding a lock on the value.
+    ///
+    /// - parameter body: A closure that can modify the value.
+    func withLock<U>(_ body: (inout T) throws -> U) rethrows -> U {
+        lock.lock()
+        defer { lock.unlock() }
+        return try body(&_value)
+    }
+}
+
+extension UnsafeSendableMutex {
 
     /// Runs the provided closure while holding a lock on the value.
     ///
