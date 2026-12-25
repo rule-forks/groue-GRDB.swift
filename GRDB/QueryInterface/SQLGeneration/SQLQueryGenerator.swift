@@ -11,8 +11,8 @@ struct SQLQueryGenerator: Refinable {
     ///   optimized for a single result.
     init(
         relation: SQLRelation,
-        forSingleResult singleResult: Bool = false)
-    {
+        forSingleResult singleResult: Bool = false
+    ) {
         self.relation = SQLQualifiedRelation(relation)
         self.prefetchedAssociations = relation.prefetchedAssociations
         self.singleResult = singleResult
@@ -31,7 +31,8 @@ struct SQLQueryGenerator: Refinable {
         let selection = try relation.selectionPromise.resolve(context.db)
         GRDBPrecondition(!selection.isEmpty, "Can't generate SQL with an empty selection")
         sql += " "
-        sql += try selection
+        sql +=
+            try selection
             .map { try $0.sql(context) }
             .joined(separator: ", ")
 
@@ -55,7 +56,8 @@ struct SQLQueryGenerator: Refinable {
         let groupExpressions = try relation.groupPromise?.resolve(context.db) ?? []
         if !groupExpressions.isEmpty {
             sql += " GROUP BY "
-            sql += try groupExpressions
+            sql +=
+                try groupExpressions
                 .map { try $0.sql(context) }
                 .joined(separator: ", ")
         }
@@ -68,17 +70,20 @@ struct SQLQueryGenerator: Refinable {
         let orderings = try relation.ordering.resolve(context.db)
         if !orderings.isEmpty {
             sql += " ORDER BY "
-            sql += try orderings
+            sql +=
+                try orderings
                 .map { try $0.sql(context) }
                 .joined(separator: ", ")
         }
 
         var limit = relation.limit
-        if try limit == nil && singleResult && !expectsSingleResult(
-            context.db,
-            selection: selection,
-            filter: filter,
-            groupExpressions: groupExpressions)
+        if try limit == nil && singleResult
+            && !expectsSingleResult(
+                context.db,
+                selection: selection,
+                filter: filter,
+                groupExpressions: groupExpressions
+            )
         {
             limit = SQLLimit(limit: 1, offset: limit?.offset)
         }
@@ -94,7 +99,8 @@ struct SQLQueryGenerator: Refinable {
     func makePreparedRequest(_ db: Database) throws -> PreparedRequest {
         try PreparedRequest(
             statement: makeStatement(db),
-            adapter: rowAdapter(SQLGenerationContext(db, ctes: relation.ctes)))
+            adapter: rowAdapter(SQLGenerationContext(db, ctes: relation.ctes))
+        )
     }
 
     /// The number of fetched columns.
@@ -138,7 +144,8 @@ struct SQLQueryGenerator: Refinable {
             let region = try prefetchedRegion(
                 db,
                 associations: prefetchedAssociations,
-                from: relation.source.tableName)
+                from: relation.source.tableName
+            )
             statement.databaseRegion.formUnion(region)
         }
 
@@ -154,7 +161,7 @@ struct SQLQueryGenerator: Refinable {
 
         // Give up unless request fetches from a database table
         let tableName = relation.source.tableName
-        guard try db.tableExists(tableName) else { // skip views
+        guard try db.tableExists(tableName) else {  // skip views
             return optimizedRegion
         }
 
@@ -178,8 +185,9 @@ struct SQLQueryGenerator: Refinable {
         _ db: Database,
         selection: [SQLSelection],
         filter: SQLExpression?,
-        groupExpressions: [SQLExpression])
-    throws -> Bool
+        groupExpressions: [SQLExpression]
+    )
+        throws -> Bool
     {
         if relation.joins.isEmpty == false {
             // Don't expect single results as soon as there is a join
@@ -188,9 +196,9 @@ struct SQLQueryGenerator: Refinable {
 
         // Do we filter on a unique key?
         let tableName = relation.source.tableName
-        if try db.tableExists(tableName), // skip views
-           let identifyingColumns = try filter?.identifyingColumns(db, for: relation.source.alias),
-           try db.table(tableName, hasUniqueKey: identifyingColumns)
+        if try db.tableExists(tableName),  // skip views
+            let identifyingColumns = try filter?.identifyingColumns(db, for: relation.source.alias),
+            try db.table(tableName, hasUniqueKey: identifyingColumns)
         {
             // Filter by unique key: guaranteed single row!
             return true
@@ -228,7 +236,8 @@ struct SQLQueryGenerator: Refinable {
                 let orderings = try relation.ordering.resolve(db)
                 if !orderings.isEmpty {
                     sql += " ORDER BY "
-                    sql += try orderings
+                    sql +=
+                        try orderings
                         .map { try $0.sql(context) }
                         .joined(separator: ", ")
                 }
@@ -236,11 +245,13 @@ struct SQLQueryGenerator: Refinable {
             }
 
             return try makeStatement(
-                db, sql: sql,
+                db,
+                sql: sql,
                 arguments: context.arguments,
                 returning: selection,
-                from: relation.source.tableName)
-            
+                from: relation.source.tableName
+            )
+
         case .unique:
             return try makeTrivialDeleteStatement(db, selection: selection)
 
@@ -269,10 +280,12 @@ struct SQLQueryGenerator: Refinable {
         sql += ")"
 
         return try makeStatement(
-            db, sql: sql,
+            db,
+            sql: sql,
             arguments: context.arguments,
             returning: selection,
-            from: tableName)
+            from: tableName
+        )
     }
 
     /// Returns an `UPDATE` statement, with `RETURNING` clause if `selection`
@@ -283,8 +296,9 @@ struct SQLQueryGenerator: Refinable {
         _ db: Database,
         conflictResolution: Database.ConflictResolution,
         assignments: [ColumnAssignment],
-        selection: [any SQLSelectable] = [])
-    throws -> Statement?
+        selection: [any SQLSelectable] = []
+    )
+        throws -> Statement?
     {
         switch try grouping(db) {
         case .none:
@@ -293,7 +307,8 @@ struct SQLQueryGenerator: Refinable {
                     db,
                     conflictResolution: conflictResolution,
                     assignments: assignments,
-                    selection: selection)
+                    selection: selection
+                )
             }
 
             let context = SQLGenerationContext(db, aliases: relation.allAliases, ctes: relation.ctes)
@@ -306,8 +321,9 @@ struct SQLQueryGenerator: Refinable {
             }
 
             sql += try relation.source.sql(context)
-            
-            let updateSQL = try assignments
+
+            let updateSQL =
+                try assignments
                 .compactMap { try $0.sql(context) }
                 .joined(separator: ", ")
             if updateSQL.isEmpty {
@@ -324,7 +340,8 @@ struct SQLQueryGenerator: Refinable {
                 let orderings = try relation.ordering.resolve(db)
                 if !orderings.isEmpty {
                     sql += " ORDER BY "
-                    sql += try orderings
+                    sql +=
+                        try orderings
                         .map { try $0.sql(context) }
                         .joined(separator: ", ")
                 }
@@ -332,18 +349,21 @@ struct SQLQueryGenerator: Refinable {
             }
 
             return try makeStatement(
-                db, sql: sql,
+                db,
+                sql: sql,
                 arguments: context.arguments,
                 returning: selection,
-                from: relation.source.tableName)
-            
+                from: relation.source.tableName
+            )
+
         case .unique:
             return try makeTrivialUpdateStatement(
                 db,
                 conflictResolution: conflictResolution,
                 assignments: assignments,
-                selection: selection)
-            
+                selection: selection
+            )
+
         case .nonUnique:
             // Programmer error
             fatalError("Can't update query with GROUP BY clause")
@@ -357,8 +377,9 @@ struct SQLQueryGenerator: Refinable {
         _ db: Database,
         conflictResolution: Database.ConflictResolution,
         assignments: [ColumnAssignment],
-        selection: [any SQLSelectable])
-    throws -> Statement?
+        selection: [any SQLSelectable]
+    )
+        throws -> Statement?
     {
         let tableName = relation.source.tableName
         let alias = TableAlias(tableName: tableName)
@@ -377,7 +398,8 @@ struct SQLQueryGenerator: Refinable {
         sql += tableName.quotedDatabaseIdentifier
 
         // SET column = value...
-        let updateSQL = try assignments
+        let updateSQL =
+            try assignments
             .compactMap { try $0.sql(context) }
             .joined(separator: ", ")
         if updateSQL.isEmpty {
@@ -393,10 +415,12 @@ struct SQLQueryGenerator: Refinable {
         sql += ")"
 
         return try makeStatement(
-            db, sql: sql,
+            db,
+            sql: sql,
             arguments: context.arguments,
             returning: selection,
-            from: tableName)
+            from: tableName
+        )
     }
 
     // Support for the RETURNING clause
@@ -405,14 +429,11 @@ struct SQLQueryGenerator: Refinable {
         sql: String,
         arguments: StatementArguments,
         returning selection: [any SQLSelectable],
-        from tableName: String)
-    throws -> Statement
+        from tableName: String
+    )
+        throws -> Statement
     {
-        if selection.isEmpty {
-            let statement = try db.makeStatement(sql: sql)
-            statement.arguments = arguments
-            return statement
-        } else {
+        guard selection.isEmpty else {
             // Generate the RETURNING clause by turning selection into SQL.
             // Make sure the selection is qualified with a table alias, so
             // that selectables such as `.allColumns(excluding:)` can query
@@ -422,7 +443,8 @@ struct SQLQueryGenerator: Refinable {
             var sql = sql
             var arguments = arguments
             sql += " RETURNING "
-            sql += try selection
+            sql +=
+                try selection
                 .map { try $0.sqlSelection.qualified(with: alias).sql(context) }
                 .joined(separator: ", ")
             arguments += context.arguments
@@ -430,6 +452,9 @@ struct SQLQueryGenerator: Refinable {
             statement.arguments = arguments
             return statement
         }
+        let statement = try db.makeStatement(sql: sql)
+        statement.arguments = arguments
+        return statement
     }
 
     private func commonTableExpressionsPrefix(_ context: SQLGenerationContext) throws -> String {
@@ -446,7 +471,8 @@ struct SQLQueryGenerator: Refinable {
                 var columnsSQL = ""
                 if let columns = cte.columns, !columns.isEmpty {
                     columnsSQL = "("
-                    columnsSQL += columns
+                    columnsSQL +=
+                        columns
                         .map(\.quotedDatabaseIdentifier)
                         .joined(separator: ", ")
                     columnsSQL += ")"
@@ -480,7 +506,7 @@ struct SQLQueryGenerator: Refinable {
 
         // Grouping something which is not a table: assume non unique grouping.
         let tableName = relation.source.tableName
-        guard try db.tableExists(tableName) else { // skip views
+        guard try db.tableExists(tableName) else {  // skip views
             return .nonUnique
         }
 
@@ -663,8 +689,9 @@ private struct SQLQualifiedRelation: Sendable {
     func rowAdapter(
         _ context: SQLGenerationContext,
         fromIndex startIndex: Int,
-        rootRelation: Bool) throws
-    -> (adapter: any RowAdapter, endIndex: Int)?
+        rootRelation: Bool
+    ) throws
+        -> (adapter: any RowAdapter, endIndex: Int)?
     {
         // Root relation && no join => no need for any adapter
         if rootRelation && joins.isEmpty {
@@ -680,7 +707,8 @@ private struct SQLQualifiedRelation: Sendable {
         var endIndex = startIndex + sourceSelectionWidth
         var scopes: [String: any RowAdapter] = [:]
         for (key, join) in joins {
-            if let (joinAdapter, joinEndIndex) = try join
+            if let (joinAdapter, joinEndIndex) =
+                try join
                 .relation
                 .rowAdapter(context, fromIndex: endIndex, rootRelation: false)
             {
@@ -710,7 +738,7 @@ private struct SQLQualifiedRelation: Sendable {
         //          row.scopes["author"] // [id:12, name:"Herman Melville"]
         //          let author: Author = row["author"]
         //      }
-        let rangeAdapter = RangeRowAdapter(startIndex ..< (startIndex + sourceSelectionWidth))
+        let rangeAdapter = RangeRowAdapter(startIndex..<(startIndex + sourceSelectionWidth))
         let adapter = rangeAdapter.addingScopes(scopes)
 
         return (adapter: adapter, endIndex: endIndex)
@@ -734,7 +762,7 @@ private struct SQLQualifiedRelation: Sendable {
     }
 }
 
-extension SQLQualifiedRelation: Refinable { }
+extension SQLQualifiedRelation: Refinable {}
 
 /// A "qualified" source, where all tables are identified with a table alias.
 private struct SQLQualifiedSource {
@@ -748,11 +776,10 @@ private struct SQLQualifiedSource {
     }
 
     func sql(_ context: SQLGenerationContext) throws -> String {
-        if let aliasName = context.aliasName(for: alias) {
-            return "\(tableName.quotedDatabaseIdentifier) \(aliasName.quotedDatabaseIdentifier)"
-        } else {
+        guard let aliasName = context.aliasName(for: alias) else {
             return "\(tableName.quotedDatabaseIdentifier)"
         }
+        return "\(tableName.quotedDatabaseIdentifier) \(aliasName.quotedDatabaseIdentifier)"
     }
 }
 
@@ -797,8 +824,9 @@ private struct SQLQualifiedJoin: Refinable {
     private func sql(
         _ context: SQLGenerationContext,
         leftAlias: TableAliasBase,
-        allowingInnerJoin allowsInnerJoin: Bool)
-    throws -> String
+        allowingInnerJoin allowsInnerJoin: Bool
+    )
+        throws -> String
     {
         var allowsInnerJoin = allowsInnerJoin
 
@@ -823,11 +851,12 @@ private struct SQLQualifiedJoin: Refinable {
         // ... ON <join conditions> AND <other filters>
         let rightAlias = relation.source.alias
         var conditions: [SQLExpression] = []
-        
-        if let expression = try condition.joinExpression(context.db,
-                                                         leftAlias: leftAlias,
-                                                         rightAlias: rightAlias)
-        {
+
+        if let expression = try condition.joinExpression(
+            context.db,
+            leftAlias: leftAlias,
+            rightAlias: rightAlias
+        ) {
             conditions.append(expression)
         }
 
@@ -837,7 +866,8 @@ private struct SQLQualifiedJoin: Refinable {
 
         if conditions.isEmpty == false {
             sql += " ON "
-            sql += try conditions
+            sql +=
+                try conditions
                 .joined(operator: .and)
                 .sql(context)
         }

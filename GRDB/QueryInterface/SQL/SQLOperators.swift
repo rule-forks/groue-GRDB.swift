@@ -23,11 +23,10 @@ extension SQLSpecificExpressible {
 
     /// The `=` SQL operator.
     public static func == (lhs: Self, rhs: Bool) -> SQLExpression {
-        if rhs {
-            return lhs.sqlExpression.is(.true)
-        } else {
+        guard rhs else {
             return lhs.sqlExpression.is(.false)
         }
+        return lhs.sqlExpression.is(.true)
     }
 
     /// Compares two SQL expressions.
@@ -52,11 +51,10 @@ extension SQLSpecificExpressible {
 
     /// The `=` SQL operator.
     public static func == (lhs: Bool, rhs: Self) -> SQLExpression {
-        if lhs {
-            return rhs.sqlExpression.is(.true)
-        } else {
+        guard lhs else {
             return rhs.sqlExpression.is(.false)
         }
+        return rhs.sqlExpression.is(.true)
     }
 
     /// The `=` SQL operator.
@@ -126,11 +124,10 @@ extension SQLSpecificExpressible {
 
     /// The `IS` SQL operator.
     public static func === (lhs: (any SQLExpressible)?, rhs: Self) -> SQLExpression {
-        if let lhs {
-            return .compare(.is, lhs.sqlExpression, rhs.sqlExpression)
-        } else {
+        guard let lhs else {
             return .compare(.is, rhs.sqlExpression, .null)
         }
+        return .compare(.is, lhs.sqlExpression, rhs.sqlExpression)
     }
 
     /// The `IS` SQL operator.
@@ -161,7 +158,7 @@ extension SQLSpecificExpressible {
     }
 
     /// The `<` SQL operator.
-    public static  func < (lhs: some SQLExpressible, rhs: Self) -> SQLExpression {
+    public static func < (lhs: some SQLExpressible, rhs: Self) -> SQLExpression {
         .binary(.lessThan, lhs.sqlExpression, rhs.sqlExpression)
     }
 
@@ -247,7 +244,8 @@ extension ClosedRange where Bound: SQLExpressible {
         .between(
             expression: element.sqlExpression,
             lowerBound: lowerBound.sqlExpression,
-            upperBound: upperBound.sqlExpression)
+            upperBound: upperBound.sqlExpression
+        )
     }
 }
 
@@ -280,7 +278,8 @@ extension CountableClosedRange where Bound: SQLExpressible {
         .between(
             expression: element.sqlExpression,
             lowerBound: lowerBound.sqlExpression,
-            upperBound: upperBound.sqlExpression)
+            upperBound: upperBound.sqlExpression
+        )
     }
 }
 

@@ -30,8 +30,8 @@ public final class ForeignKeyDefinition {
         deleteAction: Database.ForeignKeyAction?,
         updateAction: Database.ForeignKeyAction?,
         isIndexed: Bool,
-        isDeferred: Bool)
-    {
+        isDeferred: Bool
+    ) {
         self.name = name
         self.table = table
         self.deleteAction = deleteAction
@@ -108,4 +108,4 @@ public final class ForeignKeyDefinition {
 // Explicit non-conformance to Sendable: `ForeignKeyDefinition` is a mutable
 // class and there is no known reason for making it thread-safe.
 @available(*, unavailable)
-extension ForeignKeyDefinition: Sendable { }
+extension ForeignKeyDefinition: Sendable {}

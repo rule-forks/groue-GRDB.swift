@@ -64,15 +64,16 @@ public struct BelongsToAssociation<Origin, Destination> {
     init(
         to destinationRelation: SQLRelation,
         key: String?,
-        using foreignKey: ForeignKey?)
-    {
+        using foreignKey: ForeignKey?
+    ) {
         let destinationTable = destinationRelation.source.tableName
 
         let foreignKeyCondition = SQLForeignKeyCondition(
             destinationTable: destinationTable,
             foreignKey: foreignKey,
-            originIsLeft: true)
-        
+            originIsLeft: true
+        )
+
         let associationKey: SQLAssociationKey
         if let key {
             associationKey = .fixedSingular(key)
@@ -84,7 +85,8 @@ public struct BelongsToAssociation<Origin, Destination> {
             key: associationKey,
             condition: .foreignKey(foreignKeyCondition),
             relation: destinationRelation,
-            cardinality: .toOne)
+            cardinality: .toOne
+        )
     }
 }
 

@@ -52,17 +52,6 @@
 public struct _SQLAssociation: Sendable {
     // All steps, from pivot to destination. Never empty.
     private(set) var steps: [SQLAssociationStep]
-    var keyPath: [String] { steps.map(\.keyName) }
-
-    var destination: SQLAssociationStep {
-        get { steps[steps.count - 1] }
-        set { steps[steps.count - 1] = newValue }
-    }
-
-    var pivot: SQLAssociationStep {
-        get { steps[0] }
-        set { steps[0] = newValue }
-    }
 
     init(steps: [SQLAssociationStep]) {
         assert(!steps.isEmpty)
@@ -73,14 +62,31 @@ public struct _SQLAssociation: Sendable {
         key: SQLAssociationKey,
         condition: SQLAssociationCondition,
         relation: SQLRelation,
-        cardinality: SQLAssociationCardinality)
-    {
+        cardinality: SQLAssociationCardinality
+    ) {
         let step = SQLAssociationStep(
             key: key,
             condition: condition,
             relation: relation,
-            cardinality: cardinality)
+            cardinality: cardinality
+        )
         self.init(steps: [step])
+    }
+}
+
+extension _SQLAssociation: Refinable {}
+
+extension _SQLAssociation {
+    var keyPath: [String] { steps.map(\.keyName) }
+
+    var destination: SQLAssociationStep {
+        get { steps[steps.count - 1] }
+        set { steps[steps.count - 1] = newValue }
+    }
+
+    var pivot: SQLAssociationStep {
+        get { steps[0] }
+        set { steps[0] = newValue }
     }
 
     /// Changes the destination key
@@ -118,7 +124,7 @@ public struct _SQLAssociation: Sendable {
         //     via: Pivot.belongsTo(Destination.self))
         // Origin(id: 1).request(for: association)
         let reversedSteps = zip(steps, steps.dropFirst())
-            .map { (step, nextStep) in
+            .map { step, nextStep in
                 // Intermediate steps are not selected, and including(all:)
                 // children can't impact the destination relation:
                 let relation = step.relation
@@ -134,188 +140,11 @@ public struct _SQLAssociation: Sendable {
                     key: key,
                     condition: nextStep.condition.reversed(to: step.relation.source.tableName),
                     relation: relation,
-                    cardinality: .toOne)
+                    cardinality: .toOne
+                )
             }
             .reversed()
         let reversedAssociation = _SQLAssociation(steps: Array(reversedSteps))
         return destination.relation.appendingChild(for: reversedAssociation, kind: .oneRequired)
-    }
-}
-
-extension _SQLAssociation: Refinable { }
-
-struct SQLAssociationStep: Refinable {
-    var key: SQLAssociationKey
-    var condition: SQLAssociationCondition
-    var relation: SQLRelation
-    var cardinality: SQLAssociationCardinality
-
-    var keyName: String { key.name(singular: cardinality.isSingular) }
-}
-
-enum SQLAssociationCardinality {
-    case toOne
-    case toMany
-
-    var isSingular: Bool {
-        switch self {
-        case .toOne:
-            return true
-
-        case .toMany:
-            return false
-        }
-    }
-}
-
-// MARK: - SQLAssociationKey
-
-/// Associations are meant to be consumed, most often into Decodable records.
-///
-/// Those records have singular or plural property names, and we want
-/// associations to be able to fill those singular or plural names
-/// automatically, so that the user does not have to perform explicit
-/// decoding configuration.
-///
-/// Those plural or singular names are not decided when the association is
-/// defined. For example, the Author.books association, which looks plural, may
-/// actually generate "book" or "books" depending on the context:
-///
-///     struct Author: TableRecord {
-///         static let books = hasMany(Book.self)
-///     }
-///     struct Book: TableRecord {
-///     }
-///
-///     // "books"
-///     struct AuthorInfo: FetchableRecord, Decodable {
-///         var author: Author
-///         var books: [Book]
-///     }
-///     let request = Author.including(all: Author.books)
-///     let authorInfos = try AuthorInfo.fetchAll(db, request)
-///
-///     // "book"
-///     struct AuthorInfo: FetchableRecord, Decodable {
-///         var author: Author
-///         var book: Book
-///     }
-///     let request = Author.including(required: Author.books)
-///     let authorInfos = try AuthorInfo.fetchAll(db, request)
-///
-///     // "bookCount"
-///     struct AuthorInfo: FetchableRecord, Decodable {
-///         var author: Author
-///         var bookCount: Int
-///     }
-///     let request = Author.annotated(with: Author.books.count)
-///     let authorInfos = try AuthorInfo.fetchAll(db, request)
-///
-/// The SQLAssociationKey type aims at providing the necessary support for
-/// those various inflections.
-enum SQLAssociationKey: Refinable {
-    /// A key that is inflected in singular and plural contexts.
-    ///
-    /// For example:
-    ///
-    ///     struct Author: TableRecord {
-    ///         static let databaseTableName = "authors"
-    ///     }
-    ///     struct Book: TableRecord {
-    ///         static let author = belongsTo(Author.self)
-    ///     }
-    ///
-    ///     let request = Book.including(required: Book.author)
-    ///     let row = try Row.fetchOne(db, request)!
-    ///     row.scopes["author"]  // singularized "authors" table name
-    case inflected(String)
-
-    /// A key that is inflected in plural contexts, but strictly honors
-    /// the user-provided name in singular contexts.
-    ///
-    /// For example:
-    ///
-    ///     struct Country: TableRecord {
-    ///         static let demographics = hasOne(Demographics.self, key: "demographics")
-    ///     }
-    ///
-    ///     let request = Country.including(required: Country.demographics)
-    ///     let row = try Row.fetchOne(db, request)!
-    ///     row.scopes["demographics"]  // not singularized
-    case fixedSingular(String)
-
-    /// A key that is inflected in singular contexts, but strictly honors
-    /// the user-provided name in plural contexts.
-    /// See .inflected and .fixedSingular for some context.
-    case fixedPlural(String)
-
-    /// A key that is never inflected.
-    case fixed(String)
-
-    var baseName: String {
-        get {
-            switch self {
-            case let .inflected(name),
-                 let .fixedSingular(name),
-                 let .fixedPlural(name),
-                 let .fixed(name):
-                return name
-            }
-        }
-        set {
-            switch self {
-            case .inflected:
-                self = .inflected(newValue)
-
-            case .fixedSingular:
-                self = .fixedSingular(newValue)
-
-            case .fixedPlural:
-                self = .fixedPlural(newValue)
-
-            case .fixed:
-                self = .fixed(newValue)
-            }
-        }
-    }
-
-    func name(singular: Bool) -> String {
-        if singular {
-            return singularizedName
-        } else {
-            return pluralizedName
-        }
-    }
-
-    var pluralizedName: String {
-        switch self {
-        case .inflected(let name):
-            return name.pluralized
-
-        case .fixedSingular(let name):
-            return name.pluralized
-
-        case .fixedPlural(let name):
-            return name
-
-        case .fixed(let name):
-            return name
-        }
-    }
-
-    var singularizedName: String {
-        switch self {
-        case .inflected(let name):
-            return name.singularized
-
-        case .fixedSingular(let name):
-            return name
-
-        case .fixedPlural(let name):
-            return name.singularized
-
-        case .fixed(let name):
-            return name
-        }
     }
 }

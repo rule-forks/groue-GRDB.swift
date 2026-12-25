@@ -62,14 +62,15 @@ extension TableRecord {
     public static func belongsTo<Destination>(
         _ destination: Destination.Type,
         key: String? = nil,
-        using foreignKey: ForeignKey? = nil)
-    -> BelongsToAssociation<Self, Destination>
-    where Destination: TableRecord
-    {
+        using foreignKey: ForeignKey? = nil
+    )
+        -> BelongsToAssociation<Self, Destination>
+    where Destination: TableRecord {
         BelongsToAssociation(
             to: Destination.relationForAll,
             key: key,
-            using: foreignKey)
+            using: foreignKey
+        )
     }
 
     /// Creates a ``HasManyAssociation`` between `Self` and the
@@ -133,14 +134,15 @@ extension TableRecord {
     public static func hasMany<Destination>(
         _ destination: Destination.Type,
         key: String? = nil,
-        using foreignKey: ForeignKey? = nil)
-    -> HasManyAssociation<Self, Destination>
-    where Destination: TableRecord
-    {
+        using foreignKey: ForeignKey? = nil
+    )
+        -> HasManyAssociation<Self, Destination>
+    where Destination: TableRecord {
         HasManyAssociation(
             to: Destination.relationForAll,
             key: key,
-            using: foreignKey)
+            using: foreignKey
+        )
     }
 
     /// Creates a ``HasOneAssociation`` between `Self` and the
@@ -209,14 +211,15 @@ extension TableRecord {
     public static func hasOne<Destination>(
         _ destination: Destination.Type,
         key: String? = nil,
-        using foreignKey: ForeignKey? = nil)
-    -> HasOneAssociation<Self, Destination>
-    where Destination: TableRecord
-    {
+        using foreignKey: ForeignKey? = nil
+    )
+        -> HasOneAssociation<Self, Destination>
+    where Destination: TableRecord {
         HasOneAssociation(
             to: Destination.relationForAll,
             key: key,
-            using: foreignKey)
+            using: foreignKey
+        )
     }
 }
 
@@ -238,13 +241,15 @@ extension TableRecord {
     public static func belongsTo<Destination>(
         _ destination: Table<Destination>,
         key: String? = nil,
-        using foreignKey: ForeignKey? = nil)
-    -> BelongsToAssociation<Self, Destination>
+        using foreignKey: ForeignKey? = nil
+    )
+        -> BelongsToAssociation<Self, Destination>
     {
         BelongsToAssociation(
             to: destination.relationForAll,
             key: key,
-            using: foreignKey)
+            using: foreignKey
+        )
     }
 
     /// Creates a ``HasManyAssociation`` between `Self` and the
@@ -262,13 +267,15 @@ extension TableRecord {
     public static func hasMany<Destination>(
         _ destination: Table<Destination>,
         key: String? = nil,
-        using foreignKey: ForeignKey? = nil)
-    -> HasManyAssociation<Self, Destination>
+        using foreignKey: ForeignKey? = nil
+    )
+        -> HasManyAssociation<Self, Destination>
     {
         HasManyAssociation(
             to: destination.relationForAll,
             key: key,
-            using: foreignKey)
+            using: foreignKey
+        )
     }
 
     /// Creates a ``HasOneAssociation`` between `Self` and the
@@ -286,13 +293,15 @@ extension TableRecord {
     public static func hasOne<Destination>(
         _ destination: Table<Destination>,
         key: String? = nil,
-        using foreignKey: ForeignKey? = nil)
-    -> HasOneAssociation<Self, Destination>
+        using foreignKey: ForeignKey? = nil
+    )
+        -> HasOneAssociation<Self, Destination>
     {
         HasOneAssociation(
             to: destination.relationForAll,
             key: key,
-            using: foreignKey)
+            using: foreignKey
+        )
     }
 }
 
@@ -352,17 +361,20 @@ extension TableRecord {
     /// - returns: An association to the common table expression.
     public static func association<Destination>(
         to cte: CommonTableExpression<Destination>,
-        on condition: @escaping @Sendable (
-            _ left: TableAlias<Self>,
-            _ right: TableAlias<Destination>
-        ) -> any SQLExpressible)
-    -> JoinAssociation<Self, Destination>
+        on condition:
+            @escaping @Sendable (
+                _ left: TableAlias<Self>,
+                _ right: TableAlias<Destination>
+            ) -> any SQLExpressible
+    )
+        -> JoinAssociation<Self, Destination>
     {
         JoinAssociation(
             to: cte.relationForAll,
             condition: .expression { left, right in
                 condition(TableAlias(root: left), TableAlias(root: right)).sqlExpression
-            })
+            }
+        )
     }
 
     /// Creates an association to a common table expression.
@@ -373,8 +385,9 @@ extension TableRecord {
     /// - parameter cte: A common table expression.
     /// - returns: An association to the common table expression.
     public static func association<Destination>(
-        to cte: CommonTableExpression<Destination>)
-    -> JoinAssociation<Self, Destination>
+        to cte: CommonTableExpression<Destination>
+    )
+        -> JoinAssociation<Self, Destination>
     {
         JoinAssociation(to: cte.relationForAll, condition: .none)
     }
@@ -452,20 +465,21 @@ extension TableRecord {
         _ destination: Target.RowDecoder.Type,
         through pivot: Pivot,
         using target: Target,
-        key: String? = nil)
-    -> HasManyThroughAssociation<Self, Target.RowDecoder>
-    where Pivot: Association,
-          Target: Association,
-          Pivot.OriginRowDecoder == Self,
-          Pivot.RowDecoder == Target.OriginRowDecoder
+        key: String? = nil
+    )
+        -> HasManyThroughAssociation<Self, Target.RowDecoder>
+    where
+        Pivot: Association,
+        Target: Association,
+        Pivot.OriginRowDecoder == Self,
+        Pivot.RowDecoder == Target.OriginRowDecoder
     {
         let association = HasManyThroughAssociation(through: pivot, using: target)
-        
-        if let key {
-            return association.forKey(key)
-        } else {
+
+        guard let key else {
             return association
         }
+        return association.forKey(key)
     }
 
     /// Creates a ``HasOneThroughAssociation`` between `Self` and the
@@ -538,20 +552,21 @@ extension TableRecord {
         _ destination: Target.RowDecoder.Type,
         through pivot: Pivot,
         using target: Target,
-        key: String? = nil)
-    -> HasOneThroughAssociation<Self, Target.RowDecoder>
-    where Pivot: AssociationToOne,
-          Target: AssociationToOne,
-          Pivot.OriginRowDecoder == Self,
-          Pivot.RowDecoder == Target.OriginRowDecoder
+        key: String? = nil
+    )
+        -> HasOneThroughAssociation<Self, Target.RowDecoder>
+    where
+        Pivot: AssociationToOne,
+        Target: AssociationToOne,
+        Pivot.OriginRowDecoder == Self,
+        Pivot.RowDecoder == Target.OriginRowDecoder
     {
         let association = HasOneThroughAssociation(through: pivot, using: target)
-        
-        if let key {
-            return association.forKey(key)
-        } else {
+
+        guard let key else {
             return association
         }
+        return association.forKey(key)
     }
 }
 
@@ -575,16 +590,17 @@ extension TableRecord where Self: EncodableRecord {
     ///         .fetchAll(db)
     /// }
     /// ```
-    public func request<A: Association>(for association: A)
-    -> QueryInterfaceRequest<A.RowDecoder>
-    where A.OriginRowDecoder == Self
-    {
+    public func request<A: Association>(
+        for association: A
+    )
+        -> QueryInterfaceRequest<A.RowDecoder>
+    where A.OriginRowDecoder == Self {
         switch association._sqlAssociation.pivot.condition {
         case .expression:
             // TODO: find a use case?
             fatalError("Not implemented: request association without any foreign key")
-            
-        case let .foreignKey(foreignKey):
+
+        case .foreignKey(let foreignKey):
             // Build the sendable persistence container before building the
             // request, and catch any error in a Result, so that it
             // is thrown later, when the request is executed. This allows
@@ -638,10 +654,11 @@ extension TableRecord {
     ///     .asRequest(of: AuthorInfo.self)
     ///     .fetchAll(db)
     /// ```
-    public static func including<A: AssociationToMany>(all association: A)
-    -> QueryInterfaceRequest<Self>
-    where A.OriginRowDecoder == Self
-    {
+    public static func including<A: AssociationToMany>(
+        all association: A
+    )
+        -> QueryInterfaceRequest<Self>
+    where A.OriginRowDecoder == Self {
         all().including(all: association)
     }
 
@@ -666,10 +683,11 @@ extension TableRecord {
     ///     .asRequest(of: BookInfo.self)
     ///     .fetchAll(db)
     /// ```
-    public static func including<A: Association>(optional association: A)
-    -> QueryInterfaceRequest<Self>
-    where A.OriginRowDecoder == Self
-    {
+    public static func including<A: Association>(
+        optional association: A
+    )
+        -> QueryInterfaceRequest<Self>
+    where A.OriginRowDecoder == Self {
         all().including(optional: association)
     }
 
@@ -695,19 +713,21 @@ extension TableRecord {
     ///     .asRequest(of: BookInfo.self)
     ///     .fetchAll(db)
     /// ```
-    public static func including<A: Association>(required association: A)
-    -> QueryInterfaceRequest<Self>
-    where A.OriginRowDecoder == Self
-    {
+    public static func including<A: Association>(
+        required association: A
+    )
+        -> QueryInterfaceRequest<Self>
+    where A.OriginRowDecoder == Self {
         all().including(required: association)
     }
 
     /// Returns a request that joins each record of this request to its
     /// optional associated record.
-    public static func joining<A: Association>(optional association: A)
-    -> QueryInterfaceRequest<Self>
-    where A.OriginRowDecoder == Self
-    {
+    public static func joining<A: Association>(
+        optional association: A
+    )
+        -> QueryInterfaceRequest<Self>
+    where A.OriginRowDecoder == Self {
         all().joining(optional: association)
     }
 
@@ -733,10 +753,11 @@ extension TableRecord {
     ///     .joining(required: frenchAuthors)
     ///     .fetchAll(db)
     /// ```
-    public static func joining<A: Association>(required association: A)
-    -> QueryInterfaceRequest<Self>
-    where A.OriginRowDecoder == Self
-    {
+    public static func joining<A: Association>(
+        required association: A
+    )
+        -> QueryInterfaceRequest<Self>
+    where A.OriginRowDecoder == Self {
         all().joining(required: association)
     }
 
@@ -766,10 +787,11 @@ extension TableRecord {
     /// ```
     ///
     /// See ``JoinableRequest/annotated(withOptional:)`` for more information.
-    public static func annotated<A: Association>(withOptional association: A)
-    -> QueryInterfaceRequest<Self>
-    where A.OriginRowDecoder == Self
-    {
+    public static func annotated<A: Association>(
+        withOptional association: A
+    )
+        -> QueryInterfaceRequest<Self>
+    where A.OriginRowDecoder == Self {
         all().annotated(withOptional: association)
     }
 
@@ -800,10 +822,11 @@ extension TableRecord {
     /// ```
     ///
     /// See ``JoinableRequest/annotated(withRequired:)`` for more information.
-    public static func annotated<A: Association>(withRequired association: A)
-    -> QueryInterfaceRequest<Self>
-    where A.OriginRowDecoder == Self
-    {
+    public static func annotated<A: Association>(
+        withRequired association: A
+    )
+        -> QueryInterfaceRequest<Self>
+    where A.OriginRowDecoder == Self {
         all().annotated(withRequired: association)
     }
 }

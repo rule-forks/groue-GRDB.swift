@@ -36,7 +36,7 @@ extension TableRecord {
     ///     let players = try request.fetchAll(db) // empty array
     /// }
     public static func none() -> QueryInterfaceRequest<Self> {
-        all().none() // don't laugh
+        all().none()  // don't laugh
     }
 
     /// Returns a request that selects the provided result columns.
@@ -115,8 +115,9 @@ extension TableRecord {
     /// ```
     public static func select(
         sql: String,
-        arguments: StatementArguments = StatementArguments())
-    -> QueryInterfaceRequest<Self>
+        arguments: StatementArguments = StatementArguments()
+    )
+        -> QueryInterfaceRequest<Self>
     {
         all().select(SQL(sql: sql, arguments: arguments))
     }
@@ -160,8 +161,9 @@ extension TableRecord {
     /// ```
     public static func select<RowDecoder>(
         _ selection: [any SQLSelectable],
-        as type: RowDecoder.Type = RowDecoder.self)
-    -> QueryInterfaceRequest<RowDecoder>
+        as type: RowDecoder.Type = RowDecoder.self
+    )
+        -> QueryInterfaceRequest<RowDecoder>
     {
         all().select(selection, as: type)
     }
@@ -189,8 +191,9 @@ extension TableRecord {
     /// ```
     public static func select<RowDecoder>(
         _ selection: any SQLSelectable...,
-        as type: RowDecoder.Type = RowDecoder.self)
-    -> QueryInterfaceRequest<RowDecoder>
+        as type: RowDecoder.Type = RowDecoder.self
+    )
+        -> QueryInterfaceRequest<RowDecoder>
     {
         all().select(selection, as: type)
     }
@@ -219,8 +222,7 @@ extension TableRecord {
     public static func select<RowDecoder>(
         _ selection: (DatabaseComponents) throws -> any SQLSelectable,
         as type: RowDecoder.Type = RowDecoder.self
-    ) rethrows -> QueryInterfaceRequest<RowDecoder>
-    {
+    ) rethrows -> QueryInterfaceRequest<RowDecoder> {
         try all().select(selection, as: type)
     }
 
@@ -244,8 +246,9 @@ extension TableRecord {
     public static func select<RowDecoder>(
         sql: String,
         arguments: StatementArguments = StatementArguments(),
-        as type: RowDecoder.Type = RowDecoder.self)
-    -> QueryInterfaceRequest<RowDecoder>
+        as type: RowDecoder.Type = RowDecoder.self
+    )
+        -> QueryInterfaceRequest<RowDecoder>
     {
         all().select(SQL(sql: sql, arguments: arguments), as: type)
     }
@@ -266,8 +269,9 @@ extension TableRecord {
     /// ```
     public static func select<RowDecoder>(
         literal sqlLiteral: SQL,
-        as type: RowDecoder.Type = RowDecoder.self)
-    -> QueryInterfaceRequest<RowDecoder>
+        as type: RowDecoder.Type = RowDecoder.self
+    )
+        -> QueryInterfaceRequest<RowDecoder>
     {
         all().select(sqlLiteral, as: type)
     }
@@ -306,8 +310,10 @@ extension TableRecord {
     /// let request = try Citizenship.selectPrimaryKey(as: Citizenship.ID.self)
     /// let ids = try request.fetchAll(db) // [Citizenship.ID]
     /// ```
-    public static func selectPrimaryKey<PrimaryKey>(as type: PrimaryKey.Type = PrimaryKey.self)
-    -> QueryInterfaceRequest<PrimaryKey>
+    public static func selectPrimaryKey<PrimaryKey>(
+        as type: PrimaryKey.Type = PrimaryKey.self
+    )
+        -> QueryInterfaceRequest<PrimaryKey>
     {
         all().selectPrimaryKey(as: type)
     }
@@ -337,8 +343,7 @@ extension TableRecord {
     /// let ids = try Player.selectPrimaryKey(as: Int64.self).fetchSet(db)
     /// ```
     public static func selectID() -> QueryInterfaceRequest<Self.ID>
-    where Self: Identifiable
-    {
+    where Self: Identifiable {
         all().selectID()
     }
 
@@ -495,7 +500,7 @@ extension TableRecord {
     ///
     /// - parameter keys: A collection of primary keys
     public static func filter(
-        keys: some Collection<some DatabaseValueConvertible>
+        keys: some Swift.Collection<some DatabaseValueConvertible>
     ) -> QueryInterfaceRequest<Self> {
         all().filter(keys: keys)
     }
@@ -570,8 +575,9 @@ extension TableRecord {
     /// ```
     public static func filter(
         sql: String,
-        arguments: StatementArguments = StatementArguments())
-    -> QueryInterfaceRequest<Self>
+        arguments: StatementArguments = StatementArguments()
+    )
+        -> QueryInterfaceRequest<Self>
     {
         filter(SQL(sql: sql, arguments: arguments))
     }
@@ -687,8 +693,9 @@ extension TableRecord {
     /// ```
     public static func order(
         sql: String,
-        arguments: StatementArguments = StatementArguments())
-    -> QueryInterfaceRequest<Self>
+        arguments: StatementArguments = StatementArguments()
+    )
+        -> QueryInterfaceRequest<Self>
     {
         all().order(SQL(sql: sql, arguments: arguments))
     }
@@ -883,7 +890,7 @@ extension TableRecord where Self: Identifiable, ID: DatabaseValueConvertible {
     ///
     /// - parameter ids: A collection of primary keys
     public static func filter(
-        ids: some Collection<ID>
+        ids: some Swift.Collection<ID>
     ) -> QueryInterfaceRequest<Self> {
         all().filter(ids: ids)
     }

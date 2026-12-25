@@ -6,13 +6,14 @@ public struct JoinAssociation<Origin, Destination> {
     /// Creates a `JoinAssociation` whose key is the table name of the relation.
     init(
         to relation: SQLRelation,
-        condition: SQLAssociationCondition)
-    {
+        condition: SQLAssociationCondition
+    ) {
         _sqlAssociation = _SQLAssociation(
             key: .inflected(relation.source.tableName),
             condition: condition,
             relation: relation,
-            cardinality: .toOne)
+            cardinality: .toOne
+        )
     }
 }
 

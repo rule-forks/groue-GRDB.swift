@@ -682,8 +682,7 @@ extension TableRequest where Self: FilteredRequest, Self: TypedRequest {
     ///
     /// - parameter keys: A collection of primary keys
     public func filter<Keys>(keys: Keys) -> Self
-    where Keys: Collection, Keys.Element: DatabaseValueConvertible
-    {
+    where Keys: Swift.Collection, Keys.Element: DatabaseValueConvertible {
         // In order to encode keys in the database, we perform a runtime check
         // for EncodableRecord, and look for a customized encoding strategy.
         // Such dynamic dispatch is unusual in GRDB, but static dispatch
@@ -692,7 +691,7 @@ extension TableRequest where Self: FilteredRequest, Self: TypedRequest {
         // `deleteAll(_:ids:)` etc.
         if let recordType = RowDecoder.self as? any EncodableRecord.Type {
             if Keys.Element.self == Data.self || Keys.Element.self == Optional<Data>.self {
-                let datas = keys.compactMap { ($0 as! Data?) }
+                let datas = keys.compactMap { $0 as? Data }
                 if datas.isEmpty {
                     // Don't hit the database
                     return none()
@@ -701,11 +700,10 @@ extension TableRequest where Self: FilteredRequest, Self: TypedRequest {
                 return filterWhenConnected(keys: { [databaseTableName] db in
                     let column = try db.filteringPrimaryKeyColumn(databaseTableName)
                     let strategy = recordType.databaseDataEncodingStrategy(for: column)
-                    let expressions = try datas.map { try strategy.encode($0).sqlExpression }
-                    return expressions
+                    return try datas.map { try strategy.encode($0).sqlExpression }
                 })
             } else if Keys.Element.self == Date.self || Keys.Element.self == Optional<Date>.self {
-                let dates = keys.compactMap { ($0 as! Date?) }
+                let dates = keys.compactMap { $0 as? Date }
                 if dates.isEmpty {
                     // Don't hit the database
                     return none()
@@ -714,11 +712,10 @@ extension TableRequest where Self: FilteredRequest, Self: TypedRequest {
                 return filterWhenConnected(keys: { [databaseTableName] db in
                     let column = try db.filteringPrimaryKeyColumn(databaseTableName)
                     let strategy = recordType.databaseDateEncodingStrategy(for: column)
-                    let expressions = dates.map { strategy.encode($0).sqlExpression }
-                    return expressions
+                    return dates.map { strategy.encode($0).sqlExpression }
                 })
             } else if Keys.Element.self == UUID.self || Keys.Element.self == Optional<UUID>.self {
-                let uuids = keys.compactMap { ($0 as! UUID?) }
+                let uuids = keys.compactMap { $0 as? UUID }
                 if uuids.isEmpty {
                     // Don't hit the database
                     return none()
@@ -727,8 +724,7 @@ extension TableRequest where Self: FilteredRequest, Self: TypedRequest {
                 return filterWhenConnected(keys: { [databaseTableName] db in
                     let column = try db.filteringPrimaryKeyColumn(databaseTableName)
                     let strategy = recordType.databaseUUIDEncodingStrategy(for: column)
-                    let expressions = uuids.map { strategy.encode($0).sqlExpression }
-                    return expressions
+                    return uuids.map { strategy.encode($0).sqlExpression }
                 })
             }
         }
@@ -827,22 +823,27 @@ extension TableRequest where Self: FilteredRequest, Self: TypedRequest {
                     // or unique index).
                     guard let columns = try db.columnsForUniqueKey(key.keys, in: databaseTableName) else {
                         if (try? db.viewExists(databaseTableName)) == true {
-                            fatalError("""
+                            fatalError(
+                                """
                                 database view \(databaseTableName) has no unique key on column(s) \
                                 \(key.keys.sorted().joined(separator: ", "))
-                                """)
+                                """
+                            )
                         } else {
-                            fatalError("""
+                            fatalError(
+                                """
                                 table \(databaseTableName) has no unique key on column(s) \
                                 \(key.keys.sorted().joined(separator: ", "))
-                                """)
+                                """
+                            )
                         }
                     }
 
                     let lowercaseColumns = columns.map { $0.lowercased() }
-                    return key
+                    return
+                        key
                         // Preserve ordering of columns in the unique index
-                        .sorted { (kv1, kv2) in
+                        .sorted { kv1, kv2 in
                             guard let index1 = lowercaseColumns.firstIndex(of: kv1.key.lowercased()) else {
                                 // We allow extra columns which are not in the unique key
                                 // Put them last in the query
@@ -855,7 +856,7 @@ extension TableRequest where Self: FilteredRequest, Self: TypedRequest {
                             }
                             return index1 < index2
                         }
-                        .map { (column, value) in Column(column) == value }
+                        .map { column, value in Column(column) == value }
                         .joined(operator: .and)
                 }
                 .joined(operator: .or)
@@ -864,10 +865,11 @@ extension TableRequest where Self: FilteredRequest, Self: TypedRequest {
 }
 
 extension TableRequest
-where Self: FilteredRequest,
-      Self: TypedRequest,
-      RowDecoder: Identifiable,
-      RowDecoder.ID: DatabaseValueConvertible
+where
+    Self: FilteredRequest,
+    Self: TypedRequest,
+    RowDecoder: Identifiable,
+    RowDecoder.ID: DatabaseValueConvertible
 {
     /// Filters by primary key.
     ///
@@ -899,7 +901,7 @@ where Self: FilteredRequest,
     /// ```
     ///
     /// - parameter ids: A collection of primary keys
-    public func filter(ids: some Collection<RowDecoder.ID>) -> Self {
+    public func filter(ids: some Swift.Collection<RowDecoder.ID>) -> Self {
         filter(keys: ids)
     }
 }
@@ -1714,7 +1716,8 @@ extension JoinableRequest where Self: SelectionRequest {
         // TODO: find a way to prefix the selection with the association key
         let alias = TableAlias()
         let selection = association._sqlAssociation.destination.relation.selectionPromise
-        return self
+        return
+            self
             .joining(optional: association.aliased(alias))
             .annotatedWhenConnected(with: { db in
                 try selection.resolve(db).map { selection in
@@ -1776,7 +1779,8 @@ extension JoinableRequest where Self: SelectionRequest {
         // TODO: find a way to prefix the selection with the association key
         let selection = association._sqlAssociation.destination.relation.selectionPromise
         let alias = TableAlias()
-        return self
+        return
+            self
             .joining(required: association.aliased(alias))
             .annotatedWhenConnected(with: { db in
                 try selection.resolve(db).map { selection in
@@ -1984,11 +1988,10 @@ extension DerivableRequest {
     private func annotated(with aggregate: AssociationAggregate<RowDecoder>) -> Self {
         var request = self
         let expression = aggregate.prepare(&request)
-        if let key = aggregate.key {
-            return request.annotated(with: expression.forKey(key))
-        } else {
+        guard let key = aggregate.key else {
             return request.annotated(with: expression)
         }
+        return request.annotated(with: expression.forKey(key))
     }
 
     /// Appends association aggregates to the selected columns.

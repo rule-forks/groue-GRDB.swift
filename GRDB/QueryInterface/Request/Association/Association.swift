@@ -286,7 +286,7 @@ extension Association {
 // MARK: - AssociationToOne
 
 /// An association that defines a to-one connection.
-public protocol AssociationToOne: Association { }
+public protocol AssociationToOne: Association {}
 
 extension AssociationToOne {
     public func forKey(_ key: String) -> Self {
@@ -324,7 +324,7 @@ extension AssociationToOne {
 /// - ``min(_:)-6al4w``
 /// - ``sum(_:)-6ge96``
 /// - ``total(_:)-56v8i``
-public protocol AssociationToMany: Association { }
+public protocol AssociationToMany: Association {}
 
 extension AssociationToMany {
     public func forKey(_ key: String) -> Self {

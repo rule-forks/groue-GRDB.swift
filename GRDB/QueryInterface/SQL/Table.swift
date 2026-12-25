@@ -211,7 +211,7 @@ extension Table {
     ///     let rows = try request.fetchAll(db) // empty array
     /// }
     public func none() -> QueryInterfaceRequest<RowDecoder> {
-        all().none() // don't laugh
+        all().none()  // don't laugh
     }
 
     /// Returns a request that selects the provided result columns.
@@ -258,8 +258,9 @@ extension Table {
     /// ```
     public func select(
         sql: String,
-        arguments: StatementArguments = StatementArguments())
-    -> QueryInterfaceRequest<RowDecoder>
+        arguments: StatementArguments = StatementArguments()
+    )
+        -> QueryInterfaceRequest<RowDecoder>
     {
         all().select(SQL(sql: sql, arguments: arguments))
     }
@@ -304,8 +305,9 @@ extension Table {
     /// ```
     public func select<T>(
         _ selection: [any SQLSelectable],
-        as type: T.Type = T.self)
-    -> QueryInterfaceRequest<T>
+        as type: T.Type = T.self
+    )
+        -> QueryInterfaceRequest<T>
     {
         all().select(selection, as: type)
     }
@@ -334,8 +336,9 @@ extension Table {
     /// ```
     public func select<T>(
         _ selection: any SQLSelectable...,
-        as type: T.Type = T.self)
-    -> QueryInterfaceRequest<T>
+        as type: T.Type = T.self
+    )
+        -> QueryInterfaceRequest<T>
     {
         all().select(selection, as: type)
     }
@@ -360,8 +363,9 @@ extension Table {
     public func select<T>(
         sql: String,
         arguments: StatementArguments = StatementArguments(),
-        as type: T.Type = T.self)
-    -> QueryInterfaceRequest<T>
+        as type: T.Type = T.self
+    )
+        -> QueryInterfaceRequest<T>
     {
         all().select(SQL(sql: sql, arguments: arguments), as: type)
     }
@@ -382,8 +386,9 @@ extension Table {
     /// ```
     public func select<T>(
         literal sqlLiteral: SQL,
-        as type: T.Type = T.self)
-    -> QueryInterfaceRequest<T>
+        as type: T.Type = T.self
+    )
+        -> QueryInterfaceRequest<T>
     {
         all().select(sqlLiteral, as: type)
     }
@@ -422,8 +427,10 @@ extension Table {
     /// let request = try citizenshipTable.selectPrimaryKey(as: Citizenship.ID.self)
     /// let ids = try request.fetchAll(db) // [Citizenship.ID]
     /// ```
-    public func selectPrimaryKey<PrimaryKey>(as type: PrimaryKey.Type = PrimaryKey.self)
-    -> QueryInterfaceRequest<PrimaryKey>
+    public func selectPrimaryKey<PrimaryKey>(
+        as type: PrimaryKey.Type = PrimaryKey.self
+    )
+        -> QueryInterfaceRequest<PrimaryKey>
     {
         all().selectPrimaryKey(as: type)
     }
@@ -457,8 +464,7 @@ extension Table {
     /// let ids = try table.selectPrimaryKey(as: Int64.self).fetchSet(db)
     /// ```
     public func selectID() -> QueryInterfaceRequest<RowDecoder.ID>
-    where RowDecoder: Identifiable
-    {
+    where RowDecoder: Identifiable {
         all().selectID()
     }
 
@@ -546,7 +552,7 @@ extension Table {
     ///
     /// - parameter keys: A collection of primary keys
     public func filter(
-        keys: some Collection<some DatabaseValueConvertible>
+        keys: some Swift.Collection<some DatabaseValueConvertible>
     ) -> QueryInterfaceRequest<RowDecoder> {
         all().filter(keys: keys)
     }
@@ -621,8 +627,9 @@ extension Table {
     /// ```
     public func filter(
         sql: String,
-        arguments: StatementArguments = StatementArguments())
-    -> QueryInterfaceRequest<RowDecoder>
+        arguments: StatementArguments = StatementArguments()
+    )
+        -> QueryInterfaceRequest<RowDecoder>
     {
         filter(SQL(sql: sql, arguments: arguments))
     }
@@ -705,8 +712,9 @@ extension Table {
     /// ```
     public func order(
         sql: String,
-        arguments: StatementArguments = StatementArguments())
-    -> QueryInterfaceRequest<RowDecoder>
+        arguments: StatementArguments = StatementArguments()
+    )
+        -> QueryInterfaceRequest<RowDecoder>
     {
         all().order(SQL(sql: sql, arguments: arguments))
     }
@@ -824,7 +832,7 @@ extension Table where RowDecoder: Identifiable, RowDecoder.ID: DatabaseValueConv
     ///
     /// - parameter ids: A collection of primary keys
     public func filter(
-        ids: some Collection<RowDecoder.ID>
+        ids: some Swift.Collection<RowDecoder.ID>
     ) -> QueryInterfaceRequest<RowDecoder> {
         all().filter(ids: ids)
     }
@@ -1194,14 +1202,15 @@ extension Table {
     public func belongsTo<Destination>(
         _ destination: Destination.Type,
         key: String? = nil,
-        using foreignKey: ForeignKey? = nil)
-    -> BelongsToAssociation<RowDecoder, Destination>
-    where Destination: TableRecord
-    {
+        using foreignKey: ForeignKey? = nil
+    )
+        -> BelongsToAssociation<RowDecoder, Destination>
+    where Destination: TableRecord {
         BelongsToAssociation(
             to: Destination.relationForAll,
             key: key,
-            using: foreignKey)
+            using: foreignKey
+        )
     }
 
     /// Creates a ``HasManyAssociation`` between this table and the
@@ -1219,14 +1228,15 @@ extension Table {
     public func hasMany<Destination>(
         _ destination: Destination.Type,
         key: String? = nil,
-        using foreignKey: ForeignKey? = nil)
-    -> HasManyAssociation<RowDecoder, Destination>
-    where Destination: TableRecord
-    {
+        using foreignKey: ForeignKey? = nil
+    )
+        -> HasManyAssociation<RowDecoder, Destination>
+    where Destination: TableRecord {
         HasManyAssociation(
             to: Destination.relationForAll,
             key: key,
-            using: foreignKey)
+            using: foreignKey
+        )
     }
 
     /// Creates a ``HasOneAssociation`` between this table and the
@@ -1244,14 +1254,15 @@ extension Table {
     public func hasOne<Destination>(
         _ destination: Destination.Type,
         key: String? = nil,
-        using foreignKey: ForeignKey? = nil)
-    -> HasOneAssociation<RowDecoder, Destination>
-    where Destination: TableRecord
-    {
+        using foreignKey: ForeignKey? = nil
+    )
+        -> HasOneAssociation<RowDecoder, Destination>
+    where Destination: TableRecord {
         HasOneAssociation(
             to: Destination.relationForAll,
             key: key,
-            using: foreignKey)
+            using: foreignKey
+        )
     }
 }
 
@@ -1273,13 +1284,15 @@ extension Table {
     public func belongsTo<Destination>(
         _ destination: Table<Destination>,
         key: String? = nil,
-        using foreignKey: ForeignKey? = nil)
-    -> BelongsToAssociation<RowDecoder, Destination>
+        using foreignKey: ForeignKey? = nil
+    )
+        -> BelongsToAssociation<RowDecoder, Destination>
     {
         BelongsToAssociation(
             to: destination.relationForAll,
             key: key,
-            using: foreignKey)
+            using: foreignKey
+        )
     }
 
     /// Creates a ``HasManyAssociation`` between this table and the
@@ -1297,13 +1310,15 @@ extension Table {
     public func hasMany<Destination>(
         _ destination: Table<Destination>,
         key: String? = nil,
-        using foreignKey: ForeignKey? = nil)
-    -> HasManyAssociation<RowDecoder, Destination>
+        using foreignKey: ForeignKey? = nil
+    )
+        -> HasManyAssociation<RowDecoder, Destination>
     {
         HasManyAssociation(
             to: destination.relationForAll,
             key: key,
-            using: foreignKey)
+            using: foreignKey
+        )
     }
 
     /// Creates a ``HasOneAssociation`` between this table and the
@@ -1321,13 +1336,15 @@ extension Table {
     public func hasOne<Destination>(
         _ destination: Table<Destination>,
         key: String? = nil,
-        using foreignKey: ForeignKey? = nil)
-    -> HasOneAssociation<RowDecoder, Destination>
+        using foreignKey: ForeignKey? = nil
+    )
+        -> HasOneAssociation<RowDecoder, Destination>
     {
         HasOneAssociation(
             to: destination.relationForAll,
             key: key,
-            using: foreignKey)
+            using: foreignKey
+        )
     }
 }
 
@@ -1345,17 +1362,20 @@ extension Table {
     /// - returns: An association to the common table expression.
     public func association<Destination>(
         to cte: CommonTableExpression<Destination>,
-        on condition: @escaping @Sendable (
-            _ left: TableAlias<RowDecoder>,
-            _ right: TableAlias<Destination>
-        ) -> any SQLExpressible)
-    -> JoinAssociation<RowDecoder, Destination>
+        on condition:
+            @escaping @Sendable (
+                _ left: TableAlias<RowDecoder>,
+                _ right: TableAlias<Destination>
+            ) -> any SQLExpressible
+    )
+        -> JoinAssociation<RowDecoder, Destination>
     {
         JoinAssociation(
             to: cte.relationForAll,
             condition: .expression { left, right in
                 condition(TableAlias(root: left), TableAlias(root: right)).sqlExpression
-            })
+            }
+        )
     }
 
     /// Creates an association to a common table expression.
@@ -1365,8 +1385,9 @@ extension Table {
     /// - parameter cte: A common table expression.
     /// - returns: An association to the common table expression.
     public func association<Destination>(
-        to cte: CommonTableExpression<Destination>)
-    -> JoinAssociation<RowDecoder, Destination>
+        to cte: CommonTableExpression<Destination>
+    )
+        -> JoinAssociation<RowDecoder, Destination>
     {
         JoinAssociation(to: cte.relationForAll, condition: .none)
     }
@@ -1390,20 +1411,21 @@ extension Table {
         _ destination: Target.RowDecoder.Type,
         through pivot: Pivot,
         using target: Target,
-        key: String? = nil)
-    -> HasManyThroughAssociation<RowDecoder, Target.RowDecoder>
-    where Pivot: Association,
-          Target: Association,
-          Pivot.OriginRowDecoder == RowDecoder,
-          Pivot.RowDecoder == Target.OriginRowDecoder
+        key: String? = nil
+    )
+        -> HasManyThroughAssociation<RowDecoder, Target.RowDecoder>
+    where
+        Pivot: Association,
+        Target: Association,
+        Pivot.OriginRowDecoder == RowDecoder,
+        Pivot.RowDecoder == Target.OriginRowDecoder
     {
         let association = HasManyThroughAssociation(through: pivot, using: target)
 
-        if let key {
-            return association.forKey(key)
-        } else {
+        guard let key else {
             return association
         }
+        return association.forKey(key)
     }
 
     /// Creates a ``HasOneThroughAssociation`` between this table and the
@@ -1422,20 +1444,21 @@ extension Table {
         _ destination: Target.RowDecoder.Type,
         through pivot: Pivot,
         using target: Target,
-        key: String? = nil)
-    -> HasOneThroughAssociation<RowDecoder, Target.RowDecoder>
-    where Pivot: AssociationToOne,
-          Target: AssociationToOne,
-          Pivot.OriginRowDecoder == RowDecoder,
-          Pivot.RowDecoder == Target.OriginRowDecoder
+        key: String? = nil
+    )
+        -> HasOneThroughAssociation<RowDecoder, Target.RowDecoder>
+    where
+        Pivot: AssociationToOne,
+        Target: AssociationToOne,
+        Pivot.OriginRowDecoder == RowDecoder,
+        Pivot.RowDecoder == Target.OriginRowDecoder
     {
         let association = HasOneThroughAssociation(through: pivot, using: target)
 
-        if let key {
-            return association.forKey(key)
-        } else {
+        guard let key else {
             return association
         }
+        return association.forKey(key)
     }
 }
 
@@ -1447,10 +1470,11 @@ extension Table {
     ///
     /// See the ``TableRecord`` method ``TableRecord/including(all:)``
     /// for more information.
-    public func including<A: AssociationToMany>(all association: A)
-    -> QueryInterfaceRequest<RowDecoder>
-    where A.OriginRowDecoder == RowDecoder
-    {
+    public func including<A: AssociationToMany>(
+        all association: A
+    )
+        -> QueryInterfaceRequest<RowDecoder>
+    where A.OriginRowDecoder == RowDecoder {
         all().including(all: association)
     }
 
@@ -1459,10 +1483,11 @@ extension Table {
     ///
     /// See the ``TableRecord`` method ``TableRecord/including(optional:)``
     /// for more information.
-    public func including<A: Association>(optional association: A)
-    -> QueryInterfaceRequest<RowDecoder>
-    where A.OriginRowDecoder == RowDecoder
-    {
+    public func including<A: Association>(
+        optional association: A
+    )
+        -> QueryInterfaceRequest<RowDecoder>
+    where A.OriginRowDecoder == RowDecoder {
         all().including(optional: association)
     }
 
@@ -1471,10 +1496,11 @@ extension Table {
     ///
     /// See the ``TableRecord`` method ``TableRecord/including(required:)``
     /// for more information.
-    public func including<A: Association>(required association: A)
-    -> QueryInterfaceRequest<RowDecoder>
-    where A.OriginRowDecoder == RowDecoder
-    {
+    public func including<A: Association>(
+        required association: A
+    )
+        -> QueryInterfaceRequest<RowDecoder>
+    where A.OriginRowDecoder == RowDecoder {
         all().including(required: association)
     }
 
@@ -1483,10 +1509,11 @@ extension Table {
     ///
     /// See the ``TableRecord`` method ``TableRecord/joining(optional:)``
     /// for more information.
-    public func joining<A: Association>(optional association: A)
-    -> QueryInterfaceRequest<RowDecoder>
-    where A.OriginRowDecoder == RowDecoder
-    {
+    public func joining<A: Association>(
+        optional association: A
+    )
+        -> QueryInterfaceRequest<RowDecoder>
+    where A.OriginRowDecoder == RowDecoder {
         all().joining(optional: association)
     }
 
@@ -1495,10 +1522,11 @@ extension Table {
     ///
     /// See the ``TableRecord`` method ``TableRecord/joining(required:)``
     /// for more information.
-    public func joining<A: Association>(required association: A)
-    -> QueryInterfaceRequest<RowDecoder>
-    where A.OriginRowDecoder == RowDecoder
-    {
+    public func joining<A: Association>(
+        required association: A
+    )
+        -> QueryInterfaceRequest<RowDecoder>
+    where A.OriginRowDecoder == RowDecoder {
         all().joining(required: association)
     }
 
@@ -1507,10 +1535,11 @@ extension Table {
     ///
     /// See the ``TableRecord`` method ``TableRecord/annotated(withOptional:)``
     /// for more information.
-    public func annotated<A: Association>(withOptional association: A)
-    -> QueryInterfaceRequest<RowDecoder>
-    where A.OriginRowDecoder == RowDecoder
-    {
+    public func annotated<A: Association>(
+        withOptional association: A
+    )
+        -> QueryInterfaceRequest<RowDecoder>
+    where A.OriginRowDecoder == RowDecoder {
         all().annotated(withOptional: association)
     }
 
@@ -1520,10 +1549,11 @@ extension Table {
     ///
     /// See the ``TableRecord`` method ``TableRecord/annotated(withRequired:)``
     /// for more information.
-    public func annotated<A: Association>(withRequired association: A)
-    -> QueryInterfaceRequest<RowDecoder>
-    where A.OriginRowDecoder == RowDecoder
-    {
+    public func annotated<A: Association>(
+        withRequired association: A
+    )
+        -> QueryInterfaceRequest<RowDecoder>
+    where A.OriginRowDecoder == RowDecoder {
         all().annotated(withRequired: association)
     }
 }
@@ -1600,8 +1630,9 @@ extension Table {
 }
 
 extension Table
-where RowDecoder: Identifiable,
-      RowDecoder.ID: DatabaseValueConvertible
+where
+    RowDecoder: Identifiable,
+    RowDecoder.ID: DatabaseValueConvertible
 {
     /// Returns whether a row exists for this primary key.
     ///
@@ -1698,7 +1729,7 @@ extension Table {
     @discardableResult
     public func deleteAll(
         _ db: Database,
-        keys: some Collection<some DatabaseValueConvertible>
+        keys: some Swift.Collection<some DatabaseValueConvertible>
     ) throws -> Int {
         if keys.isEmpty {
             // Avoid hitting the database
@@ -1740,8 +1771,9 @@ extension Table {
 }
 
 extension Table
-where RowDecoder: Identifiable,
-      RowDecoder.ID: DatabaseValueConvertible
+where
+    RowDecoder: Identifiable,
+    RowDecoder.ID: DatabaseValueConvertible
 {
     /// Deletes rows identified by their primary keys, and returns the number
     /// of deleted rows.
@@ -1775,7 +1807,7 @@ where RowDecoder: Identifiable,
     @discardableResult
     public func deleteAll(
         _ db: Database,
-        ids: some Collection<RowDecoder.ID>
+        ids: some Swift.Collection<RowDecoder.ID>
     ) throws -> Int {
         if ids.isEmpty {
             // Avoid hitting the database
@@ -1934,8 +1966,7 @@ extension Table {
         onConflict conflictResolution: Database.ConflictResolution? = nil,
         assignment: (DatabaseComponents) throws -> ColumnAssignment
     ) throws -> Int
-    where RowDecoder: TableRecord
-    {
+    where RowDecoder: TableRecord {
         try updateAll(db, onConflict: conflictResolution, [assignment(RowDecoder.databaseComponents)])
     }
 
@@ -1970,8 +2001,7 @@ extension Table {
         onConflict conflictResolution: Database.ConflictResolution? = nil,
         assignments: (DatabaseComponents) throws -> [ColumnAssignment]
     ) throws -> Int
-    where RowDecoder: TableRecord
-    {
+    where RowDecoder: TableRecord {
         try updateAll(db, onConflict: conflictResolution, assignments(RowDecoder.databaseComponents))
     }
 
@@ -1997,8 +2027,9 @@ extension Table {
     public func updateAll(
         _ db: Database,
         onConflict conflictResolution: Database.ConflictResolution? = nil,
-        _ assignments: [ColumnAssignment])
-    throws -> Int
+        _ assignments: [ColumnAssignment]
+    )
+        throws -> Int
     {
         try all().updateAll(db, onConflict: conflictResolution, assignments)
     }
@@ -2025,8 +2056,9 @@ extension Table {
     public func updateAll(
         _ db: Database,
         onConflict conflictResolution: Database.ConflictResolution? = nil,
-        _ assignments: ColumnAssignment...)
-    throws -> Int
+        _ assignments: ColumnAssignment...
+    )
+        throws -> Int
     {
         try updateAll(db, onConflict: conflictResolution, assignments)
     }

@@ -3,22 +3,6 @@
 /// `SQLSubquery` is an opaque representation of an SQL subquery.
 public struct SQLSubquery: Sendable {
     private var impl: Impl
-
-    private enum Impl {
-        /// A literal SQL query
-        case literal(SQL)
-
-        /// A query interface relation
-        case relation(SQLRelation)
-    }
-
-    static func literal(_ sqlLiteral: SQL) -> Self {
-        self.init(impl: .literal(sqlLiteral))
-    }
-
-    static func relation(_ relation: SQLRelation) -> Self {
-        self.init(impl: .relation(relation))
-    }
 }
 
 extension SQLSubquery {
@@ -42,15 +26,15 @@ extension SQLSubquery {
     ///     row.scopes["cte"] // [a:1, b:2]
     func columnCount(_ db: Database) throws -> Int {
         switch impl {
-        case let .literal(sqlLiteral):
+        case .literal(let sqlLiteral):
             // Compile request. We can freely use the statement cache because we
             // do not execute the statement or modify its arguments.
             let context = SQLGenerationContext(db)
             let sql = try sqlLiteral.sql(context)
             let statement = try db.cachedStatement(sql: sql)
             return statement.columnCount
-            
-        case let .relation(relation):
+
+        case .relation(let relation):
             return try SQLQueryGenerator(relation: relation).columnCount(db)
         }
     }
@@ -76,28 +60,13 @@ extension SQLSubquery {
     /// - returns: An SQL string.
     func sql(_ context: SQLGenerationContext) throws -> String {
         switch impl {
-        case let .literal(sqlLiteral):
+        case .literal(let sqlLiteral):
             return try sqlLiteral.sql(context)
-            
-        case let .relation(relation):
+
+        case .relation(let relation):
             return try SQLQueryGenerator(relation: relation).requestSQL(context)
         }
     }
-}
-
-// MARK: - SQLSubqueryable
-
-/// A type that can be used as SQL subquery.
-///
-/// Related SQLite documentation <https://www.sqlite.org/syntax/select-stmt.html>
-///
-/// ## Topics
-///
-/// ### Supporting Types
-///
-/// - ``SQLSubquery``
-public protocol SQLSubqueryable: SQLSpecificExpressible {
-    var sqlSubquery: SQLSubquery { get }
 }
 
 extension SQLSubquery: SQLSubqueryable {
@@ -106,31 +75,21 @@ extension SQLSubquery: SQLSubqueryable {
     public var sqlSubquery: SQLSubquery { self }
 }
 
-extension SQLSubqueryable {
-    /// Returns a subquery expression.
-    public var sqlExpression: SQLExpression {
-        .subquery(sqlSubquery)
-    }
-}
+extension SQLSubquery {
 
-extension SQLSubqueryable {
-    /// Returns an expression that checks the inclusion of the expression in
-    /// the subquery.
-    ///
-    ///     // 1000 IN (SELECT score FROM player)
-    ///     let request = Player.select(Column("score"), as: Int.self)
-    ///     let condition = request.contains(1000)
-    public func contains(_ element: some SQLExpressible) -> SQLExpression {
-        SQLCollection.subquery(sqlSubquery).contains(element.sqlExpression)
+    private enum Impl {
+        /// A literal SQL query
+        case literal(SQL)
+
+        /// A query interface relation
+        case relation(SQLRelation)
     }
 
-    /// Returns an expression that is true if and only if the subquery would
-    /// return one or more rows.
-    ///
-    ///     // EXISTS (SELECT * FROM player WHERE name = 'Arthur')
-    ///     let request = Player.filter(Column("name") == "Arthur")
-    ///     let condition = request.exists()
-    public func exists() -> SQLExpression {
-        .exists(sqlSubquery)
+    static func literal(_ sqlLiteral: SQL) -> Self {
+        self.init(impl: .literal(sqlLiteral))
+    }
+
+    static func relation(_ relation: SQLRelation) -> Self {
+        self.init(impl: .relation(relation))
     }
 }

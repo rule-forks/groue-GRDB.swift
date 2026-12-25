@@ -134,8 +134,9 @@ public final class ColumnDefinition {
     @discardableResult
     public func primaryKey(
         onConflict conflictResolution: Database.ConflictResolution? = nil,
-        autoincrement: Bool = false)
-    -> Self
+        autoincrement: Bool = false
+    )
+        -> Self
     {
         primaryKey = (conflictResolution: conflictResolution, autoincrement: autoincrement)
         return self
@@ -326,7 +327,7 @@ public final class ColumnDefinition {
     /// - returns: `self` so that you can further refine the column definition.
     @discardableResult
     public func collate(_ collation: Database.CollationName) -> Self {
-        collationName = collation.rawValue
+        collationName = String(collation)
         return self
     }
 
@@ -349,269 +350,277 @@ public final class ColumnDefinition {
         collationName = collation.name
         return self
     }
-    
-#if GRDBCUSTOMSQLITE || SQLITE_HAS_CODEC
-    /// Defines the column as a generated column.
-    ///
-    /// For example:
-    ///
-    /// ```swift
-    /// // CREATE TABLE player(
-    /// //   id INTEGER PRIMARY KEY AUTOINCREMENT,
-    /// //   score INTEGER NOT NULL,
-    /// //   bonus INTEGER NOT NULL,
-    /// //   totalScore INTEGER GENERATED ALWAYS AS (score + bonus) VIRTUAL
-    /// // )
-    /// try db.create(table: "player") { t in
-    ///     t.autoIncrementedPrimaryKey("id")
-    ///     t.column("score", .integer).notNull()
-    ///     t.column("bonus", .integer).notNull()
-    ///     t.column("totalScore", .integer).generatedAs(sql: "score + bonus")
-    /// }
-    /// ```
-    ///
-    /// To remove the generated columns from the selection of record types,
-    /// define their `databaseSelection`:
-    ///
-    /// ```swift
-    /// struct Player: Codable {
-    ///     // No property for `totalScore`
-    ///     var id: Int64
-    ///     var score: Int
-    ///     var bonus: Int
-    /// }
-    ///
-    /// extension Player: FetchableRecord, PersistableRecord {
-    ///     static var databaseSelection: [any SQLSelectable] {
-    ///         // Option 1
-    ///         [Column("id"), Column("score"), Column("bonus")]
-    ///         // Option 2
-    ///         [.allColumns(excluding: ["totalScore"])]
-    ///     }
-    /// }
-    ///
-    /// // SELECT id, score, bonus FROM player
-    /// let players = try dbQueue.read { db in
-    ///     try Player.fetchAll(db)
-    /// }
-    /// ```
-    ///
-    /// Related SQLite documentation: <https://sqlite.org/gencol.html>
-    ///
-    /// - parameters:
-    ///     - sql: An SQL expression.
-    ///     - qualification: The generated column's qualification, which
-    ///       defaults to ``GeneratedColumnQualification/virtual``.
-    /// - returns: `self` so that you can further refine the column definition.
-    @discardableResult
-    public func generatedAs(
-        sql: String,
-        _ qualification: GeneratedColumnQualification = .virtual)
-    -> Self
-    {
-        let expression = SQL(sql: sql).sqlExpression
-        generatedColumnConstraint = GeneratedColumnConstraint(
-            expression: expression,
-            qualification: qualification)
-        return self
-    }
-    
-    /// Defines the column as a generated column.
-    ///
-    /// For example:
-    ///
-    /// ```swift
-    /// // CREATE TABLE player(
-    /// //   id INTEGER PRIMARY KEY AUTOINCREMENT,
-    /// //   score INTEGER NOT NULL,
-    /// //   bonus INTEGER NOT NULL,
-    /// //   totalScore INTEGER GENERATED ALWAYS AS (score + bonus) VIRTUAL
-    /// // )
-    /// try db.create(table: "player") { t in
-    ///     t.autoIncrementedPrimaryKey("id")
-    ///     t.column("score", .integer).notNull()
-    ///     t.column("bonus", .integer).notNull()
-    ///     t.column("totalScore", .integer).generatedAs(Column("score") + Column("bonus"))
-    /// }
-    /// ```
-    ///
-    /// To remove the generated columns from the selection of record types,
-    /// define their `databaseSelection`:
-    ///
-    /// ```swift
-    /// struct Player: Codable {
-    ///     // No property for `totalScore`
-    ///     var id: Int64
-    ///     var score: Int
-    ///     var bonus: Int
-    /// }
-    ///
-    /// extension Player: FetchableRecord, PersistableRecord {
-    ///     static var databaseSelection: [any SQLSelectable] {
-    ///         // Option 1
-    ///         [Column("id"), Column("score"), Column("bonus")]
-    ///         // Option 2
-    ///         [.allColumns(excluding: ["totalScore"])]
-    ///     }
-    /// }
-    ///
-    /// // SELECT id, score, bonus FROM player
-    /// let players = try dbQueue.read { db in
-    ///     try Player.fetchAll(db)
-    /// }
-    /// ```
-    ///
-    /// Related SQLite documentation: <https://sqlite.org/gencol.html>
-    ///
-    /// - parameters:
-    ///     - expression: The generated expression.
-    ///     - qualification: The generated column's qualification, which
-    ///       defaults to ``GeneratedColumnQualification/virtual``.
-    /// - returns: `self` so that you can further refine the column definition.
-    @discardableResult
-    public func generatedAs(
-        _ expression: some SQLExpressible,
-        _ qualification: GeneratedColumnQualification = .virtual)
-    -> Self
-    {
-        generatedColumnConstraint = GeneratedColumnConstraint(
-            expression: expression.sqlExpression,
-            qualification: qualification)
-        return self
-    }
-#else
-    /// Defines the column as a generated column.
-    ///
-    /// For example:
-    ///
-    /// ```swift
-    /// // CREATE TABLE player(
-    /// //   id INTEGER PRIMARY KEY AUTOINCREMENT,
-    /// //   score INTEGER NOT NULL,
-    /// //   bonus INTEGER NOT NULL,
-    /// //   totalScore INTEGER GENERATED ALWAYS AS (score + bonus) VIRTUAL
-    /// // )
-    /// try db.create(table: "player") { t in
-    ///     t.autoIncrementedPrimaryKey("id")
-    ///     t.column("score", .integer).notNull()
-    ///     t.column("bonus", .integer).notNull()
-    ///     t.column("totalScore", .integer).generatedAs(sql: "score + bonus")
-    /// }
-    /// ```
-    ///
-    /// To remove the generated columns from the selection of record types,
-    /// define their `databaseSelection`:
-    ///
-    /// ```swift
-    /// struct Player: Codable {
-    ///     // No property for `totalScore`
-    ///     var id: Int64
-    ///     var score: Int
-    ///     var bonus: Int
-    /// }
-    ///
-    /// extension Player: FetchableRecord, PersistableRecord {
-    ///     static var databaseSelection: [any SQLSelectable] {
-    ///         // Option 1
-    ///         [Column("id"), Column("score"), Column("bonus")]
-    ///         // Option 2
-    ///         [.allColumns(excluding: ["totalScore"])]
-    ///     }
-    /// }
-    ///
-    /// // SELECT id, score, bonus FROM player
-    /// let players = try dbQueue.read { db in
-    ///     try Player.fetchAll(db)
-    /// }
-    /// ```
-    ///
-    /// Related SQLite documentation: <https://sqlite.org/gencol.html>
-    ///
-    /// - parameters:
-    ///     - sql: An SQL expression.
-    ///     - qualification: The generated column's qualification, which
-    ///       defaults to ``GeneratedColumnQualification/virtual``.
-    /// - returns: `self` so that you can further refine the column definition.
-    @available(iOS 15, macOS 12, tvOS 15, watchOS 8, *) // SQLite 3.35.0+ (3.31 actually)
-    @discardableResult
-    public func generatedAs(
-        sql: String,
-        _ qualification: GeneratedColumnQualification = .virtual)
-    -> Self
-    {
-        let expression = SQL(sql: sql).sqlExpression
-        generatedColumnConstraint = GeneratedColumnConstraint(
-            expression: expression,
-            qualification: qualification)
-        return self
-    }
-    
-    /// Defines the column as a generated column.
-    ///
-    /// For example:
-    ///
-    /// ```swift
-    /// // CREATE TABLE player(
-    /// //   id INTEGER PRIMARY KEY AUTOINCREMENT,
-    /// //   score INTEGER NOT NULL,
-    /// //   bonus INTEGER NOT NULL,
-    /// //   totalScore INTEGER GENERATED ALWAYS AS (score + bonus) VIRTUAL
-    /// // )
-    /// try db.create(table: "player") { t in
-    ///     t.autoIncrementedPrimaryKey("id")
-    ///     t.column("score", .integer).notNull()
-    ///     t.column("bonus", .integer).notNull()
-    ///     t.column("totalScore", .integer).generatedAs(Column("score") + Column("bonus"))
-    /// }
-    /// ```
-    ///
-    /// To remove the generated columns from the selection of record types,
-    /// define their `databaseSelection`:
-    ///
-    /// ```swift
-    /// struct Player: Codable {
-    ///     // No property for `totalScore`
-    ///     var id: Int64
-    ///     var score: Int
-    ///     var bonus: Int
-    /// }
-    ///
-    /// extension Player: FetchableRecord, PersistableRecord {
-    ///     static var databaseSelection: [any SQLSelectable] {
-    ///         // Option 1
-    ///         [Column("id"), Column("score"), Column("bonus")]
-    ///         // Option 2
-    ///         [.allColumns(excluding: ["totalScore"])]
-    ///     }
-    /// }
-    ///
-    /// // SELECT id, score, bonus FROM player
-    /// let players = try dbQueue.read { db in
-    ///     try Player.fetchAll(db)
-    /// }
-    /// ```
-    ///
-    /// Related SQLite documentation: <https://sqlite.org/gencol.html>
-    ///
-    /// - parameters:
-    ///     - expression: The generated expression.
-    ///     - qualification: The generated column's qualification, which
-    ///       defaults to ``GeneratedColumnQualification/virtual``.
-    /// - returns: `self` so that you can further refine the column definition.
-    @available(iOS 15, macOS 12, tvOS 15, watchOS 8, *) // SQLite 3.35.0+ (3.31 actually)
-    @discardableResult
-    public func generatedAs(
-        _ expression: some SQLExpressible,
-        _ qualification: GeneratedColumnQualification = .virtual)
-    -> Self
-    {
-        generatedColumnConstraint = GeneratedColumnConstraint(
-            expression: expression.sqlExpression,
-            qualification: qualification)
-        return self
-    }
-#endif
-    
+
+    #if GRDBCUSTOMSQLITE || SQLITE_HAS_CODEC
+        /// Defines the column as a generated column.
+        ///
+        /// For example:
+        ///
+        /// ```swift
+        /// // CREATE TABLE player(
+        /// //   id INTEGER PRIMARY KEY AUTOINCREMENT,
+        /// //   score INTEGER NOT NULL,
+        /// //   bonus INTEGER NOT NULL,
+        /// //   totalScore INTEGER GENERATED ALWAYS AS (score + bonus) VIRTUAL
+        /// // )
+        /// try db.create(table: "player") { t in
+        ///     t.autoIncrementedPrimaryKey("id")
+        ///     t.column("score", .integer).notNull()
+        ///     t.column("bonus", .integer).notNull()
+        ///     t.column("totalScore", .integer).generatedAs(sql: "score + bonus")
+        /// }
+        /// ```
+        ///
+        /// To remove the generated columns from the selection of record types,
+        /// define their `databaseSelection`:
+        ///
+        /// ```swift
+        /// struct Player: Codable {
+        ///     // No property for `totalScore`
+        ///     var id: Int64
+        ///     var score: Int
+        ///     var bonus: Int
+        /// }
+        ///
+        /// extension Player: FetchableRecord, PersistableRecord {
+        ///     static var databaseSelection: [any SQLSelectable] {
+        ///         // Option 1
+        ///         [Column("id"), Column("score"), Column("bonus")]
+        ///         // Option 2
+        ///         [.allColumns(excluding: ["totalScore"])]
+        ///     }
+        /// }
+        ///
+        /// // SELECT id, score, bonus FROM player
+        /// let players = try dbQueue.read { db in
+        ///     try Player.fetchAll(db)
+        /// }
+        /// ```
+        ///
+        /// Related SQLite documentation: <https://sqlite.org/gencol.html>
+        ///
+        /// - parameters:
+        ///     - sql: An SQL expression.
+        ///     - qualification: The generated column's qualification, which
+        ///       defaults to ``GeneratedColumnQualification/virtual``.
+        /// - returns: `self` so that you can further refine the column definition.
+        @discardableResult
+        public func generatedAs(
+            sql: String,
+            _ qualification: GeneratedColumnQualification = .virtual
+        )
+            -> Self
+        {
+            let expression = SQL(sql: sql).sqlExpression
+            generatedColumnConstraint = GeneratedColumnConstraint(
+                expression: expression,
+                qualification: qualification
+            )
+            return self
+        }
+
+        /// Defines the column as a generated column.
+        ///
+        /// For example:
+        ///
+        /// ```swift
+        /// // CREATE TABLE player(
+        /// //   id INTEGER PRIMARY KEY AUTOINCREMENT,
+        /// //   score INTEGER NOT NULL,
+        /// //   bonus INTEGER NOT NULL,
+        /// //   totalScore INTEGER GENERATED ALWAYS AS (score + bonus) VIRTUAL
+        /// // )
+        /// try db.create(table: "player") { t in
+        ///     t.autoIncrementedPrimaryKey("id")
+        ///     t.column("score", .integer).notNull()
+        ///     t.column("bonus", .integer).notNull()
+        ///     t.column("totalScore", .integer).generatedAs(Column("score") + Column("bonus"))
+        /// }
+        /// ```
+        ///
+        /// To remove the generated columns from the selection of record types,
+        /// define their `databaseSelection`:
+        ///
+        /// ```swift
+        /// struct Player: Codable {
+        ///     // No property for `totalScore`
+        ///     var id: Int64
+        ///     var score: Int
+        ///     var bonus: Int
+        /// }
+        ///
+        /// extension Player: FetchableRecord, PersistableRecord {
+        ///     static var databaseSelection: [any SQLSelectable] {
+        ///         // Option 1
+        ///         [Column("id"), Column("score"), Column("bonus")]
+        ///         // Option 2
+        ///         [.allColumns(excluding: ["totalScore"])]
+        ///     }
+        /// }
+        ///
+        /// // SELECT id, score, bonus FROM player
+        /// let players = try dbQueue.read { db in
+        ///     try Player.fetchAll(db)
+        /// }
+        /// ```
+        ///
+        /// Related SQLite documentation: <https://sqlite.org/gencol.html>
+        ///
+        /// - parameters:
+        ///     - expression: The generated expression.
+        ///     - qualification: The generated column's qualification, which
+        ///       defaults to ``GeneratedColumnQualification/virtual``.
+        /// - returns: `self` so that you can further refine the column definition.
+        @discardableResult
+        public func generatedAs(
+            _ expression: some SQLExpressible,
+            _ qualification: GeneratedColumnQualification = .virtual
+        )
+            -> Self
+        {
+            generatedColumnConstraint = GeneratedColumnConstraint(
+                expression: expression.sqlExpression,
+                qualification: qualification
+            )
+            return self
+        }
+    #else
+        /// Defines the column as a generated column.
+        ///
+        /// For example:
+        ///
+        /// ```swift
+        /// // CREATE TABLE player(
+        /// //   id INTEGER PRIMARY KEY AUTOINCREMENT,
+        /// //   score INTEGER NOT NULL,
+        /// //   bonus INTEGER NOT NULL,
+        /// //   totalScore INTEGER GENERATED ALWAYS AS (score + bonus) VIRTUAL
+        /// // )
+        /// try db.create(table: "player") { t in
+        ///     t.autoIncrementedPrimaryKey("id")
+        ///     t.column("score", .integer).notNull()
+        ///     t.column("bonus", .integer).notNull()
+        ///     t.column("totalScore", .integer).generatedAs(sql: "score + bonus")
+        /// }
+        /// ```
+        ///
+        /// To remove the generated columns from the selection of record types,
+        /// define their `databaseSelection`:
+        ///
+        /// ```swift
+        /// struct Player: Codable {
+        ///     // No property for `totalScore`
+        ///     var id: Int64
+        ///     var score: Int
+        ///     var bonus: Int
+        /// }
+        ///
+        /// extension Player: FetchableRecord, PersistableRecord {
+        ///     static var databaseSelection: [any SQLSelectable] {
+        ///         // Option 1
+        ///         [Column("id"), Column("score"), Column("bonus")]
+        ///         // Option 2
+        ///         [.allColumns(excluding: ["totalScore"])]
+        ///     }
+        /// }
+        ///
+        /// // SELECT id, score, bonus FROM player
+        /// let players = try dbQueue.read { db in
+        ///     try Player.fetchAll(db)
+        /// }
+        /// ```
+        ///
+        /// Related SQLite documentation: <https://sqlite.org/gencol.html>
+        ///
+        /// - parameters:
+        ///     - sql: An SQL expression.
+        ///     - qualification: The generated column's qualification, which
+        ///       defaults to ``GeneratedColumnQualification/virtual``.
+        /// - returns: `self` so that you can further refine the column definition.
+        @available(iOS 15, macOS 12, tvOS 15, watchOS 8, *)  // SQLite 3.35.0+ (3.31 actually)
+        @discardableResult
+        public func generatedAs(
+            sql: String,
+            _ qualification: GeneratedColumnQualification = .virtual
+        )
+            -> Self
+        {
+            let expression = SQL(sql: sql).sqlExpression
+            generatedColumnConstraint = GeneratedColumnConstraint(
+                expression: expression,
+                qualification: qualification
+            )
+            return self
+        }
+
+        /// Defines the column as a generated column.
+        ///
+        /// For example:
+        ///
+        /// ```swift
+        /// // CREATE TABLE player(
+        /// //   id INTEGER PRIMARY KEY AUTOINCREMENT,
+        /// //   score INTEGER NOT NULL,
+        /// //   bonus INTEGER NOT NULL,
+        /// //   totalScore INTEGER GENERATED ALWAYS AS (score + bonus) VIRTUAL
+        /// // )
+        /// try db.create(table: "player") { t in
+        ///     t.autoIncrementedPrimaryKey("id")
+        ///     t.column("score", .integer).notNull()
+        ///     t.column("bonus", .integer).notNull()
+        ///     t.column("totalScore", .integer).generatedAs(Column("score") + Column("bonus"))
+        /// }
+        /// ```
+        ///
+        /// To remove the generated columns from the selection of record types,
+        /// define their `databaseSelection`:
+        ///
+        /// ```swift
+        /// struct Player: Codable {
+        ///     // No property for `totalScore`
+        ///     var id: Int64
+        ///     var score: Int
+        ///     var bonus: Int
+        /// }
+        ///
+        /// extension Player: FetchableRecord, PersistableRecord {
+        ///     static var databaseSelection: [any SQLSelectable] {
+        ///         // Option 1
+        ///         [Column("id"), Column("score"), Column("bonus")]
+        ///         // Option 2
+        ///         [.allColumns(excluding: ["totalScore"])]
+        ///     }
+        /// }
+        ///
+        /// // SELECT id, score, bonus FROM player
+        /// let players = try dbQueue.read { db in
+        ///     try Player.fetchAll(db)
+        /// }
+        /// ```
+        ///
+        /// Related SQLite documentation: <https://sqlite.org/gencol.html>
+        ///
+        /// - parameters:
+        ///     - expression: The generated expression.
+        ///     - qualification: The generated column's qualification, which
+        ///       defaults to ``GeneratedColumnQualification/virtual``.
+        /// - returns: `self` so that you can further refine the column definition.
+        @available(iOS 15, macOS 12, tvOS 15, watchOS 8, *)  // SQLite 3.35.0+ (3.31 actually)
+        @discardableResult
+        public func generatedAs(
+            _ expression: some SQLExpressible,
+            _ qualification: GeneratedColumnQualification = .virtual
+        )
+            -> Self
+        {
+            generatedColumnConstraint = GeneratedColumnConstraint(
+                expression: expression.sqlExpression,
+                qualification: qualification
+            )
+            return self
+        }
+    #endif
+
     /// Adds a foreign key constraint.
     ///
     /// For example:
@@ -644,14 +653,17 @@ public final class ColumnDefinition {
         column: String? = nil,
         onDelete deleteAction: Database.ForeignKeyAction? = nil,
         onUpdate updateAction: Database.ForeignKeyAction? = nil,
-        deferred isDeferred: Bool = false) -> Self
-    {
-        foreignKeyConstraints.append(ForeignKeyConstraint(
-            destinationTable: table,
-            destinationColumn: column,
-            deleteAction: deleteAction,
-            updateAction: updateAction,
-            isDeferred: isDeferred))
+        deferred isDeferred: Bool = false
+    ) -> Self {
+        foreignKeyConstraints.append(
+            ForeignKeyConstraint(
+                destinationTable: table,
+                destinationColumn: column,
+                deleteAction: deleteAction,
+                updateAction: updateAction,
+                isDeferred: isDeferred
+            )
+        )
         return self
     }
 
@@ -666,7 +678,8 @@ public final class ColumnDefinition {
                 table: table,
                 expressions: [.column(name)],
                 options: options,
-                condition: nil)
+                condition: nil
+            )
         }
     }
 }
@@ -674,4 +687,4 @@ public final class ColumnDefinition {
 // Explicit non-conformance to Sendable: `ColumnDefinition` is a mutable
 // class and there is no known reason for making it thread-safe.
 @available(*, unavailable)
-extension ColumnDefinition: Sendable { }
+extension ColumnDefinition: Sendable {}

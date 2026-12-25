@@ -72,10 +72,13 @@ extension SQLInterpolation {
         // instance of `AllColumnsExcluding`.
         let alias = TableAlias(
             tableName: recordType.databaseTableName,
-            userName: tableAlias ?? recordType.databaseTableName)
-        elements.append(contentsOf: recordType.databaseSelection
-                            .map { CollectionOfOne(.selection($0.sqlSelection.qualified(with: alias))) }
-                            .joined(separator: CollectionOfOne(.sql(", "))))
+            userName: tableAlias ?? recordType.databaseTableName
+        )
+        elements.append(
+            contentsOf: recordType.databaseSelection
+                .map { CollectionOfOne(.selection($0.sqlSelection.qualified(with: alias))) }
+                .joined(separator: CollectionOfOne(.sql(", ")))
+        )
     }
 
     // MARK: - SQLSelectable
@@ -136,10 +139,11 @@ extension SQLInterpolation {
     ///     let request: SQLRequest<String> = """
     ///         SELECT \(Column("name")) FROM player
     ///         """
-    public mutating func appendInterpolation(_ expressible: some SQLExpressible
-                                                               & SQLSelectable
-                                                               & SQLOrderingTerm)
-    {
+    public mutating func appendInterpolation(
+        _ expressible: some SQLExpressible
+            & SQLSelectable
+            & SQLOrderingTerm
+    ) {
         elements.append(.expression(expressible.sqlExpression))
     }
 
@@ -176,11 +180,12 @@ extension SQLInterpolation {
     ///     let request: SQLRequest<String> = """
     ///         SELECT \(CodingKey.name) FROM player
     ///         """
-    public mutating func appendInterpolation(_ key: some CodingKey
-                                                       & SQLExpressible
-                                                       & SQLSelectable
-                                                       & SQLOrderingTerm)
-    {
+    public mutating func appendInterpolation(
+        _ key: some CodingKey
+            & SQLExpressible
+            & SQLSelectable
+            & SQLOrderingTerm
+    ) {
         appendInterpolation(Column(key.stringValue))
     }
 
@@ -207,11 +212,12 @@ extension SQLInterpolation {
     ///     let request: SQLRequest<Player> = """
     ///         SELECT * FROM player WHERE score = (\(subquery))
     ///         """
-    public mutating func appendInterpolation(_ subquery: some SQLSubqueryable
-                                                            & SQLExpressible
-                                                            & SQLSelectable
-                                                            & SQLOrderingTerm)
-    {
+    public mutating func appendInterpolation(
+        _ subquery: some SQLSubqueryable
+            & SQLExpressible
+            & SQLSelectable
+            & SQLOrderingTerm
+    ) {
         elements.append(.subquery(subquery.sqlSubquery))
     }
 
@@ -233,7 +239,7 @@ extension SQLInterpolation {
     ///         SELECT * FROM player WHERE id IN \(ids)
     ///         """
     public mutating func appendInterpolation(
-        _ sequence: some Sequence<some SQLExpressible>
+        _ sequence: some Swift.Sequence<some SQLExpressible>
     ) {
         let e: [SQL.Element] = sequence.map { .expression($0.sqlExpression) }
         if e.isEmpty {
@@ -261,7 +267,7 @@ extension SQLInterpolation {
     ///         SELECT * FROM player WHERE a IN \(expressions)
     ///         """
     public mutating func appendInterpolation(
-        _ sequence: some Sequence<any SQLExpressible>
+        _ sequence: some Swift.Sequence<any SQLExpressible>
     ) {
         appendInterpolation(sequence.lazy.map(\.sqlExpression))
     }
@@ -269,8 +275,7 @@ extension SQLInterpolation {
     // When a value is both an expression and a sequence of expressions,
     // favor the expression side. Use case: Foundation.Data interpolation.
     public mutating func appendInterpolation<S>(_ expressible: S)
-    where S: SQLExpressible, S: Sequence, S.Element: SQLExpressible
-    {
+    where S: SQLExpressible, S: Swift.Sequence, S.Element: SQLExpressible {
         elements.append(.expression(expressible.sqlExpression))
     }
 
@@ -298,7 +303,8 @@ extension SQLInterpolation {
         elements.append(.sql(cte.tableName.quotedDatabaseIdentifier))
 
         if let columns = cte.cte.columns, !columns.isEmpty {
-            let columnsSQL = "("
+            let columnsSQL =
+                "("
                 + columns.map(\.quotedDatabaseIdentifier).joined(separator: ", ")
                 + ")"
             elements.append(.sql(columnsSQL))
@@ -328,6 +334,6 @@ extension SQLInterpolation {
     ///         ORDER BY email COLLATE \(.nocase)
     ///         """
     public mutating func appendInterpolation(_ collation: Database.CollationName) {
-        elements.append(.sql(collation.rawValue))
+        elements.append(.sql(String(collation)))
     }
 }

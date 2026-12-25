@@ -78,102 +78,102 @@ public final class TableAlteration {
     public func addColumn(literal: SQL) {
         alterations.append(.addColumnLiteral(literal))
     }
-    
-#if GRDBCUSTOMSQLITE || SQLITE_HAS_CODEC
-    /// Renames a column.
-    ///
-    /// For example:
-    ///
-    /// ```swift
-    /// try db.alter(table: "player") { t in
-    ///     t.rename(column: "url", to: "homeURL")
-    /// }
-    /// ```
-    ///
-    /// Related SQLite documentation: <https://www.sqlite.org/lang_altertable.html>
-    ///
-    /// - parameter name: the old name of the column.
-    /// - parameter newName: the new name of the column.
-    public func rename(column name: String, to newName: String) {
-        _rename(column: name, to: newName)
-    }
-    
-    /// Drops a column.
-    ///
-    /// For example:
-    ///
-    /// ```swift
-    /// try db.alter(table: "player") { t in
-    ///     t.drop(column: "age")
-    /// }
-    /// ```
-    ///
-    /// Related SQLite documentation: <https://www.sqlite.org/lang_altertable.html>
-    ///
-    /// - Parameter name: the name of the column to drop.
-    public func drop(column name: String) {
-        _drop(column: name)
-    }
-#else
-    /// Renames a column.
-    ///
-    /// For example:
-    ///
-    /// ```swift
-    /// try db.alter(table: "player") { t in
-    ///     t.rename(column: "url", to: "homeURL")
-    /// }
-    /// ```
-    ///
-    /// Take care, when you rename **foreign keys** in <doc:Migrations>,
-    /// to run the migration with the ``DatabaseMigrator/ForeignKeyChecks/immediate``
-    /// foreign key checks, in order to avoid integrity failures:
-    ///
-    /// ```swift
-    /// // RECOMMENDED: rename foreign keys with immediate foreign key checks.
-    /// migrator.registerMigration("Guilds", foreignKeyChecks: .immediate) { db in
-    ///     try db.rename(table: "team", to: "guild")
-    ///     try db.alter(table: "player") { t in
-    ///         t.rename(column: "teamId", to: "guildId")
-    ///     }
-    /// }
-    ///
-    /// // NOT RECOMMENDED: rename foreign keys with disabled foreign keys.
-    /// migrator.registerMigration("Guilds") { db in
-    ///     try db.rename(table: "team", to: "guild")
-    ///     try db.alter(table: "player") { t in
-    ///         t.rename(column: "teamId", to: "guildId")
-    ///     }
-    /// }
-    /// ```
-    ///
-    /// Related SQLite documentation: <https://www.sqlite.org/lang_altertable.html>
-    ///
-    /// - parameter name: the old name of the column.
-    /// - parameter newName: the new name of the column.
-    public func rename(column name: String, to newName: String) {
-        _rename(column: name, to: newName)
-    }
-    
-    /// Drops a column.
-    ///
-    /// For example:
-    ///
-    /// ```swift
-    /// try db.alter(table: "player") { t in
-    ///     t.drop(column: "age")
-    /// }
-    /// ```
-    ///
-    /// Related SQLite documentation: <https://www.sqlite.org/lang_altertable.html>
-    ///
-    /// - Parameter name: the name of the column to drop.
-    @available(iOS 15, macOS 12, tvOS 15, watchOS 8, *) // SQLite 3.35.0+
-    public func drop(column name: String) {
-        _drop(column: name)
-    }
-#endif
-    
+
+    #if GRDBCUSTOMSQLITE || SQLITE_HAS_CODEC
+        /// Renames a column.
+        ///
+        /// For example:
+        ///
+        /// ```swift
+        /// try db.alter(table: "player") { t in
+        ///     t.rename(column: "url", to: "homeURL")
+        /// }
+        /// ```
+        ///
+        /// Related SQLite documentation: <https://www.sqlite.org/lang_altertable.html>
+        ///
+        /// - parameter name: the old name of the column.
+        /// - parameter newName: the new name of the column.
+        public func rename(column name: String, to newName: String) {
+            _rename(column: name, to: newName)
+        }
+
+        /// Drops a column.
+        ///
+        /// For example:
+        ///
+        /// ```swift
+        /// try db.alter(table: "player") { t in
+        ///     t.drop(column: "age")
+        /// }
+        /// ```
+        ///
+        /// Related SQLite documentation: <https://www.sqlite.org/lang_altertable.html>
+        ///
+        /// - Parameter name: the name of the column to drop.
+        public func drop(column name: String) {
+            _drop(column: name)
+        }
+    #else
+        /// Renames a column.
+        ///
+        /// For example:
+        ///
+        /// ```swift
+        /// try db.alter(table: "player") { t in
+        ///     t.rename(column: "url", to: "homeURL")
+        /// }
+        /// ```
+        ///
+        /// Take care, when you rename **foreign keys** in <doc:Migrations>,
+        /// to run the migration with the ``DatabaseMigrator/ForeignKeyChecks/immediate``
+        /// foreign key checks, in order to avoid integrity failures:
+        ///
+        /// ```swift
+        /// // RECOMMENDED: rename foreign keys with immediate foreign key checks.
+        /// migrator.registerMigration("Guilds", foreignKeyChecks: .immediate) { db in
+        ///     try db.rename(table: "team", to: "guild")
+        ///     try db.alter(table: "player") { t in
+        ///         t.rename(column: "teamId", to: "guildId")
+        ///     }
+        /// }
+        ///
+        /// // NOT RECOMMENDED: rename foreign keys with disabled foreign keys.
+        /// migrator.registerMigration("Guilds") { db in
+        ///     try db.rename(table: "team", to: "guild")
+        ///     try db.alter(table: "player") { t in
+        ///         t.rename(column: "teamId", to: "guildId")
+        ///     }
+        /// }
+        /// ```
+        ///
+        /// Related SQLite documentation: <https://www.sqlite.org/lang_altertable.html>
+        ///
+        /// - parameter name: the old name of the column.
+        /// - parameter newName: the new name of the column.
+        public func rename(column name: String, to newName: String) {
+            _rename(column: name, to: newName)
+        }
+
+        /// Drops a column.
+        ///
+        /// For example:
+        ///
+        /// ```swift
+        /// try db.alter(table: "player") { t in
+        ///     t.drop(column: "age")
+        /// }
+        /// ```
+        ///
+        /// Related SQLite documentation: <https://www.sqlite.org/lang_altertable.html>
+        ///
+        /// - Parameter name: the name of the column to drop.
+        @available(iOS 15, macOS 12, tvOS 15, watchOS 8, *)  // SQLite 3.35.0+
+        public func drop(column name: String) {
+            _drop(column: name)
+        }
+    #endif
+
     private func _rename(column name: String, to newName: String) {
         alterations.append(.rename(old: name, new: newName))
     }
@@ -186,4 +186,4 @@ public final class TableAlteration {
 // Explicit non-conformance to Sendable: `TableAlteration` is a mutable
 // class and there is no known reason for making it thread-safe.
 @available(*, unavailable)
-extension TableAlteration: Sendable { }
+extension TableAlteration: Sendable {}

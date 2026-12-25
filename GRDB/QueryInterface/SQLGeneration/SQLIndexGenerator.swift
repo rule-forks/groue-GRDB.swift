@@ -4,6 +4,19 @@ struct SQLIndexGenerator {
     let expressions: [SQLExpression]
     let options: IndexOptions
     let condition: SQLExpression?
+}
+
+extension SQLIndexGenerator {
+    init(index: IndexDefinition) {
+        name = index.name
+        table = index.table
+        expressions = index.expressions
+        options = index.options
+        condition = index.condition
+    }
+}
+
+extension SQLIndexGenerator {
 
     func sql(_ db: Database) throws -> String {
         var sql: SQL = "CREATE"
@@ -28,15 +41,5 @@ struct SQLIndexGenerator {
 
         let context = SQLGenerationContext(db, argumentsSink: .literalValues)
         return try sql.sql(context)
-    }
-}
-
-extension SQLIndexGenerator {
-    init(index: IndexDefinition) {
-        name = index.name
-        table = index.table
-        expressions = index.expressions
-        options = index.options
-        condition = index.condition
     }
 }

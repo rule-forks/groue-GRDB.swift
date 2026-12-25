@@ -128,12 +128,11 @@ extension AssociationToMany {
     /// ```
     public func average(_ expression: some SQLSpecificExpressible) -> AssociationAggregate<OriginRowDecoder> {
         let aggregate = makeAggregate(.function("AVG", [expression.sqlExpression]))
-        if let column = expression as? any ColumnExpression {
-            let name = key.singularizedName
-            return aggregate.forKey("average\(name.uppercasingFirstCharacter)\(column.name.uppercasingFirstCharacter)")
-        } else {
+        guard let column = expression as? any ColumnExpression else {
             return aggregate
         }
+        let name = key.singularizedName
+        return aggregate.forKey("average\(name.uppercasingFirstCharacter)\(column.name.uppercasingFirstCharacter)")
     }
 
     /// Returns the average of the given expression in associated records.
@@ -181,8 +180,7 @@ extension AssociationToMany {
     public func average(
         _ expression: (DatabaseComponents) throws -> some SQLSpecificExpressible
     ) rethrows -> AssociationAggregate<OriginRowDecoder>
-    where RowDecoder: TableRecord
-    {
+    where RowDecoder: TableRecord {
         try average(expression(RowDecoder.databaseComponents))
     }
 
@@ -225,12 +223,11 @@ extension AssociationToMany {
     /// ```
     public func max(_ expression: some SQLSpecificExpressible) -> AssociationAggregate<OriginRowDecoder> {
         let aggregate = makeAggregate(.function("MAX", [expression.sqlExpression]))
-        if let column = expression as? any ColumnExpression {
-            let name = key.singularizedName
-            return aggregate.forKey("max\(name.uppercasingFirstCharacter)\(column.name.uppercasingFirstCharacter)")
-        } else {
+        guard let column = expression as? any ColumnExpression else {
             return aggregate
         }
+        let name = key.singularizedName
+        return aggregate.forKey("max\(name.uppercasingFirstCharacter)\(column.name.uppercasingFirstCharacter)")
     }
 
     /// Returns the maximum value of the given expression in associated records.
@@ -278,8 +275,7 @@ extension AssociationToMany {
     public func max(
         _ expression: (DatabaseComponents) throws -> some SQLSpecificExpressible
     ) rethrows -> AssociationAggregate<OriginRowDecoder>
-    where RowDecoder: TableRecord
-    {
+    where RowDecoder: TableRecord {
         try max(expression(RowDecoder.databaseComponents))
     }
 
@@ -322,12 +318,11 @@ extension AssociationToMany {
     /// ```
     public func min(_ expression: some SQLSpecificExpressible) -> AssociationAggregate<OriginRowDecoder> {
         let aggregate = makeAggregate(.function("MIN", [expression.sqlExpression]))
-        if let column = expression as? any ColumnExpression {
-            let name = key.singularizedName
-            return aggregate.forKey("min\(name.uppercasingFirstCharacter)\(column.name.uppercasingFirstCharacter)")
-        } else {
+        guard let column = expression as? any ColumnExpression else {
             return aggregate
         }
+        let name = key.singularizedName
+        return aggregate.forKey("min\(name.uppercasingFirstCharacter)\(column.name.uppercasingFirstCharacter)")
     }
 
     /// Returns the minimum value of the given expression in associated records.
@@ -375,8 +370,7 @@ extension AssociationToMany {
     public func min(
         _ expression: (DatabaseComponents) throws -> some SQLSpecificExpressible
     ) rethrows -> AssociationAggregate<OriginRowDecoder>
-    where RowDecoder: TableRecord
-    {
+    where RowDecoder: TableRecord {
         try min(expression(RowDecoder.databaseComponents))
     }
 
@@ -423,12 +417,11 @@ extension AssociationToMany {
     /// ```
     public func sum(_ expression: some SQLSpecificExpressible) -> AssociationAggregate<OriginRowDecoder> {
         let aggregate = makeAggregate(.function("SUM", [expression.sqlExpression]))
-        if let column = expression as? any ColumnExpression {
-            let name = key.singularizedName
-            return aggregate.forKey("\(name)\(column.name.uppercasingFirstCharacter)Sum")
-        } else {
+        guard let column = expression as? any ColumnExpression else {
             return aggregate
         }
+        let name = key.singularizedName
+        return aggregate.forKey("\(name)\(column.name.uppercasingFirstCharacter)Sum")
     }
 
     /// Returns the sum of the given expression in associated records.
@@ -480,8 +473,7 @@ extension AssociationToMany {
     public func sum(
         _ expression: (DatabaseComponents) throws -> some SQLSpecificExpressible
     ) rethrows -> AssociationAggregate<OriginRowDecoder>
-    where RowDecoder: TableRecord
-    {
+    where RowDecoder: TableRecord {
         try sum(expression(RowDecoder.databaseComponents))
     }
 
@@ -528,14 +520,13 @@ extension AssociationToMany {
     /// ```
     public func total(_ expression: some SQLSpecificExpressible) -> AssociationAggregate<OriginRowDecoder> {
         let aggregate = makeAggregate(.function("TOTAL", [expression.sqlExpression]))
-        if let column = expression as? any ColumnExpression {
-            let name = key.singularizedName
-            // Yes we use the `Sum` suffix instead of `Total`. Both `total(_:)`
-            // and `sum(_:)` compute sums.
-            return aggregate.forKey("\(name)\(column.name.uppercasingFirstCharacter)Sum")
-        } else {
+        guard let column = expression as? any ColumnExpression else {
             return aggregate
         }
+        let name = key.singularizedName
+        // Yes we use the `Sum` suffix instead of `Total`. Both `total(_:)`
+        // and `sum(_:)` compute sums.
+        return aggregate.forKey("\(name)\(column.name.uppercasingFirstCharacter)Sum")
     }
 
     /// Returns the sum of the given expression in associated records.
@@ -587,8 +578,7 @@ extension AssociationToMany {
     public func total(
         _ expression: (DatabaseComponents) throws -> some SQLSpecificExpressible
     ) rethrows -> AssociationAggregate<OriginRowDecoder>
-    where RowDecoder: TableRecord
-    {
+    where RowDecoder: TableRecord {
         try total(expression(RowDecoder.databaseComponents))
     }
 }
@@ -637,42 +627,6 @@ public struct AssociationAggregate<RowDecoder> {
 
     /// The SQL name for the value of this aggregate. See forKey(_:).
     var key: String?
-
-    /// Extends the request with the associated records used to compute the
-    /// aggregate, and returns the aggregated expression.
-    ///
-    /// For example:
-    ///
-    ///     struct Author: TableRecord {
-    ///         static let books = hasMany(Book.self)
-    ///     }
-    ///
-    ///     // SELECT * FROM author
-    ///     var request = Author.all()
-    ///
-    ///     let aggregate = Author.books.count
-    ///     let expression = aggregate.prepare(&request)
-    ///
-    ///     // The request has been extended with associated records:
-    ///     //
-    ///     //  SELECT author.* FROM author
-    ///     //  LEFT JOIN book ON book.authorId = author.id
-    ///     //  GROUP BY author.id
-    ///     request
-    ///
-    ///     // The aggregated value:
-    ///     //
-    ///     //  COUNT(DISTINCT book.id)
-    ///     expression
-    ///
-    /// The aggregated expression is not embedded in the extended request:
-    ///
-    /// - We don't know yet if the aggregated expression will be used in the
-    ///   SQL selection, or in the HAVING clause.
-    /// - It helps implement aggregate operators such as `&&`, `+`, etc.
-    func prepare(_ request: inout some DerivableRequest<RowDecoder>) -> SQLExpression {
-        preparation.prepare(&request)
-    }
 }
 
 extension AssociationAggregate: Refinable {
@@ -752,7 +706,8 @@ private class BasePreparation<Association: AssociationToMany>:
         //     LEFT JOIN child ON child.parentID = parent.id
         //     GROUP BY parent.id
         let tableAlias = TableAlias()
-        request = request
+        request =
+            request
             .joining(optional: association.aliased(tableAlias))
             .groupByPrimaryKey()
 
@@ -770,8 +725,8 @@ private class MapPreparation<RowDecoder>: AssociationAggregatePreparation<RowDec
 
     init(
         base: AssociationAggregatePreparation<RowDecoder>,
-        transform: @escaping (SQLExpression) -> SQLExpression)
-    {
+        transform: @escaping (SQLExpression) -> SQLExpression
+    ) {
         self.base = base
         self.transform = transform
     }
@@ -797,8 +752,8 @@ private class CombinePreparation<RowDecoder>: AssociationAggregatePreparation<Ro
     init(
         _ lhs: AssociationAggregatePreparation<RowDecoder>,
         _ rhs: AssociationAggregatePreparation<RowDecoder>,
-        combine: @escaping (_ lhs: SQLExpression, _ rhs: SQLExpression) -> SQLExpression)
-    {
+        combine: @escaping (_ lhs: SQLExpression, _ rhs: SQLExpression) -> SQLExpression
+    ) {
         self.lhs = lhs
         self.rhs = rhs
         self.combine = combine
@@ -815,8 +770,9 @@ private class CombinePreparation<RowDecoder>: AssociationAggregatePreparation<Ro
 private func combine<RowDecoder>(
     _ lhs: AssociationAggregate<RowDecoder>,
     _ rhs: AssociationAggregate<RowDecoder>,
-    with combine: @escaping (_ lhs: SQLExpression, _ rhs: SQLExpression) -> SQLExpression)
--> AssociationAggregate<RowDecoder>
+    with combine: @escaping (_ lhs: SQLExpression, _ rhs: SQLExpression) -> SQLExpression
+)
+    -> AssociationAggregate<RowDecoder>
 {
     AssociationAggregate(preparation: CombinePreparation(lhs.preparation, rhs.preparation, combine: combine))
 }
@@ -1114,13 +1070,15 @@ extension AssociationAggregate {
     public static func ?? (lhs: Self, rhs: some SQLExpressible) -> Self {
         lhs
             .map { $0 ?? rhs }
-            .with { $0.key = lhs.key } // Preserve key
+            .with { $0.key = lhs.key }  // Preserve key
     }
 }
 
 /// The `ABS` SQL function.
-public func abs<RowDecoder>(_ aggregate: AssociationAggregate<RowDecoder>)
--> AssociationAggregate<RowDecoder>
+public func abs<RowDecoder>(
+    _ aggregate: AssociationAggregate<RowDecoder>
+)
+    -> AssociationAggregate<RowDecoder>
 {
     aggregate.map(abs)
 }
@@ -1130,17 +1088,59 @@ public func abs<RowDecoder>(_ aggregate: AssociationAggregate<RowDecoder>)
 /// Related SQLite documentation: <https://www.sqlite.org/lang_expr.html#castexpr>
 public func cast<RowDecoder>(
     _ aggregate: AssociationAggregate<RowDecoder>,
-    as storageClass: Database.StorageClass)
--> AssociationAggregate<RowDecoder>
+    as storageClass: Database.StorageClass
+)
+    -> AssociationAggregate<RowDecoder>
 {
     aggregate
         .map { cast($0, as: storageClass) }
-        .with { $0.key = aggregate.key } // Preserve key
+        .with { $0.key = aggregate.key }  // Preserve key
 }
 
 /// The `LENGTH` SQL function.
-public func length<RowDecoder>(_ aggregate: AssociationAggregate<RowDecoder>)
--> AssociationAggregate<RowDecoder>
+public func length<RowDecoder>(
+    _ aggregate: AssociationAggregate<RowDecoder>
+)
+    -> AssociationAggregate<RowDecoder>
 {
     aggregate.map(length)
+}
+
+extension AssociationAggregate {
+
+    /// Extends the request with the associated records used to compute the
+    /// aggregate, and returns the aggregated expression.
+    ///
+    /// For example:
+    ///
+    ///     struct Author: TableRecord {
+    ///         static let books = hasMany(Book.self)
+    ///     }
+    ///
+    ///     // SELECT * FROM author
+    ///     var request = Author.all()
+    ///
+    ///     let aggregate = Author.books.count
+    ///     let expression = aggregate.prepare(&request)
+    ///
+    ///     // The request has been extended with associated records:
+    ///     //
+    ///     //  SELECT author.* FROM author
+    ///     //  LEFT JOIN book ON book.authorId = author.id
+    ///     //  GROUP BY author.id
+    ///     request
+    ///
+    ///     // The aggregated value:
+    ///     //
+    ///     //  COUNT(DISTINCT book.id)
+    ///     expression
+    ///
+    /// The aggregated expression is not embedded in the extended request:
+    ///
+    /// - We don't know yet if the aggregated expression will be used in the
+    ///   SQL selection, or in the HAVING clause.
+    /// - It helps implement aggregate operators such as `&&`, `+`, etc.
+    func prepare(_ request: inout some DerivableRequest<RowDecoder>) -> SQLExpression {
+        preparation.prepare(&request)
+    }
 }

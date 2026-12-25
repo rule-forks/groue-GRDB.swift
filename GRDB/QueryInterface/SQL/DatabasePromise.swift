@@ -34,17 +34,20 @@ struct DatabasePromise<T> {
     init(_ resolve: @escaping @Sendable (Database) throws -> T) {
         self.resolve = resolve
     }
+}
+
+extension DatabasePromise: CustomStringConvertible {
+    var description: String {
+        "DatabasePromise<\(T.self)>"
+    }
+}
+
+extension DatabasePromise {
 
     /// Returns a promise whose value is transformed by the given closure.
     func map<U>(_ transform: @escaping @Sendable (T) throws -> U) -> DatabasePromise<U> {
         DatabasePromise<U> { db in
             try transform(resolve(db))
         }
-    }
-}
-
-extension DatabasePromise: CustomStringConvertible {
-    var description: String {
-        "DatabasePromise<\(T.self)>"
     }
 }

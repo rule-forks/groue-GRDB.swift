@@ -8,34 +8,11 @@
 ///
 /// - It gathers SQL arguments in order to prevent SQL injection.
 final class SQLGenerationContext {
-    private enum Parent {
-        case none(db: Database, argumentsSink: StatementArgumentsSink)
-        case context(SQLGenerationContext)
-    }
-
-    /// A database connection.
-    var db: Database {
-        switch parent {
-        case let .none(db: db, argumentsSink: _): return db
-        case let .context(context): return context.db
-        }
-    }
-
-    /// All gathered arguments
-    var arguments: StatementArguments { argumentsSink.arguments }
 
     /// Access to the database connection, the arguments sink, ctes, and resolved
     /// names of table aliases from outer contexts (useful in case of
     /// subquery generation).
     private let parent: Parent
-
-    /// The arguments sink which prevents SQL injection.
-    private var argumentsSink: StatementArgumentsSink {
-        switch parent {
-        case let .none(db: _, argumentsSink: argumentsSink): return argumentsSink
-        case let .context(context): return context.argumentsSink
-        }
-    }
 
     private let resolvedNames: [TableAliasBase: String]
     private let ownAliases: Set<TableAliasBase>
@@ -51,8 +28,8 @@ final class SQLGenerationContext {
         _ db: Database,
         argumentsSink: StatementArgumentsSink = StatementArgumentsSink(),
         aliases: [TableAliasBase] = [],
-        ctes: OrderedDictionary<String, SQLCTE> = [:])
-    {
+        ctes: OrderedDictionary<String, SQLCTE> = [:]
+    ) {
         self.parent = .none(db: db, argumentsSink: argumentsSink)
         self.resolvedNames = aliases.resolvedNames
         self.ownAliases = Set(aliases)
@@ -67,19 +44,117 @@ final class SQLGenerationContext {
     private init(
         parent: SQLGenerationContext,
         aliases: [TableAliasBase],
-        ctes: OrderedDictionary<String, SQLCTE>)
-    {
+        ctes: OrderedDictionary<String, SQLCTE>
+    ) {
         self.parent = .context(parent)
         self.resolvedNames = aliases.resolvedNames
         self.ownAliases = Set(aliases)
         self.ownCTEs = Dictionary(uniqueKeysWithValues: ctes.lazy.map { ($0.lowercased(), $1) })
     }
+}
+
+/// A class that gathers statement arguments, and can be shared between
+/// several SQLGenerationContext.
+class StatementArgumentsSink {
+    private(set) var arguments: StatementArguments
+    private let rawSQL: Bool
+
+    private init(rawSQL: Bool) {
+        self.arguments = []
+        self.rawSQL = rawSQL
+    }
+
+    /// A sink which turns all argument values into `?` SQL parameters.
+    ///
+    /// The `"WHERE name = \("O'Brien")"` SQL literal is turned into the
+    /// `WHERE name = ?` SQL.
+    convenience init() {
+        self.init(rawSQL: false)
+    }
+}
+
+extension [TableAliasBase] {
+    /// Resolve ambiguities in aliases' names.
+    fileprivate var resolvedNames: [TableAliasBase: String] {
+        // It is a programmer error to reuse the same TableAlias for
+        // multiple tables.
+        //
+        //      // Don't do that
+        //      let alias = TableAlias()
+        //      let request = Book
+        //          .including(required: Book.author.aliased(alias)...)
+        //          .including(required: Book.author.aliased(alias)...)
+        GRDBPrecondition(count == Set(self).count, "A TableAlias must not be used to refer to multiple tables")
+
+        let groups = Dictionary(grouping: self) {
+            $0.identityName.lowercased()
+        }
+
+        var uniqueLowercaseNames: Set<String> = []
+        var ambiguousGroups: [[TableAliasBase]] = []
+
+        for (lowercaseName, group) in groups {
+            if group.count > 1 {
+                // It is a programmer error to reuse the same alias for multiple tables
+                GRDBPrecondition(
+                    group.countElements(where: \.hasUserName) < 2,
+                    "ambiguous alias: \(group[0].identityName)"
+                )
+                ambiguousGroups.append(group)
+            } else {
+                uniqueLowercaseNames.insert(lowercaseName)
+            }
+        }
+
+        var resolvedNames: [TableAliasBase: String] = [:]
+        for group in ambiguousGroups {
+            var index = 1
+            for alias in group {
+                if alias.hasUserName { continue }
+                let radical = alias.identityName.digitlessRadical
+                var resolvedName: String
+                repeat {
+                    resolvedName = "\(radical)\(index)"
+                    index += 1
+                } while uniqueLowercaseNames.contains(resolvedName.lowercased())
+                uniqueLowercaseNames.insert(resolvedName.lowercased())
+                resolvedNames[alias] = resolvedName
+            }
+        }
+        return resolvedNames
+    }
+}
+
+extension SQLGenerationContext {
+    private enum Parent {
+        case none(db: Database, argumentsSink: StatementArgumentsSink)
+        case context(SQLGenerationContext)
+    }
+
+    /// A database connection.
+    var db: Database {
+        switch parent {
+        case .none(let db, argumentsSink: _): return db
+        case .context(let context): return context.db
+        }
+    }
+
+    /// All gathered arguments
+    var arguments: StatementArguments { argumentsSink.arguments }
+
+    /// The arguments sink which prevents SQL injection.
+    private var argumentsSink: StatementArgumentsSink {
+        switch parent {
+        case .none(db: _, let argumentsSink): return argumentsSink
+        case .context(let context): return context.argumentsSink
+        }
+    }
 
     /// Returns a generation context suitable for subqueries.
     func subqueryContext(
         aliases: [TableAliasBase] = [],
-        ctes: OrderedDictionary<String, SQLCTE> = [:]) -> SQLGenerationContext
-    {
+        ctes: OrderedDictionary<String, SQLCTE> = [:]
+    ) -> SQLGenerationContext {
         SQLGenerationContext(parent: self, aliases: aliases, ctes: ctes)
     }
 
@@ -139,7 +214,8 @@ final class SQLGenerationContext {
         switch parent {
         case .none:
             return alias.identityName
-        case let .context(context):
+
+        case .context(let context):
             return context.resolvedName(for: alias)
         }
     }
@@ -170,17 +246,18 @@ final class SQLGenerationContext {
             }
         }
         switch parent {
-        case let .context(context):
+        case .context(let context):
             return try context.columnCount(in: tableName, excluding: excludedColumns)
-        case let .none(db: db, argumentsSink: _):
-            if excludedColumns.isEmpty {
-                return try db.columns(in: tableName).count
-            } else {
-                return try db
+
+        case .none(let db, argumentsSink: _):
+            guard excludedColumns.isEmpty else {
+                return
+                    try db
                     .columns(in: tableName)
                     .filter { !excludedColumns.contains(CaseInsensitiveIdentifier(rawValue: $0.name)) }
                     .count
             }
+            return try db.columns(in: tableName).count
         }
     }
 
@@ -193,19 +270,16 @@ final class SQLGenerationContext {
             fatalError("Not implemented: extracing CTE column names")
         }
         switch parent {
-        case let .context(context):
+        case .context(let context):
             return try context.columnNames(in: tableName)
-        case let .none(db: db, argumentsSink: _):
+
+        case .none(let db, argumentsSink: _):
             return try db.columns(in: tableName).map(\.name)
         }
     }
 }
 
-/// A class that gathers statement arguments, and can be shared between
-/// several SQLGenerationContext.
-class StatementArgumentsSink {
-    private(set) var arguments: StatementArguments
-    private let rawSQL: Bool
+extension StatementArgumentsSink {
 
     // This non-Sendable instance can be used from multiple threads
     // concurrently, because it never modifies its `arguments`
@@ -215,19 +289,6 @@ class StatementArgumentsSink {
     /// The `"WHERE name = \("O'Brien")"` SQL literal is turned into the
     /// `WHERE name = 'O''Brien'` SQL.
     nonisolated(unsafe) static let literalValues = StatementArgumentsSink(rawSQL: true)
-
-    private init(rawSQL: Bool) {
-        self.arguments = []
-        self.rawSQL = rawSQL
-    }
-
-    /// A sink which turns all argument values into `?` SQL parameters.
-    ///
-    /// The `"WHERE name = \("O'Brien")"` SQL literal is turned into the
-    /// `WHERE name = ?` SQL.
-    convenience init() {
-        self.init(rawSQL: false)
-    }
 
     // fileprivate so that SQLGenerationContext.append(arguments:) is the only
     // available api.
@@ -241,56 +302,5 @@ class StatementArgumentsSink {
         }
         self.arguments += arguments
         return true
-    }
-}
-
-extension [TableAliasBase] {
-    /// Resolve ambiguities in aliases' names.
-    fileprivate var resolvedNames: [TableAliasBase: String] {
-        // It is a programmer error to reuse the same TableAlias for
-        // multiple tables.
-        //
-        //      // Don't do that
-        //      let alias = TableAlias()
-        //      let request = Book
-        //          .including(required: Book.author.aliased(alias)...)
-        //          .including(required: Book.author.aliased(alias)...)
-        GRDBPrecondition(count == Set(self).count, "A TableAlias must not be used to refer to multiple tables")
-
-        let groups = Dictionary(grouping: self) {
-            $0.identityName.lowercased()
-        }
-
-        var uniqueLowercaseNames: Set<String> = []
-        var ambiguousGroups: [[TableAliasBase]] = []
-
-        for (lowercaseName, group) in groups {
-            if group.count > 1 {
-                // It is a programmer error to reuse the same alias for multiple tables
-                GRDBPrecondition(
-                    group.countElements(where: \.hasUserName) < 2,
-                    "ambiguous alias: \(group[0].identityName)")
-                ambiguousGroups.append(group)
-            } else {
-                uniqueLowercaseNames.insert(lowercaseName)
-            }
-        }
-
-        var resolvedNames: [TableAliasBase: String] = [:]
-        for group in ambiguousGroups {
-            var index = 1
-            for alias in group {
-                if alias.hasUserName { continue }
-                let radical = alias.identityName.digitlessRadical
-                var resolvedName: String
-                repeat {
-                    resolvedName = "\(radical)\(index)"
-                    index += 1
-                } while uniqueLowercaseNames.contains(resolvedName.lowercased())
-                uniqueLowercaseNames.insert(resolvedName.lowercased())
-                resolvedNames[alias] = resolvedName
-            }
-        }
-        return resolvedNames
     }
 }

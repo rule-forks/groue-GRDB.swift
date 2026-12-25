@@ -11,38 +11,44 @@ public func abs(_ value: some SQLSpecificExpressible) -> SQLExpression {
 }
 
 #if GRDBCUSTOMSQLITE || SQLITE_HAS_CODEC
-/// The `AVG` SQL aggregate function.
-///
-/// For example:
-///
-/// ```swift
-/// // AVG(length)
-/// average(Column("length"))
-/// ```
-public func average(
-    _ value: some SQLSpecificExpressible,
-    filter: (any SQLSpecificExpressible)? = nil)
--> SQLExpression {
-    .aggregateFunction("AVG", [value.sqlExpression], filter: filter?.sqlExpression)
-}
+    /// The `AVG` SQL aggregate function.
+    ///
+    /// For example:
+    ///
+    /// ```swift
+    /// // AVG(length)
+    /// average(Column("length"))
+    /// ```
+    public func average(
+        _ value: some SQLSpecificExpressible,
+        filter: (any SQLSpecificExpressible)? = nil
+    )
+        -> SQLExpression
+    {
+        .aggregateFunction("AVG", [value.sqlExpression], filter: filter?.sqlExpression)
+    }
 #else
-/// The `AVG` SQL aggregate function.
-///
-/// For example:
-///
-/// ```swift
-/// // AVG(length) FILTER (WHERE length > 0)
-/// average(Column("length"), filter: Column("length") > 0)
-/// ```
-@available(iOS 14, macOS 10.16, tvOS 14, *) // SQLite 3.30+
-public func average(
-    _ value: some SQLSpecificExpressible,
-    filter: some SQLSpecificExpressible)
--> SQLExpression {
-    .aggregateFunction(
-        "AVG", [value.sqlExpression],
-        filter: filter.sqlExpression)
-}
+    /// The `AVG` SQL aggregate function.
+    ///
+    /// For example:
+    ///
+    /// ```swift
+    /// // AVG(length) FILTER (WHERE length > 0)
+    /// average(Column("length"), filter: Column("length") > 0)
+    /// ```
+    @available(iOS 14, macOS 10.16, tvOS 14, *)  // SQLite 3.30+
+    public func average(
+        _ value: some SQLSpecificExpressible,
+        filter: some SQLSpecificExpressible
+    )
+        -> SQLExpression
+    {
+        .aggregateFunction(
+            "AVG",
+            [value.sqlExpression],
+            filter: filter.sqlExpression
+        )
+    }
 
     /// The `AVG` SQL aggregate function.
     ///
@@ -84,17 +90,16 @@ public func cast(_ expression: some SQLSpecificExpressible, as storageClass: Dat
 /// When `values` is empty, the result is `NULL`. When `values` contains a
 /// single value, the result is this value. `COALESCE` is used for
 /// two or more values.
-public func coalesce(_ values: some Collection<any SQLSpecificExpressible>) -> SQLExpression {
+public func coalesce(_ values: some Swift.Collection<any SQLSpecificExpressible>) -> SQLExpression {
     // SQLite COALESCE wants at least two arguments.
     // There is no reason to apply the same limitation.
     guard let value = values.first else {
         return .null
     }
-    if values.count > 1 {
-        return .function("COALESCE", values.map { $0.sqlExpression })
-    } else {
+    guard values.count > 1 else {
         return value.sqlExpression
     }
+    return .function("COALESCE", values.map { $0.sqlExpression })
 }
 
 /// The `COUNT` SQL function.
@@ -164,36 +169,40 @@ public func max(
 }
 
 #if GRDBCUSTOMSQLITE || SQLITE_HAS_CODEC
-/// The `MAX` SQL aggregate function.
-///
-/// For example:
-///
-/// ```swift
-/// // MAX(score)
-/// max(Column("score"))
-/// ```
-public func max(
-    _ value: some SQLSpecificExpressible,
-    filter: (any SQLSpecificExpressible)? = nil)
--> SQLExpression {
-    .aggregateFunction("MAX", [value.sqlExpression], filter: filter?.sqlExpression)
-}
+    /// The `MAX` SQL aggregate function.
+    ///
+    /// For example:
+    ///
+    /// ```swift
+    /// // MAX(score)
+    /// max(Column("score"))
+    /// ```
+    public func max(
+        _ value: some SQLSpecificExpressible,
+        filter: (any SQLSpecificExpressible)? = nil
+    )
+        -> SQLExpression
+    {
+        .aggregateFunction("MAX", [value.sqlExpression], filter: filter?.sqlExpression)
+    }
 #else
-/// The `MAX` SQL aggregate function.
-///
-/// For example:
-///
-/// ```swift
-/// // MAX(score) FILTER (WHERE score < 0)
-/// max(Column("score"), filter: Column("score") < 0)
-/// ```
-@available(iOS 14, macOS 10.16, tvOS 14, *) // SQLite 3.30+
-public func max(
-    _ value: some SQLSpecificExpressible,
-    filter: some SQLSpecificExpressible)
--> SQLExpression {
-    .aggregateFunction("MAX", [value.sqlExpression], filter: filter.sqlExpression)
-}
+    /// The `MAX` SQL aggregate function.
+    ///
+    /// For example:
+    ///
+    /// ```swift
+    /// // MAX(score) FILTER (WHERE score < 0)
+    /// max(Column("score"), filter: Column("score") < 0)
+    /// ```
+    @available(iOS 14, macOS 10.16, tvOS 14, *)  // SQLite 3.30+
+    public func max(
+        _ value: some SQLSpecificExpressible,
+        filter: some SQLSpecificExpressible
+    )
+        -> SQLExpression
+    {
+        .aggregateFunction("MAX", [value.sqlExpression], filter: filter.sqlExpression)
+    }
 
     /// The `MAX` SQL aggregate function.
     ///
@@ -225,36 +234,40 @@ public func min(
 }
 
 #if GRDBCUSTOMSQLITE || SQLITE_HAS_CODEC
-/// The `MIN` SQL aggregate function.
-///
-/// For example:
-///
-/// ```swift
-/// // MIN(score)
-/// min(Column("score"))
-/// ```
-public func min(
-    _ value: some SQLSpecificExpressible,
-    filter: (any SQLSpecificExpressible)? = nil) 
--> SQLExpression {
-    .aggregateFunction("MIN", [value.sqlExpression], filter: filter?.sqlExpression)
-}
+    /// The `MIN` SQL aggregate function.
+    ///
+    /// For example:
+    ///
+    /// ```swift
+    /// // MIN(score)
+    /// min(Column("score"))
+    /// ```
+    public func min(
+        _ value: some SQLSpecificExpressible,
+        filter: (any SQLSpecificExpressible)? = nil
+    )
+        -> SQLExpression
+    {
+        .aggregateFunction("MIN", [value.sqlExpression], filter: filter?.sqlExpression)
+    }
 #else
-/// The `MIN` SQL aggregate function.
-///
-/// For example:
-///
-/// ```swift
-/// // MIN(score) FILTER (WHERE score > 0)
-/// min(Column("score"), filter: Column("score") > 0)
-/// ```
-@available(iOS 14, macOS 10.16, tvOS 14, *) // SQLite 3.30+
-public func min(
-    _ value: some SQLSpecificExpressible,
-    filter: some SQLSpecificExpressible)
--> SQLExpression {
-    .aggregateFunction("MIN", [value.sqlExpression], filter: filter.sqlExpression)
-}
+    /// The `MIN` SQL aggregate function.
+    ///
+    /// For example:
+    ///
+    /// ```swift
+    /// // MIN(score) FILTER (WHERE score > 0)
+    /// min(Column("score"), filter: Column("score") > 0)
+    /// ```
+    @available(iOS 14, macOS 10.16, tvOS 14, *)  // SQLite 3.30+
+    public func min(
+        _ value: some SQLSpecificExpressible,
+        filter: some SQLSpecificExpressible
+    )
+        -> SQLExpression
+    {
+        .aggregateFunction("MIN", [value.sqlExpression], filter: filter.sqlExpression)
+    }
 
     /// The `MIN` SQL aggregate function.
     ///
@@ -270,51 +283,58 @@ public func min(
 #endif
 
 #if GRDBCUSTOMSQLITE || SQLITE_HAS_CODEC
-/// The `SUM` SQL aggregate function.
-///
-/// For example:
-///
-/// ```swift
-/// // SUM(amount)
-/// sum(Column("amount"))
-/// ```
-///
-/// See also ``total(_:)``.
-///
-/// Related SQLite documentation: <https://www.sqlite.org/lang_aggfunc.html#sumunc>.
-public func sum(
-    _ value: some SQLSpecificExpressible,
-    orderBy ordering: (any SQLOrderingTerm)? = nil,
-    filter: (any SQLSpecificExpressible)? = nil)
--> SQLExpression
-{
-    .aggregateFunction(
-        "SUM", [value.sqlExpression],
-        ordering: ordering?.sqlOrdering,
-        filter: filter?.sqlExpression)
-}
+    /// The `SUM` SQL aggregate function.
+    ///
+    /// For example:
+    ///
+    /// ```swift
+    /// // SUM(amount)
+    /// sum(Column("amount"))
+    /// ```
+    ///
+    /// See also ``total(_:)``.
+    ///
+    /// Related SQLite documentation: <https://www.sqlite.org/lang_aggfunc.html#sumunc>.
+    public func sum(
+        _ value: some SQLSpecificExpressible,
+        orderBy ordering: (any SQLOrderingTerm)? = nil,
+        filter: (any SQLSpecificExpressible)? = nil
+    )
+        -> SQLExpression
+    {
+        .aggregateFunction(
+            "SUM",
+            [value.sqlExpression],
+            ordering: ordering?.sqlOrdering,
+            filter: filter?.sqlExpression
+        )
+    }
 #else
-/// The `SUM` SQL aggregate function.
-///
-/// For example:
-///
-/// ```swift
-/// // SUM(amount) FILTER (WHERE amount > 0)
-/// sum(Column("amount"), filter: Column("amount") > 0)
-/// ```
-///
-/// See also ``total(_:)``.
-///
-/// Related SQLite documentation: <https://www.sqlite.org/lang_aggfunc.html#sumunc>.
-@available(iOS 14, macOS 10.16, tvOS 14, *) // SQLite 3.30+
-public func sum(
-    _ value: some SQLSpecificExpressible,
-    filter: some SQLSpecificExpressible)
--> SQLExpression {
-    .aggregateFunction(
-        "SUM", [value.sqlExpression],
-        filter: filter.sqlExpression)
-}
+    /// The `SUM` SQL aggregate function.
+    ///
+    /// For example:
+    ///
+    /// ```swift
+    /// // SUM(amount) FILTER (WHERE amount > 0)
+    /// sum(Column("amount"), filter: Column("amount") > 0)
+    /// ```
+    ///
+    /// See also ``total(_:)``.
+    ///
+    /// Related SQLite documentation: <https://www.sqlite.org/lang_aggfunc.html#sumunc>.
+    @available(iOS 14, macOS 10.16, tvOS 14, *)  // SQLite 3.30+
+    public func sum(
+        _ value: some SQLSpecificExpressible,
+        filter: some SQLSpecificExpressible
+    )
+        -> SQLExpression
+    {
+        .aggregateFunction(
+            "SUM",
+            [value.sqlExpression],
+            filter: filter.sqlExpression
+        )
+    }
 
     /// The `SUM` SQL aggregate function.
     ///
@@ -334,51 +354,58 @@ public func sum(
 #endif
 
 #if GRDBCUSTOMSQLITE || SQLITE_HAS_CODEC
-/// The `TOTAL` SQL aggregate function.
-///
-/// For example:
-///
-/// ```swift
-/// // TOTAL(amount)
-/// total(Column("amount"))
-/// ```
-///
-/// See also ``sum(_:)``.
-///
-/// Related SQLite documentation: <https://www.sqlite.org/lang_aggfunc.html#sumunc>.
-public func total(
-    _ value: some SQLSpecificExpressible,
-    orderBy ordering: (any SQLOrderingTerm)? = nil,
-    filter: (any SQLSpecificExpressible)? = nil)
--> SQLExpression
-{
-    .aggregateFunction(
-        "TOTAL", [value.sqlExpression],
-        ordering: ordering?.sqlOrdering,
-        filter: filter?.sqlExpression)
-}
+    /// The `TOTAL` SQL aggregate function.
+    ///
+    /// For example:
+    ///
+    /// ```swift
+    /// // TOTAL(amount)
+    /// total(Column("amount"))
+    /// ```
+    ///
+    /// See also ``sum(_:)``.
+    ///
+    /// Related SQLite documentation: <https://www.sqlite.org/lang_aggfunc.html#sumunc>.
+    public func total(
+        _ value: some SQLSpecificExpressible,
+        orderBy ordering: (any SQLOrderingTerm)? = nil,
+        filter: (any SQLSpecificExpressible)? = nil
+    )
+        -> SQLExpression
+    {
+        .aggregateFunction(
+            "TOTAL",
+            [value.sqlExpression],
+            ordering: ordering?.sqlOrdering,
+            filter: filter?.sqlExpression
+        )
+    }
 #else
-/// The `TOTAL` SQL aggregate function.
-///
-/// For example:
-///
-/// ```swift
-/// // TOTAL(amount) FILTER (WHERE amount > 0)
-/// total(Column("amount"), filter: Column("amount") > 0)
-/// ```
-///
-/// See also ``sum(_:)``.
-///
-/// Related SQLite documentation: <https://www.sqlite.org/lang_aggfunc.html#sumunc>.
-@available(iOS 14, macOS 10.16, tvOS 14, *) // SQLite 3.30+
-public func total(
-    _ value: some SQLSpecificExpressible,
-    filter: some SQLSpecificExpressible)
--> SQLExpression {
-    .aggregateFunction(
-        "TOTAL", [value.sqlExpression],
-        filter: filter.sqlExpression)
-}
+    /// The `TOTAL` SQL aggregate function.
+    ///
+    /// For example:
+    ///
+    /// ```swift
+    /// // TOTAL(amount) FILTER (WHERE amount > 0)
+    /// total(Column("amount"), filter: Column("amount") > 0)
+    /// ```
+    ///
+    /// See also ``sum(_:)``.
+    ///
+    /// Related SQLite documentation: <https://www.sqlite.org/lang_aggfunc.html#sumunc>.
+    @available(iOS 14, macOS 10.16, tvOS 14, *)  // SQLite 3.30+
+    public func total(
+        _ value: some SQLSpecificExpressible,
+        filter: some SQLSpecificExpressible
+    )
+        -> SQLExpression
+    {
+        .aggregateFunction(
+            "TOTAL",
+            [value.sqlExpression],
+            filter: filter.sqlExpression
+        )
+    }
 
     /// The `TOTAL` SQL aggregate function.
     ///
@@ -519,47 +546,6 @@ public enum SQLDateModifier: SQLSpecificExpressible, Sendable {
 
     /// See <https://www.sqlite.org/lang_datefunc.html>
     case utc
-
-    public var sqlExpression: SQLExpression {
-        rawValue.sqlExpression
-    }
-
-    var rawValue: String {
-        switch self {
-        case let .day(value):
-            return "\(value) days"
-        case let .hour(value):
-            return "\(value) hours"
-        case let .minute(value):
-            return "\(value) minutes"
-        case let .second(value):
-            return "\(value) seconds"
-        case let .month(value):
-            return "\(value) months"
-        case let .year(value):
-            return "\(value) years"
-
-        case .startOfMonth:
-            return "start of month"
-
-        case .startOfYear:
-            return "start of year"
-
-        case .startOfDay:
-            return "start of day"
-        case let .weekday(value):
-            return "weekday \(value)"
-
-        case .unixEpoch:
-            return "unixepoch"
-
-        case .localTime:
-            return "localtime"
-
-        case .utc:
-            return "utc"
-        }
-    }
 }
 
 /// The `JULIANDAY` SQL function.
@@ -596,4 +582,54 @@ public func julianDay(_ value: some SQLSpecificExpressible, _ modifiers: SQLDate
 /// Related SQLite documentation: <https://www.sqlite.org/lang_datefunc.html>
 public func dateTime(_ value: some SQLSpecificExpressible, _ modifiers: SQLDateModifier...) -> SQLExpression {
     .function("DATETIME", [value.sqlExpression] + modifiers.map(\.sqlExpression))
+}
+
+extension SQLDateModifier {
+
+    public var sqlExpression: SQLExpression {
+        rawValue.sqlExpression
+    }
+
+    var rawValue: String {
+        switch self {
+        case .day(let value):
+            return "\(value) days"
+
+        case .hour(let value):
+            return "\(value) hours"
+
+        case .minute(let value):
+            return "\(value) minutes"
+
+        case .second(let value):
+            return "\(value) seconds"
+
+        case .month(let value):
+            return "\(value) months"
+
+        case .year(let value):
+            return "\(value) years"
+
+        case .startOfMonth:
+            return "start of month"
+
+        case .startOfYear:
+            return "start of year"
+
+        case .startOfDay:
+            return "start of day"
+
+        case .weekday(let value):
+            return "weekday \(value)"
+
+        case .unixEpoch:
+            return "unixepoch"
+
+        case .localTime:
+            return "localtime"
+
+        case .utc:
+            return "utc"
+        }
+    }
 }

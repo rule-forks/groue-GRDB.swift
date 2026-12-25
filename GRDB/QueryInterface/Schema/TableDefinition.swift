@@ -1,30 +1,3 @@
-/// Table creation options.
-public struct TableOptions: OptionSet, Sendable {
-    public let rawValue: Int
-
-    public init(rawValue: Int) { self.rawValue = rawValue }
-
-    /// Only creates the table if it does not already exist.
-    public static let ifNotExists = TableOptions(rawValue: 1 << 0)
-
-    /// Creates a temporary table.
-    public static let temporary = TableOptions(rawValue: 1 << 1)
-
-    /// Creates a [`WITHOUT ROWID`](https://www.sqlite.org/withoutrowid.html) table.
-    ///
-    /// Such tables cannot be tracked with <doc:DatabaseObservation> tools.
-    public static let withoutRowID = TableOptions(rawValue: 1 << 2)
-    
-#if GRDBCUSTOMSQLITE || SQLITE_HAS_CODEC
-    /// Creates a [STRICT](https://www.sqlite.org/stricttables.html) table.
-    public static let strict = TableOptions(rawValue: 1 << 3)
-#else
-    /// Creates a [STRICT](https://www.sqlite.org/stricttables.html) table.
-    @available(iOS 15.4, macOS 12.4, tvOS 15.4, watchOS 8.5, *) // SQLite 3.37+
-    public static let strict = TableOptions(rawValue: 1 << 3)
-#endif
-}
-
 /// A `TableDefinition` lets you define the components of a database table.
 ///
 /// See the documentation of the `Database`
@@ -143,8 +116,9 @@ public final class TableDefinition {
     @discardableResult
     public func autoIncrementedPrimaryKey(
         _ name: String,
-        onConflict conflictResolution: Database.ConflictResolution? = nil)
-    -> ColumnDefinition
+        onConflict conflictResolution: Database.ConflictResolution? = nil
+    )
+        -> ColumnDefinition
     {
         column(name, .integer).primaryKey(onConflict: conflictResolution, autoincrement: true)
     }
@@ -172,18 +146,18 @@ public final class TableDefinition {
     public func primaryKey(
         _ name: String,
         _ type: Database.ColumnType,
-        onConflict conflictResolution: Database.ConflictResolution? = nil)
-    -> ColumnDefinition
+        onConflict conflictResolution: Database.ConflictResolution? = nil
+    )
+        -> ColumnDefinition
     {
         let pk = column(name, type).primaryKey(onConflict: conflictResolution)
-        if type == .integer {
-            // INTEGER PRIMARY KEY is always NOT NULL
-            return pk
-        } else {
+        guard type == .integer else {
             // Add a not null constraint in order to fix an SQLite bug:
             // <https://www.sqlite.org/quirks.html#primary_keys_can_sometimes_contain_nulls>
             return pk.notNull()
         }
+        // INTEGER PRIMARY KEY is always NOT NULL
+        return pk
     }
 
     /// Defines the primary key on wrapped columns.
@@ -209,8 +183,9 @@ public final class TableDefinition {
     /// A NOT NULL constraint is always added to the wrapped primary key columns.
     public func primaryKey(
         onConflict conflictResolution: Database.ConflictResolution? = nil,
-        body: () throws -> Void)
-    rethrows
+        body: () throws -> Void
+    )
+        rethrows
     {
         guard primaryKeyConstraint == nil else {
             // Programmer error
@@ -252,7 +227,8 @@ public final class TableDefinition {
             // Add a not null constraint in order to fix an SQLite bug:
             // <https://www.sqlite.org/quirks.html#primary_keys_can_sometimes_contain_nulls>
             column.notNull()
-            primaryKeyConstraint!.components.append(.columnDefinition(column))
+            precondition(primaryKeyConstraint != nil, "a primary key body has its constraint")
+            primaryKeyConstraint?.components.append(.columnDefinition(column))
         }
 
         return column
@@ -414,15 +390,16 @@ public final class TableDefinition {
         columns destinationColumns: [String]? = nil,
         onDelete deleteAction: Database.ForeignKeyAction? = nil,
         onUpdate updateAction: Database.ForeignKeyAction? = nil,
-        deferred isDeferred: Bool = false)
-    {
+        deferred isDeferred: Bool = false
+    ) {
         let foreignKeyConstraint = SQLForeignKeyConstraint(
             columns: columns,
             destinationTable: table,
             destinationColumns: destinationColumns,
             deleteAction: deleteAction,
             updateAction: updateAction,
-            isDeferred: isDeferred)
+            isDeferred: isDeferred
+        )
         columnComponents.append(.foreignKeyConstraint(foreignKeyConstraint))
     }
 
@@ -583,8 +560,9 @@ public final class TableDefinition {
         onDelete deleteAction: Database.ForeignKeyAction? = nil,
         onUpdate updateAction: Database.ForeignKeyAction? = nil,
         deferred isDeferred: Bool = false,
-        indexed: Bool = true)
-    -> ForeignKeyDefinition
+        indexed: Bool = true
+    )
+        -> ForeignKeyDefinition
     {
         let foreignKey = ForeignKeyDefinition(
             name: name,
@@ -592,14 +570,16 @@ public final class TableDefinition {
             deleteAction: deleteAction,
             updateAction: updateAction,
             isIndexed: indexed && !inPrimaryKeyBody,
-            isDeferred: isDeferred)
+            isDeferred: isDeferred
+        )
         columnComponents.append(.foreignKeyDefinition(foreignKey))
 
         if inPrimaryKeyBody {
             // Add a not null constraint in order to fix an SQLite bug:
             // <https://www.sqlite.org/quirks.html#primary_keys_can_sometimes_contain_nulls>
             foreignKey.notNull()
-            primaryKeyConstraint!.components.append(.foreignKeyDefinition(foreignKey))
+            precondition(primaryKeyConstraint != nil, "a primary key body has its constraint")
+            primaryKeyConstraint?.components.append(.foreignKeyDefinition(foreignKey))
         }
 
         return foreignKey
@@ -760,4 +740,4 @@ public final class TableDefinition {
 // Explicit non-conformance to Sendable: `TableDefinition` is a mutable
 // class and there is no known reason for making it thread-safe.
 @available(*, unavailable)
-extension TableDefinition: Sendable { }
+extension TableDefinition: Sendable {}

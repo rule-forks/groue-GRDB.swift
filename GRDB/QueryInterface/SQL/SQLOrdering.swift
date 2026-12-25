@@ -14,56 +14,6 @@
 /// Related SQLite documentation: <https://www.sqlite.org/syntax/ordering-term.html>
 public struct SQLOrdering: Sendable {
     private var impl: Impl
-
-    private enum Impl {
-        /// An expression
-        ///
-        ///     ORDER BY score
-        case expression(SQLExpression)
-
-        /// An ascending expression
-        ///
-        ///     ORDER BY score ASC
-        case asc(SQLExpression)
-
-        /// A descending expression
-        ///
-        ///     ORDER BY score DESC
-        case desc(SQLExpression)
-
-        /// Only available from SQLite 3.30.0
-        case ascNullsLast(SQLExpression)
-
-        /// Only available from SQLite 3.30.0
-        case descNullsFirst(SQLExpression)
-
-        /// A literal SQL ordering
-        case literal(SQL)
-    }
-
-    static func expression(_ expression: SQLExpression) -> SQLOrdering {
-        self.init(impl: .expression(expression))
-    }
-
-    static func asc(_ expression: SQLExpression) -> SQLOrdering {
-        self.init(impl: .asc(expression))
-    }
-
-    static func desc(_ expression: SQLExpression) -> SQLOrdering {
-        self.init(impl: .desc(expression))
-    }
-
-    static func ascNullsLast(_ expression: SQLExpression) -> SQLOrdering {
-        self.init(impl: .ascNullsLast(expression))
-    }
-
-    static func descNullsFirst(_ expression: SQLExpression) -> SQLOrdering {
-        self.init(impl: .descNullsFirst(expression))
-    }
-
-    static func literal(_ sqlLiteral: SQL) -> SQLOrdering {
-        self.init(impl: .literal(sqlLiteral))
-    }
 }
 
 extension SQLOrdering {
@@ -133,33 +83,72 @@ extension SQLOrdering {
             return .ascNullsLast(expression)
 
         case .literal:
-            fatalError("""
+            fatalError(
+                """
                 Ordering literals can't be reversed. \
                 To resolve this error, order by expression literals instead. \
                 For example: order(SQL("(score + bonus)").sqlExpression)
-                """)
+                """
+            )
         }
     }
-}
-
-// MARK: - SQLOrderingTerm
-
-/// A type that can be used as an SQL ordering term.
-///
-/// Related SQLite documentation <https://www.sqlite.org/syntax/ordering-term.html>
-///
-/// ## Topics
-///
-/// ### Supporting Type
-///
-/// - ``SQLOrdering``
-public protocol SQLOrderingTerm {
-    /// Returns an SQL ordering.
-    var sqlOrdering: SQLOrdering { get }
 }
 
 extension SQLOrdering: SQLOrderingTerm {
     // Not a real deprecation, just a usage warning
     @available(*, deprecated, message: "Already QLOrdering:")
     public var sqlOrdering: SQLOrdering { self }
+}
+
+extension SQLOrdering {
+
+    private enum Impl {
+        /// An expression
+        ///
+        ///     ORDER BY score
+        case expression(SQLExpression)
+
+        /// An ascending expression
+        ///
+        ///     ORDER BY score ASC
+        case asc(SQLExpression)
+
+        /// A descending expression
+        ///
+        ///     ORDER BY score DESC
+        case desc(SQLExpression)
+
+        /// Only available from SQLite 3.30.0
+        case ascNullsLast(SQLExpression)
+
+        /// Only available from SQLite 3.30.0
+        case descNullsFirst(SQLExpression)
+
+        /// A literal SQL ordering
+        case literal(SQL)
+    }
+
+    static func expression(_ expression: SQLExpression) -> SQLOrdering {
+        self.init(impl: .expression(expression))
+    }
+
+    static func asc(_ expression: SQLExpression) -> SQLOrdering {
+        self.init(impl: .asc(expression))
+    }
+
+    static func desc(_ expression: SQLExpression) -> SQLOrdering {
+        self.init(impl: .desc(expression))
+    }
+
+    static func ascNullsLast(_ expression: SQLExpression) -> SQLOrdering {
+        self.init(impl: .ascNullsLast(expression))
+    }
+
+    static func descNullsFirst(_ expression: SQLExpression) -> SQLOrdering {
+        self.init(impl: .descNullsFirst(expression))
+    }
+
+    static func literal(_ sqlLiteral: SQL) -> SQLOrdering {
+        self.init(impl: .literal(sqlLiteral))
+    }
 }

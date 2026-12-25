@@ -1,6 +1,9 @@
 enum SQLColumnGenerator {
     case columnDefinition(ColumnDefinition)
     case columnLiteral(SQL)
+}
+
+extension SQLColumnGenerator {
 
     /// - parameter tableName: The name of the table that contains
     ///   the column.
@@ -10,17 +13,20 @@ enum SQLColumnGenerator {
     func sql(
         _ db: Database,
         tableName: String,
-        primaryKeyColumns: () throws -> [SQLColumnDescriptor]?)
-    throws -> String
+        primaryKeyColumns: () throws -> [SQLColumnDescriptor]?
+    )
+        throws -> String
     {
         switch self {
-        case let .columnDefinition(column):
+        case .columnDefinition(let column):
             return try columnSQL(
-                db, column: column,
+                db,
+                column: column,
                 tableName: tableName,
-                primaryKeyColumns: primaryKeyColumns)
-            
-        case let .columnLiteral(sqlLiteral):
+                primaryKeyColumns: primaryKeyColumns
+            )
+
+        case .columnLiteral(let sqlLiteral):
             let context = SQLGenerationContext(db, argumentsSink: .literalValues)
             return try sqlLiteral.sql(context)
         }
@@ -30,14 +36,15 @@ enum SQLColumnGenerator {
         _ db: Database,
         column: ColumnDefinition,
         tableName: String,
-        primaryKeyColumns: () throws -> [SQLColumnDescriptor]?)
-    throws -> String
+        primaryKeyColumns: () throws -> [SQLColumnDescriptor]?
+    )
+        throws -> String
     {
         var chunks: [String] = []
         chunks.append(column.name.quotedDatabaseIdentifier)
 
         if let type = column.type {
-            chunks.append(type.rawValue)
+            chunks.append(String(type))
         }
 
         if let (conflictResolution, autoincrement) = column.primaryKey {
@@ -98,10 +105,12 @@ enum SQLColumnGenerator {
             chunks.append("REFERENCES")
             if let column = constraint.destinationColumn {
                 // explicit referenced column names
-                chunks.append("""
+                chunks.append(
+                    """
                     \(constraint.destinationTable.quotedDatabaseIdentifier)\
                     (\(column.quotedDatabaseIdentifier))
-                    """)
+                    """
+                )
             } else {
                 // implicit reference to primary key
                 let pkColumns: [String]
@@ -113,20 +122,22 @@ enum SQLColumnGenerator {
                 } else {
                     pkColumns = try db.primaryKey(constraint.destinationTable).columns
                 }
-                
-                chunks.append("""
+
+                chunks.append(
+                    """
                     \(constraint.destinationTable.quotedDatabaseIdentifier)\
                     (\(pkColumns.map(\.quotedDatabaseIdentifier).joined(separator: ", ")))
-                    """)
+                    """
+                )
             }
 
             if let deleteAction = constraint.deleteAction {
                 chunks.append("ON DELETE")
-                chunks.append(deleteAction.rawValue)
+                chunks.append(String(deleteAction))
             }
             if let updateAction = constraint.updateAction {
                 chunks.append("ON UPDATE")
-                chunks.append(updateAction.rawValue)
+                chunks.append(String(updateAction))
             }
             if constraint.isDeferred {
                 chunks.append("DEFERRABLE INITIALLY DEFERRED")
