@@ -4,10 +4,10 @@ Building this package gives a work under the AGPL 3.0 (`LICENSE`) or under rule.
 
 A fork of `groue/GRDB.swift`. Not affiliated with `groue`.
 
-The API of [GRDB.swift](https://github.com/groue/GRDB.swift) 7.12.1. The fork is in preparation. Nearly all of its code is the original's; the SQLite beneath it is the one rule.codes' packages use, from [sqlite-handle](https://github.com/rule-codes/sqlite-handle):
+The API of [GRDB.swift](https://github.com/groue/GRDB.swift) 7.12.1. The fork is in preparation. Nearly all of its code is the original's; the SQLite beneath it is the one rule.codes' packages use, from [sqlite](https://github.com/rule-codes/sqlite):
 
 - On Apple platforms that is the system's SQLite, as in the original.
-- On Linux it is the copy that sqlite-handle compiles, not the system's `libsqlite3`.
+- On Linux it is the copy that sqlite compiles, not the system's `libsqlite3`.
 
 The modules are still `GRDB` and `GRDBSQLite`, and the products `GRDB`, `GRDB-dynamic` and `GRDBSQLite`. It needs Swift 6.4, and macOS, iOS, tvOS, watchOS or visionOS 27 on Apple's platforms.
 

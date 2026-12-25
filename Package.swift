@@ -20,7 +20,7 @@ var swiftSettings: [SwiftSetting] = [
 ]
 var cSettings: [CSetting] = []
 var dependencies: [PackageDescription.Package.Dependency] = [
-    .package(url: "https://github.com/rule-codes/sqlite-handle", branch: "main")
+    .package(url: "https://github.com/rule-codes/sqlite", branch: "main")
 ]
 
 // Don't rely on those environment variables. They are ONLY testing conveniences:
@@ -61,15 +61,15 @@ let package = Package(
         // system's on Apple platforms, a compiled copy elsewhere.
         .target(
             name: "GRDBSQLite",
-            dependencies: [.product(name: "SQLite Handle C Library Shims", package: "sqlite-handle")],
+            dependencies: [.product(name: "SQLite Handle C Library Shims", package: "sqlite")],
             cSettings: cSettings
         ),
         .target(
             name: "GRDB",
             dependencies: [
                 .target(name: "GRDBSQLite"),
-                .product(name: "SQLite Handle", package: "sqlite-handle"),
-                .product(name: "SQLite Handle Error", package: "sqlite-handle"),
+                .product(name: "SQLite Handle", package: "sqlite"),
+                .product(name: "SQLite Handle Error", package: "sqlite"),
             ],
             path: "GRDB",
             resources: [.copy("PrivacyInfo.xcprivacy")],
@@ -117,7 +117,7 @@ let package = Package(
     package.targets.append(
         .target(
             name: "SQLite3",
-            dependencies: [.product(name: "SQLite Handle C Library Shims", package: "sqlite-handle")]
+            dependencies: [.product(name: "SQLite Handle C Library Shims", package: "sqlite")]
         )
     )
     package.targets.first { $0.name == "GRDBTests" }?.dependencies.append(.target(name: "SQLite3"))
