@@ -8,6 +8,7 @@
 // See https://swift.org/LICENSE.txt for license information
 //
 // ===----------------------------------------------------------------------===//
+// Changed by rule-forks from the original. The changes are in the history of this repository.
 
 // MARK: - RangeReplaceableCollection, Sequence, Dictionary, Set extensions
 
