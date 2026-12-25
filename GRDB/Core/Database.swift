@@ -2400,8 +2400,7 @@ extension Database {
                 return statement.description
 
             case .profile(let statement, let duration):
-                let durationString = String(format: "%.3f", duration)
-                return "\(durationString)s \(statement)"
+                return "\(Self.seconds(duration))s \(statement)"
             }
         }
 
@@ -2425,9 +2424,18 @@ extension Database {
                 return statement.expandedSQL
 
             case .profile(let statement, let duration):
-                let durationString = String(format: "%.3f", duration)
-                return "\(durationString)s \(statement.expandedSQL)"
+                return "\(Self.seconds(duration))s \(statement.expandedSQL)"
             }
+        }
+
+        /// The duration with three decimals.
+        private static func seconds(_ duration: TimeInterval) -> String {
+            // Apple's Foundation declares this initializer unsafe; Linux's does not, and `unsafe` is a warning there.
+            #if canImport(Darwin)
+                unsafe String(format: "%.3f", duration)
+            #else
+                String(format: "%.3f", duration)
+            #endif
         }
     }
 

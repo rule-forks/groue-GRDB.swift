@@ -100,6 +100,16 @@ extension DatabaseDateComponents: StatementColumnConvertible {
     }
 }
 
+/// The decimal digits of `number`, with leading zeros up to `width` characters, the sign included.
+///
+/// Not `String(format:)`: Apple's Foundation declares it unsafe and Linux's does not, so no single spelling of a call
+/// compiles without a warning on both.
+private func padded(_ number: Int, to width: Int) -> String {
+    let sign = number < 0 ? "-" : ""
+    let digits = String(number.magnitude)
+    return sign + String(repeating: "0", count: max(0, width - sign.count - digits.count)) + digits
+}
+
 extension DatabaseDateComponents: DatabaseValueConvertible {
     /// Returns a TEXT database value.
     public var databaseValue: DatabaseValue {
@@ -109,7 +119,7 @@ extension DatabaseDateComponents: DatabaseValueConvertible {
             let year = dateComponents.year ?? 0
             let month = dateComponents.month ?? 1
             let day = dateComponents.day ?? 1
-            dateString = String(format: "%04d-%02d-%02d", year, month, day)
+            dateString = "\(padded(year, to: 4))-\(padded(month, to: 2))-\(padded(day, to: 2))"
 
         default:
             dateString = nil
@@ -120,26 +130,22 @@ extension DatabaseDateComponents: DatabaseValueConvertible {
         case .YMD_HM, .HM:
             let hour = dateComponents.hour ?? 0
             let minute = dateComponents.minute ?? 0
-            timeString = String(format: "%02d:%02d", hour, minute)
+            timeString = "\(padded(hour, to: 2)):\(padded(minute, to: 2))"
 
         case .YMD_HMS, .HMS:
             let hour = dateComponents.hour ?? 0
             let minute = dateComponents.minute ?? 0
             let second = dateComponents.second ?? 0
-            timeString = String(format: "%02d:%02d:%02d", hour, minute, second)
+            timeString = "\(padded(hour, to: 2)):\(padded(minute, to: 2)):\(padded(second, to: 2))"
 
         case .YMD_HMSS, .HMSS:
             let hour = dateComponents.hour ?? 0
             let minute = dateComponents.minute ?? 0
             let second = dateComponents.second ?? 0
             let nanosecond = dateComponents.nanosecond ?? 0
-            timeString = String(
-                format: "%02d:%02d:%02d.%03d",
-                hour,
-                minute,
-                second,
-                Int(round(Double(nanosecond) / 1_000_000.0))
-            )
+            let millisecond = Int(round(Double(nanosecond) / 1_000_000.0))
+            timeString =
+                "\(padded(hour, to: 2)):\(padded(minute, to: 2)):\(padded(second, to: 2)).\(padded(millisecond, to: 3))"
 
         default:
             timeString = nil
