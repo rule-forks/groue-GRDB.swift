@@ -11,6 +11,8 @@ The API of [GRDB.swift](https://github.com/groue/GRDB.swift) 7.12.1. The fork is
 
 The modules are still `GRDB` and `GRDBSQLite`, and the products `GRDB`, `GRDB-dynamic` and `GRDBSQLite`. It needs Swift 6.4, and macOS, iOS, tvOS, watchOS or visionOS 27 on Apple's platforms.
 
+Swift Package Manager is the one way to build it. The original's Xcode projects, CocoaPods specification and custom SQLite builds are left out, because they cannot link rule.codes' SQLite.
+
 ## License
 
 This package's own code is under AGPL 3.0 only, in `LICENSE`. rule.codes sells a commercial licence for it at https://rule.codes. The names, documentation, tests and code of GRDB are Gwendal Roué's, under the MIT licence in `LICENSE-MIT`. Parts of `GRDB/Core/Cursor.swift`, `GRDB/Record/FetchableRecord.swift` and `GRDB/Record/EncodableRecord.swift` come from the Swift project, under the Apache License 2.0 with Runtime Library Exception in `LICENSE-APACHE`. `GRDB/Utils/Inflections+English.swift` holds a second MIT notice, David Heinemeier Hansson's. Each file keeps its header.
