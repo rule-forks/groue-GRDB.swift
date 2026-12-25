@@ -4,14 +4,52 @@ Building this package gives a work under the AGPL 3.0 (`LICENSE`) or under rule.
 
 A fork of `groue/GRDB.swift`. Not affiliated with `groue`.
 
-The API of [GRDB.swift](https://github.com/groue/GRDB.swift) 7.12.1. The fork is in preparation. Nearly all of its code is the original's; the SQLite beneath it is the one rule.codes' packages use, from [sqlite](https://github.com/rule-codes/sqlite):
+The API of [GRDB.swift](https://github.com/groue/GRDB.swift) 7.12.1. Nearly all of the code is the original's, changed to meet rule.codes' lint and compiler settings. The connection and the statements stand on rule.codes' [sqlite](https://github.com/rule-codes/sqlite), and so does the SQLite library beneath them:
 
 - On Apple platforms that is the system's SQLite, as in the original.
-- On Linux it is the copy that sqlite compiles, not the system's `libsqlite3`.
+- On Linux it is the copy that sqlite compiles, 3.54.1, and not the system's `libsqlite3`.
 
-The modules are still `GRDB` and `GRDBSQLite`, and the products `GRDB`, `GRDB-dynamic` and `GRDBSQLite`. It needs Swift 6.4, and macOS, iOS, tvOS, watchOS or visionOS 27 on Apple's platforms.
+Code that is written against GRDB builds against this package when its manifest changes the lines below. The modules are still `GRDB` and `GRDBSQLite`, the products `GRDB`, `GRDB-dynamic` and `GRDBSQLite`, and GRDB's own tests pass against it, unchanged.
 
-Swift Package Manager is the one way to build it. The original's Xcode projects, CocoaPods specification and custom SQLite builds are left out, because they cannot link rule.codes' SQLite.
+```swift
+// The original
+.package(url: "https://github.com/groue/GRDB.swift", from: "7.12.1")
+.product(name: "GRDB", package: "GRDB.swift")
+
+// This fork
+.package(url: "https://github.com/rule-forks/groue-GRDB.swift", branch: "main")
+.product(name: "GRDB", package: "groue-GRDB.swift")
+```
+
+It needs Swift 6.4. On Apple platforms the manifest also declares at least version 27 for each platform it builds for, because this package does; an app with an older minimum stays on the original:
+
+```swift
+platforms: [.macOS("27.0"), .iOS("27.0")]
+```
+
+SwiftPM names a package by the last part of its URL, so the `package:` name changes in every product the manifest takes from it. Where another dependency still takes `https://github.com/groue/GRDB.swift`, the root package also sets a mirror, and SwiftPM fetches this fork in its place. SwiftPM reads the address with `.git` at its end as another one, so set the line that the other dependency writes, or both:
+
+```sh
+swift package config set-mirror --original https://github.com/groue/GRDB.swift --mirror https://github.com/rule-forks/groue-GRDB.swift
+swift package config set-mirror --original https://github.com/groue/GRDB.swift.git --mirror https://github.com/rule-forks/groue-GRDB.swift
+```
+
+A dependency that names a version of the original then takes this fork's `main` as well, because the root package names that branch. On Apple platforms a mirror helps only where the package that takes the original declares version 27 too, since SwiftPM refuses a package that depends on one with a higher minimum version than its own. Linux has no such limit.
+
+A scratch package on Linux with Swift 6.4.4 proved the dependency, product and mirror lines on 26 December 2026: it builds and runs, with the mirrors also beside a package that takes the original, and without them SwiftPM refuses two packages with the same targets. It opens a database file that the original wrote, finds its migrations applied and reads its records, and the original reads a file that this fork wrote.
+
+On Linux the compiled SQLite has other options than the one a distribution ships. Beside Ubuntu 24.04's 3.45.1 it cannot load extensions; it lacks `soundex()`, the tables `dbstat` and `sqlite_stmt`, sessions, `sqlite3_unlock_notify`, `fts3_tokenizer()` and `LIMIT` on `UPDATE` and `DELETE`; `secure_delete` is off until a connection asks for it; `LIKE` also matches blobs; and one statement takes 32,766 arguments, not 250,000.
+
+Swift Package Manager is the one way to build it. The original's Xcode projects and CocoaPods specification are left out, because they cannot link rule.codes' SQLite: a project that takes GRDB in one of those two ways is not covered.
+
+Name the branch `main`: there are no version tags until rule.codes' packages have theirs. No rule.codes package depends on this one.
+
+## What differs from GRDB.swift 7.12.1
+
+`rule codes fork surface` finds no difference in the public API, on Linux and on macOS. These differ outside it:
+
+- SQLCipher is left out: the original's `Package.swift` holds commented lines that a user edits to build GRDB with it, and this one does not. Encrypted databases stay with the original.
+- A custom SQLite build is left out: the original offers it as an Xcode project, outside the Swift package.
 
 ## License
 
