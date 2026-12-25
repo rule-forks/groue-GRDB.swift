@@ -490,7 +490,10 @@ public final class Database: CustomStringConvertible, CustomDebugStringConvertib
     private static func openConnection(path: String, flags: CInt) throws -> SQLite.Handle {
         // See <https://www.sqlite.org/c3ref/open.html>
         do {
-            return try SQLite.Handle(path: path, options: SQLite.Handle.Options(rawValue: flags))
+            return try SQLite.Handle(
+                filename: SQLite.Handle.Filename(rawValue: path),
+                options: SQLite.Handle.Options(rawValue: flags)
+            )
         } catch {
             var code = CInt(error.extendedCode)
             if (flags & SQLITE_OPEN_EXRESCODE) == 0 {
